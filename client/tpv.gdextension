@@ -1,0 +1,11 @@
+[configuration]
+
+entry_symbol = "tpv_extension_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+
+linux.x86_64 = "res://bin/libtpv.so"
+macos = "res://bin/libtpv.dylib"
+windows.x86_64 = "res://bin/libtpv.dll"

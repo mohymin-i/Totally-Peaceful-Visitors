@@ -178,10 +178,9 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - A positive score is a victory. A negative score is a defeat.
 - 100 is a total victory: every enemy ship seized, the objectives captured, and minimal losses. -100 is the same result for the enemy.
 
-**[Open]**
-
-- How much do objectives, losses, and seized, destroyed or disabled ships each count?
-- What does a score of exactly 0 mean?
+- Objectives count for 50 points, enemy losses for 30 and keeping your own ships for 20. The enemy is scored by the same rules, and the battle score is the difference.
+- A seized ship counts as fully lost, a destroyed one as about half and a disabled one as about a third.
+- A score of 0 is a stalemate.
 
 ### Ship populations
 
@@ -224,7 +223,22 @@ Relic ships cannot be built at all, only captured, salvaged or inherited. This m
 
 ### Fighters
 
-Their inclusion is **[Decided]**. Roles are **[Proposed]**.
+**[Decided]**
+
+- Ships can launch fighters in swarms to attack enemy ships.
+- The defender can answer with fighters of its own or with anti-aircraft batteries.
+- The price is protection. A ship that sends out all its fighters is unprotected, and one that sends some is weakly protected.
+
+**[Proposed]**
+
+- The player chooses what share of the fighters aboard to send. Those sent together act as one swarm, shown with its number of fighters.
+- A swarm sent at an enemy attacks it. A swarm sent to a friendly ship guards it by meeting enemy fighters early.
+- Fighters still aboard shoot at enemy swarms and make their ship harder to board.
+- Batteries fire at a fixed rate, so one large swarm achieves more than several small ones.
+- Swarms return when recalled, when their target is out of action or when their endurance runs out. They must then rearm. If no friendly ship is left to land on, they are lost.
+- Fighters disable ships but never finish off a disabled one.
+
+Milestone 1 has one kind of fighter that does both jobs. The roles below come later **[Proposed]**.
 
 | Craft | Role |
 |---|---|
@@ -332,6 +346,8 @@ The sidebar gives less information and less precision. It never applies a hidden
 - Start with a limit of two active boarding parties across the whole fleet, to prevent alert overload in a 15 to 20 minute battle. Adjust through playtesting.
 
 ### Opening a boarding window [Proposed]
+
+Milestone 1 uses low power as a stand-in for suppressed point defense.
 
 A target can be boarded when its point defense is suppressed and the relative speed is low enough for boarding craft to dock. Disabling engines makes the second condition easier.
 
@@ -499,6 +515,17 @@ Gameplay consequences:
 
 The interface must show predicted paths. Without them, orbital movement will feel arbitrary.
 
+### Scale and moons
+
+**[Decided]**
+
+- Space must feel vast. Ships are slow compared with the size of the battlefield, and weapon ranges are long.
+- Planets have moons, and the moons are far away from them.
+
+**[Proposed]**
+
+- Moons have their own gravity, block shots and can be orbited. They stay still during a battle, because one would barely move in 20 minutes and a moving moon would shift the boundary.
+
 ### Dust clouds
 
 **[Decided]**
@@ -539,7 +566,7 @@ Debris fields deal passive damage. **[Decided]** Details are **[Proposed]**: the
 ### Rules [Decided]
 
 - "FTL gates" are lines or points where it is safe to jump out of the system. This document treats them as natural features, not built structures.
-- The main safe line is a boundary near the edge of the system. It curves outward around planets and the sun.
+- The main safe line is a boundary near the edge of the system. It curves outward around planets and the sun, so it is an irregular blob and not a circle.
 - A few stable and unstable anomalous points exist inside the boundary.
 - Jumping always has a toll:
   - **Small:** beyond the boundary, or at the most stable points.
@@ -745,9 +772,9 @@ Build system, tests, fixed-step loop, command handling, seeded randomness and da
 **Done when:** a scripted scenario runs without graphics and repeats exactly from the same seed.
 
 ### Milestone 1: One fleet battle
-Two or three ships per side, two ship classes, momentum, facing, power, shields, one planet with orbital movement, and basic enemy AI. Include a clear objective and a way to leave. Boarding is a placeholder: send a party, wait, and get a result based on odds. Use placeholder art.
+Two or three ships per side, two ship classes, momentum, facing, power, shields, fighter swarms, one planet with distant moons and orbital movement, and basic enemy AI. Include a clear objective and a way to leave. Boarding is a placeholder: send a party, wait, and get a result based on odds. Use placeholder art.
 
-**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Disable the station, then leave with at least one ship. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing a simple circular boundary around the map, which Milestone 4 replaces with the real jump rules.
+**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Disable the station, then leave with at least one ship. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 4.
 
 **The battle ends** when every player ship has left, been disabled or been destroyed. The battle score decides the result, so leaving without disabling the station is not automatically a defeat.
 
@@ -764,7 +791,7 @@ Boarding results affect the fleet battle, and ship damage affects interiors. Add
 **Done when:** taking an objective can visibly turn a losing battle.
 
 ### Milestone 4: Hazards, jumps and fighters
-Clouds, debris, jump strain, anomalous points, tolls, interceptors and bombers.
+Clouds, debris, anomalous points, tolls, and separate interceptors and bombers.
 
 **Done when:** players sometimes choose to pay a high toll, and can explain why.
 
@@ -797,7 +824,6 @@ Scope this only after the single-player game is solid.
 
 | Decision | Needed before |
 |---|---|
-| Battle score weights, and the meaning of 0 | Milestone 1 |
 | Campaign premise | Milestone 5 |
 | Factions, history and final aesthetic | Milestone 6 |
 

@@ -1,85 +1,610 @@
 #include "sim/fleet/battle.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
+#include <numbers>
+
+#include "sim/fleet/gunnery.hpp"
 
 namespace sim {
+namespace {
 
-Battle::Battle(const Scenario& scenario, Random& random)
-    : tick_seconds_(scenario.tick_seconds), bodies_(scenario.bodies) {
+constexpr int kOutlinePoints = 180;
+
+}  // namespace
+
+Battle::Battle(const Scenario& scenario, Random random)
+    : rules_(scenario.rules),
+      bodies_(scenario.bodies),
+      outline_(boundary_outline(scenario.bodies, kOutlinePoints)),
+      objective_(scenario.objective),
+      random_(random),
+      boarding_seed_(random_.next()) {
   const double scatter = scenario.start_scatter;
   for (const ShipSetup& setup : scenario.ships) {
-    Ship ship{setup.name, setup.ship_class, setup.motion, {}, false};
-    ship.motion.position.x += random.uniform(-scatter, scatter);
-    ship.motion.position.y += random.uniform(-scatter, scatter);
+    Ship ship;
+    ship.name = setup.name;
+    ship.side = setup.side;
+    ship.ship_class = setup.ship_class;
+    ship.motion = setup.motion;
+    ship.heading = setup.heading;
+    ship.arrives_at_seconds = setup.arrives_at_seconds;
+    // Stations keep their exact position, because scatter would disturb their orbit.
+    if (ship.can_maneuver()) {
+      ship.motion.position.x += random_.uniform(-scatter, scatter);
+      ship.motion.position.y += random_.uniform(-scatter, scatter);
+    }
+    ship.status = setup.arrives_at_seconds > 0.0 ? ShipStatus::kNotArrived : ShipStatus::kActive;
+    ship.hull = setup.ship_class.hull;
+    ship.power = setup.ship_class.power_capacity;
+    ship.boarding_craft = setup.ship_class.boarding_craft;
+    ship.fighters = setup.ship_class.fighters;
+    ship.reloads.assign(setup.ship_class.batteries.size(), 0.0);
+    ship.hold_position = ship.motion.position;
     ships_.push_back(ship);
   }
 }
+
+// --- Commands ---
 
 CommandResult Battle::submit(const Command& command) {
   return std::visit([this](const auto& specific) { return apply(specific); }, command);
 }
 
-CommandResult Battle::apply(const Burn& burn) {
-  if (burn.ship.index >= ships_.size()) return CommandResult::kUnknownShip;
-  if (!std::isfinite(burn.velocity_change.x) || !std::isfinite(burn.velocity_change.y)) {
+CommandResult Battle::check_ship(ShipId ship) const {
+  if (ship.index >= ships_.size()) return CommandResult::kUnknownShip;
+  return ships_[ship.index].active() ? CommandResult::kAccepted : CommandResult::kShipNotInAction;
+}
+
+CommandResult Battle::check_maneuver(ShipId ship) const {
+  const CommandResult result = check_ship(ship);
+  if (result != CommandResult::kAccepted) return result;
+  return ships_[ship.index].can_maneuver() ? result : CommandResult::kCannotManeuver;
+}
+
+CommandResult Battle::apply(const SetCourse& command) {
+  const CommandResult result = check_maneuver(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  const auto finite = [](Vec2 point) { return std::isfinite(point.x) && std::isfinite(point.y); };
+  if (command.waypoints.empty() || !std::ranges::all_of(command.waypoints, finite) ||
+      !std::isfinite(command.final_heading.value_or(0.0))) {
     return CommandResult::kInvalidValue;
   }
-  Ship& ship = ships_[burn.ship.index];
-  if (ship.destroyed) return CommandResult::kShipDestroyed;
-  ship.burn_remaining = burn.velocity_change;
+  CourseOrder course{command.waypoints, 0, command.final_heading};
+  for (Vec2& waypoint : course.waypoints) waypoint = safe_goal(waypoint, bodies_, rules_.flight);
+  ships_[command.ship.index].order = course;
+  ships_[command.ship.index].ordered_heading.reset();
+  return result;
+}
+
+CommandResult Battle::apply(const HoldRange& command) {
+  const CommandResult result = check_maneuver(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  if (command.target.index >= ships_.size() || command.target == command.ship ||
+      !ships_[command.target.index].present()) {
+    return CommandResult::kInvalidTarget;
+  }
+  if (!std::isfinite(command.range) || command.range <= 0.0) return CommandResult::kInvalidValue;
+  ships_[command.ship.index].order = RangeOrder{command.target, command.range};
+  return result;
+}
+
+CommandResult Battle::apply(const HoldOrbit& command) {
+  const CommandResult result = check_maneuver(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  if (!std::isfinite(command.radius) || command.radius <= 0.0) return CommandResult::kInvalidValue;
+  Ship& ship = ships_[command.ship.index];
+  const std::size_t index = strongest_body(bodies_, ship.motion.position);
+  const Body& body = bodies_[index];
+  const double lowest = length(safe_goal(body.position, bodies_, rules_.flight) - body.position);
+  double highest = length(outline_.front() - body.position);
+  for (const Vec2 point : outline_) highest = std::min(highest, length(point - body.position));
+  highest = std::max(lowest, highest * rules_.flight.boundary_margin);
+  const Vec2 offset = ship.motion.position - body.position;
+  ship.order = OrbitOrder{index, std::clamp(command.radius, lowest, highest),
+                          cross(offset, ship.motion.velocity) >= 0.0 ? 1.0 : -1.0};
+  return result;
+}
+
+CommandResult Battle::apply(const ClearOrder& command) {
+  const CommandResult result = check_maneuver(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  Ship& ship = ships_[command.ship.index];
+  ship.order = std::monostate{};
+  ship.hold_position = ship.motion.position;
+  return result;
+}
+
+CommandResult Battle::apply(const CrashIntoPlanet& command) {
+  const CommandResult result = check_maneuver(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  Ship& ship = ships_[command.ship.index];
+  ship.order = CrashOrder{strongest_body(bodies_, ship.motion.position)};
+  return result;
+}
+
+CommandResult Battle::apply(const SetFacing& command) {
+  const CommandResult result = check_maneuver(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  if (!std::isfinite(command.heading.value_or(0.0))) return CommandResult::kInvalidValue;
+  ships_[command.ship.index].ordered_heading = command.heading;
+  return result;
+}
+
+CommandResult Battle::apply(const SetTarget& command) {
+  const CommandResult result = check_ship(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  if (command.target) {
+    if (command.target->index >= ships_.size()) return CommandResult::kInvalidTarget;
+    const Ship& target = ships_[command.target->index];
+    const bool can_shoot =
+        target.status == ShipStatus::kActive || target.status == ShipStatus::kDisabled;
+    if (!can_shoot || target.side == ships_[command.ship.index].side) {
+      return CommandResult::kInvalidTarget;
+    }
+  }
+  ships_[command.ship.index].target = command.target;
+  return result;
+}
+
+CommandResult Battle::apply(const SetShieldShare& command) {
+  const CommandResult result = check_ship(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  if (!(command.share >= 0.0 && command.share <= 1.0)) return CommandResult::kInvalidValue;
+  ships_[command.ship.index].shield_share = command.share;
+  return result;
+}
+
+CommandResult Battle::apply(const SetStance& command) {
+  const CommandResult result = check_ship(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  ships_[command.ship.index].stance = command.stance;
+  ships_[command.ship.index].withdrawing = false;
+  return result;
+}
+
+CommandResult Battle::check_boarding(ShipId from, ShipId to) const {
+  const CommandResult result = check_maneuver(from);
+  if (result != CommandResult::kAccepted) return result;
+  if (to.index >= ships_.size()) return CommandResult::kInvalidTarget;
+  const Ship& ship = ships_[from.index];
+  const Ship& target = ships_[to.index];
+  if (target.side == ship.side || !target.present() || target.status == ShipStatus::kSeized) {
+    return CommandResult::kInvalidTarget;
+  }
+  if (ship.boarding_craft <= 0) return CommandResult::kNoBoardingCraft;
+  const auto same_side = [&](const BoardingParty& party) {
+    return ships_[party.from.index].side == ship.side;
+  };
+  if (std::ranges::count_if(parties_, same_side) >= rules_.boarding.max_active_parties) {
+    return CommandResult::kTooManyParties;
+  }
+  if (length(target.motion.position - ship.motion.position) > rules_.boarding.range) {
+    return CommandResult::kOutOfBoardingRange;
+  }
+  if (length(target.motion.velocity - ship.motion.velocity) > rules_.boarding.max_relative_speed) {
+    return CommandResult::kTooFastToBoard;
+  }
+  if (target.active() && target.power_fraction() > rules_.boarding.max_target_power) {
+    return CommandResult::kTargetDefended;
+  }
   return CommandResult::kAccepted;
 }
 
+CommandResult Battle::apply(const SendBoardingParty& command) {
+  const CommandResult result = check_boarding(command.ship, command.target);
+  if (result != CommandResult::kAccepted) return result;
+  Ship& ship = ships_[command.ship.index];
+  --ship.boarding_craft;
+  // A separate stream per party keeps its result independent of when other shots are fired.
+  Random stream(Random(boarding_seed_ + parties_sent_).next());
+  ++parties_sent_;
+  parties_.push_back({command.ship, command.target, rules_.boarding.duration_seconds,
+                      boarding_odds(ships_[command.target.index], rules_), stream});
+  // Stay close by default. The player may order the ship away and abandon the party.
+  ship.order = RangeOrder{command.target, rules_.boarding.range / 2.0};
+  events_.push_back({EventKind::kBoardingStarted, command.ship, command.target});
+  return result;
+}
+
+// --- Simulation ---
+
 void Battle::step() {
-  for (Ship& ship : ships_) {
-    if (!ship.destroyed) step_ship(ship);
-  }
+  events_.clear();
+  bring_in_arrivals();
+  move_ships();
+  update_power();
+  fire_guns();
+  update_fighters();
+  update_boarding();
   ++tick_;
 }
 
-void Battle::step_ship(Ship& ship) const {
-  Vec2 acceleration;
-  for (const Body& body : bodies_) {
-    const Vec2 offset{ship.motion.position.x - body.position.x,
-                      ship.motion.position.y - body.position.y};
-    // Checked before gravity, which is undefined at a body's center.
-    if (std::hypot(offset.x, offset.y) <= body.radius) {
-      ship.destroyed = true;
-      return;
+ShipId Battle::id_of(const Ship& ship) const {
+  return {static_cast<std::size_t>(&ship - ships_.data())};
+}
+
+void Battle::bring_in_arrivals() {
+  for (Ship& ship : ships_) {
+    if (ship.status == ShipStatus::kNotArrived && seconds() >= ship.arrives_at_seconds) {
+      ship.status = ShipStatus::kActive;
+      events_.push_back({EventKind::kArrived, id_of(ship), id_of(ship)});
     }
-    const Vec2 gravity = gravity_acceleration(offset, body.mu);
-    acceleration.x += gravity.x;
-    acceleration.y += gravity.y;
+  }
+}
+
+void Battle::move_ships() {
+  // Decide every maneuver before moving anyone, so the order of ships gives no advantage.
+  std::vector<Vec2> engines(ships_.size());
+  for (std::size_t i = 0; i < ships_.size(); ++i) {
+    Ship& ship = ships_[i];
+    ship.thrust_used = 0.0;
+    if (!ship.active() || !ship.can_maneuver()) continue;
+    engines[i] = engine_acceleration(ship);
+    ship.thrust_used = length(engines[i]) / ship.ship_class.max_acceleration;
   }
 
-  const double remaining = std::hypot(ship.burn_remaining.x, ship.burn_remaining.y);
-  if (remaining > 0.0) {
-    const double available = ship.ship_class.max_acceleration * tick_seconds_;
-    const double fraction = remaining <= available ? 1.0 : available / remaining;
-    const Vec2 delivered{ship.burn_remaining.x * fraction, ship.burn_remaining.y * fraction};
-    acceleration.x += delivered.x / tick_seconds_;
-    acceleration.y += delivered.y / tick_seconds_;
-    ship.burn_remaining.x -= delivered.x;
-    ship.burn_remaining.y -= delivered.y;
+  for (std::size_t i = 0; i < ships_.size(); ++i) {
+    Ship& ship = ships_[i];
+    if (!ship.present()) continue;
+    if (ship.active()) turn(ship);
+    Vec2 gravity;
+    for (const Body& body : bodies_) {
+      gravity = gravity + gravity_acceleration(ship.motion.position - body.position, body.mu);
+    }
+    ship.motion = step_motion(ship.motion, gravity + engines[i], rules_.tick_seconds);
+
+    const bool crashed = std::ranges::any_of(bodies_, [&](const Body& body) {
+      return length(ship.motion.position - body.position) <= body.radius;
+    });
+    if (crashed) {
+      ship.status = ShipStatus::kDestroyed;
+      events_.push_back({EventKind::kDestroyed, id_of(ship), id_of(ship)});
+    } else if (ship.active() && boundary_share(bodies_, ship.motion.position) > 1.0) {
+      ship.status = ShipStatus::kDeparted;
+      events_.push_back({EventKind::kDeparted, id_of(ship), id_of(ship)});
+    }
+  }
+}
+
+Vec2 Battle::engine_acceleration(Ship& ship) const {
+  if (const auto* crash = std::get_if<CrashOrder>(&ship.order)) {
+    return direction(bodies_[crash->body].position - ship.motion.position) *
+           ship.ship_class.max_acceleration;
   }
 
-  ship.motion = step_motion(ship.motion, acceleration, tick_seconds_);
+  if (auto* course = std::get_if<CourseOrder>(&ship.order)) {
+    const Vec2 position = ship.motion.position;
+    while (course->next + 1 < course->waypoints.size() &&
+           length(course->waypoints[course->next] - position) < rules_.flight.arrival_distance) {
+      ++course->next;
+    }
+    const Vec2 goal = course->waypoints[course->next];
+    const bool last = course->next + 1 == course->waypoints.size();
+    if (last && length(goal - position) < rules_.flight.arrival_distance) {
+      if (course->final_heading) ship.ordered_heading = course->final_heading;
+      ship.hold_position = goal;
+      ship.order = std::monostate{};
+    } else {
+      const bool leaving = boundary_share(bodies_, goal) > 1.0;
+      Vec2 wanted = fly_to(flyer(ship), goal, {}, last && !leaving, bodies_, rules_.flight);
+      if (!leaving) wanted = keep_inside(flyer(ship), wanted, bodies_, rules_.flight);
+      return keep_safe(flyer(ship), wanted, bodies_, rules_.flight);
+    }
+  }
+
+  Vec2 wanted;
+  if (const auto* range = std::get_if<RangeOrder>(&ship.order);
+      range != nullptr && ships_[range->target.index].present()) {
+    wanted = hold_range_from(ship, ships_[range->target.index], range->range);
+  } else if (const auto* orbit = std::get_if<OrbitOrder>(&ship.order)) {
+    wanted = fly_orbit(flyer(ship), *orbit, bodies_[orbit->body], rules_.flight);
+  } else {
+    if (range != nullptr) {  // The target is gone, so the order is over.
+      ship.order = std::monostate{};
+      ship.hold_position = ship.motion.position;
+    }
+    wanted = fly_by_stance(ship);
+  }
+  return keep_safe(flyer(ship), keep_inside(flyer(ship), wanted, bodies_, rules_.flight), bodies_,
+                   rules_.flight);
+}
+
+Vec2 Battle::fly_by_stance(Ship& ship) const {
+  const StanceRules& stance = rules_.stance;
+  if (ship.stance != Stance::kStandard) {
+    if (const auto nearest = nearest_active_enemy(ship)) {
+      const Ship& enemy = ships_[nearest->index];
+      const double own_reach = ship.ship_class.longest_range();
+      if (ship.stance == Stance::kAggressive) {
+        return hold_range_from(ship, enemy, own_reach * stance.aggressive_range_share);
+      }
+      if (ship.power_fraction() < stance.withdraw_power) ship.withdrawing = true;
+      if (ship.power_fraction() > stance.return_power) ship.withdrawing = false;
+      const double keep_away = ship.withdrawing ? enemy.ship_class.longest_range() * 1.2
+                                                : own_reach * stance.cautious_range_share;
+      if (length(enemy.motion.position - ship.motion.position) < keep_away) {
+        ship.hold_position = ship.motion.position;
+        return hold_range_from(ship, enemy, keep_away);
+      }
+    }
+  }
+  return fly_to(flyer(ship),
+                pull_inside(bodies_, safe_goal(ship.hold_position, bodies_, rules_.flight),
+                            rules_.flight.boundary_margin),
+                {}, true, bodies_, rules_.flight);
+}
+
+Vec2 Battle::hold_range_from(const Ship& ship, const Ship& target, double range) const {
+  const Vec2 away = direction(ship.motion.position - target.motion.position);
+  const Vec2 goal = target.motion.position + away * range;
+  return fly_to(
+      flyer(ship),
+      pull_inside(bodies_, safe_goal(goal, bodies_, rules_.flight), rules_.flight.boundary_margin),
+      target.motion.velocity, true, bodies_, rules_.flight);
+}
+
+Vec2 Battle::nearest_exit(Vec2 position) const {
+  constexpr double kBeyond = 30.0;
+  const Vec2 edge =
+      *std::ranges::min_element(outline_, {}, [&](Vec2 point) { return length(point - position); });
+  return edge + room_inside(bodies_, edge, 1.0).outward * kBeyond;
+}
+
+void Battle::turn(Ship& ship) const {
+  const double step = ship.ship_class.turn_rate * rules_.tick_seconds;
+  const double difference = angle_difference(ship.heading, wanted_heading(ship));
+  ship.heading = angle_difference(0.0, ship.heading + std::clamp(difference, -step, step));
+}
+
+double Battle::wanted_heading(const Ship& ship) const {
+  if (ship.ordered_heading) return *ship.ordered_heading;
+
+  std::optional<ShipId> target = ship.target;
+  if (!target || !ships_[target->index].present()) target = nearest_active_enemy(ship);
+  if (target) {
+    const Vec2 to_target = ships_[target->index].motion.position - ship.motion.position;
+    if (length(to_target) <= ship.ship_class.longest_range()) {
+      // Whichever broadside needs the smaller turn.
+      const double left = angle_of(to_target) - std::numbers::pi / 2.0;
+      const double right = angle_of(to_target) + std::numbers::pi / 2.0;
+      return std::abs(angle_difference(ship.heading, left)) <=
+                     std::abs(angle_difference(ship.heading, right))
+                 ? left
+                 : right;
+    }
+  }
+  constexpr double kSlow = 0.05;
+  return length(ship.motion.velocity) > kSlow ? angle_of(ship.motion.velocity) : ship.heading;
+}
+
+bool Battle::in_line_of_sight(const Ship& a, const Ship& b) const {
+  return std::ranges::none_of(bodies_, [&](const Body& body) {
+    return blocks_line(body, a.motion.position, b.motion.position);
+  });
+}
+
+std::optional<ShipId> Battle::nearest_active_enemy(const Ship& ship) const {
+  std::optional<ShipId> nearest;
+  double nearest_distance = 0.0;
+  for (const Ship& other : ships_) {
+    if (!other.active() || other.side == ship.side) continue;
+    const double distance = length(other.motion.position - ship.motion.position);
+    if (!nearest || distance < nearest_distance) {
+      nearest = id_of(other);
+      nearest_distance = distance;
+    }
+  }
+  return nearest;
+}
+
+void Battle::update_power() {
+  for (Ship& ship : ships_) {
+    if (!ship.active()) continue;
+    ship.threatened = std::ranges::any_of(ships_, [&](const Ship& enemy) {
+      return enemy.active() && enemy.side != ship.side &&
+             length(enemy.motion.position - ship.motion.position) <=
+                 enemy.ship_class.longest_range() &&
+             in_line_of_sight(ship, enemy);
+    });
+    const double rate =
+        ship.ship_class.reactor_output * (ship.threatened ? 1.0 : rules_.power.rest_multiplier);
+    ship.power = std::min(ship.ship_class.power_capacity, ship.power + rate * rules_.tick_seconds);
+  }
+}
+
+std::optional<ShipId> Battle::pick_target(const Ship& shooter, const Battery& battery) const {
+  const auto can_hit = [&](const Ship& target) {
+    const Vec2 to_target = target.motion.position - shooter.motion.position;
+    return length(to_target) <= battery.weapon.range &&
+           bears(battery.arc, angle_difference(shooter.heading, angle_of(to_target)),
+                 rules_.gunnery) &&
+           in_line_of_sight(shooter, target);
+  };
+  if (shooter.target) {
+    const Ship& ordered = ships_[shooter.target->index];
+    const bool can_shoot =
+        ordered.status == ShipStatus::kActive || ordered.status == ShipStatus::kDisabled;
+    if (can_shoot && can_hit(ordered)) return shooter.target;
+  }
+  std::optional<ShipId> nearest;
+  double nearest_distance = 0.0;
+  for (const Ship& other : ships_) {
+    if (!other.active() || other.side == shooter.side || !can_hit(other)) continue;
+    const double distance = length(other.motion.position - shooter.motion.position);
+    if (!nearest || distance < nearest_distance) {
+      nearest = id_of(other);
+      nearest_distance = distance;
+    }
+  }
+  return nearest;
+}
+
+void Battle::fire_guns() {
+  struct Hit {
+    ShipId target;
+    double damage;
+  };
+  // Applied after everyone has fired, so firing first gives no advantage.
+  std::vector<Hit> hits;
+
+  for (Ship& ship : ships_) {
+    if (!ship.active()) continue;
+    for (std::size_t i = 0; i < ship.reloads.size(); ++i) {
+      double& reload = ship.reloads[i];
+      reload = std::max(0.0, reload - rules_.tick_seconds);
+      if (reload > 0.0) continue;
+      const Battery& battery = ship.ship_class.batteries[i];
+      const Weapon& weapon = battery.weapon;
+      const double cost = weapon.powered ? weapon.power_per_shot * battery.guns : 0.0;
+      if (cost > ship.power) continue;
+      const auto target_id = pick_target(ship, battery);
+      if (!target_id) continue;
+
+      const Ship& target = ships_[target_id->index];
+      const double chance = hit_chance(weapon, ship, target, rules_.gunnery);
+      const double damage = hit_damage(weapon, ship, target, rules_.gunnery);
+      int hit_count = 0;
+      for (int gun = 0; gun < battery.guns; ++gun) {
+        if (random_.uniform(0.0, 1.0) < chance) ++hit_count;
+      }
+      if (hit_count > 0) hits.push_back({*target_id, damage * hit_count});
+      ship.power -= cost;
+      reload = weapon.reload_seconds;
+      events_.push_back({EventKind::kSalvo, id_of(ship), *target_id, weapon.powered, hit_count});
+    }
+  }
+  for (const Hit& hit : hits) damage(hit.target, hit.damage);
+}
+
+void Battle::damage(ShipId id, double amount) {
+  Ship& ship = ships_[id.index];
+  const double absorbed = amount * shield_absorption(ship, rules_.power);
+  ship.power = std::max(0.0, ship.power - absorbed * rules_.power.power_per_damage_absorbed);
+  ship.hull -= amount - absorbed;
+
+  if (ship.active() && ship.hull <= 0.0) {
+    ship.hull = 0.0;
+    ship.status = ShipStatus::kDisabled;
+    events_.push_back({EventKind::kDisabled, id, id});
+  } else if (ship.status == ShipStatus::kDisabled &&
+             ship.hull <= -ship.ship_class.hull * rules_.gunnery.wreck_hull_share) {
+    ship.status = ShipStatus::kDestroyed;
+    events_.push_back({EventKind::kDestroyed, id, id});
+  }
+}
+
+void Battle::update_boarding() {
+  for (BoardingParty& party : parties_) {
+    party.seconds_remaining -= rules_.tick_seconds;
+    const Ship& from = ships_[party.from.index];
+    Ship& target = ships_[party.target.index];
+    const bool abandoned =
+        !from.active() || !target.present() || target.status == ShipStatus::kSeized ||
+        length(target.motion.position - from.motion.position) > rules_.boarding.leash;
+    if (!abandoned && party.seconds_remaining > 0.0) continue;
+
+    const bool won = !abandoned && party.random.uniform(0.0, 1.0) < party.odds;
+    if (won) target.status = ShipStatus::kSeized;
+    party.seconds_remaining = 0.0;
+    events_.push_back(
+        {won ? EventKind::kBoardingWon : EventKind::kBoardingLost, party.from, party.target});
+  }
+  std::erase_if(parties_,
+                [](const BoardingParty& party) { return party.seconds_remaining <= 0.0; });
+}
+
+// --- Results ---
+
+bool Battle::finished() const {
+  return std::ranges::none_of(
+      ships_, [](const Ship& ship) { return ship.side == Side::kPlayer && ship.active(); });
+}
+
+bool Battle::objective_taken() const { return objective_ && !ships_[objective_->index].active(); }
+
+double Battle::value_lost(Side side) const {
+  double total = 0.0;
+  double lost = 0.0;
+  for (const Ship& ship : ships_) {
+    const bool is_objective = objective_ && id_of(ship) == *objective_;
+    if (ship.side != side || is_objective || ship.status == ShipStatus::kNotArrived) continue;
+    const double value = ship.ship_class.score_value;
+    total += value;
+    if (ship.status == ShipStatus::kSeized) lost += value * rules_.score.seized;
+    if (ship.status == ShipStatus::kDestroyed) lost += value * rules_.score.destroyed;
+    if (ship.status == ShipStatus::kDisabled) lost += value * rules_.score.disabled;
+  }
+  return total > 0.0 ? lost / total : 0.0;
+}
+
+double Battle::score() const {
+  // Both sides are judged by the same rules, and the score is the difference.
+  const auto side_points = [this](bool objective_met, Side own, Side other) {
+    return (objective_met ? rules_.score.objective : 0.0) +
+           rules_.score.enemy_losses * value_lost(other) +
+           rules_.score.own_losses * (1.0 - value_lost(own));
+  };
+  return side_points(objective_taken(), Side::kPlayer, Side::kEnemy) -
+         side_points(!objective_taken(), Side::kEnemy, Side::kPlayer);
+}
+
+std::vector<Vec2> Battle::predict_path(ShipId ship, double seconds, double interval_seconds) const {
+  Battle future = *this;
+  const auto steps_per_point =
+      std::max<std::int64_t>(1, std::llround(interval_seconds / rules_.tick_seconds));
+  const auto steps = std::llround(seconds / rules_.tick_seconds);
+  std::vector<Vec2> path{future.ship(ship).motion.position};
+  for (std::int64_t i = 1; i <= steps && future.ship(ship).present(); ++i) {
+    future.events_.clear();
+    future.move_ships();
+    if (i % steps_per_point == 0) path.push_back(future.ship(ship).motion.position);
+  }
+  return path;
 }
 
 std::uint64_t Battle::state_hash() const {
   std::uint64_t hash = 0xCBF29CE484222325ULL;  // FNV-1a, applied to 64-bit words.
   const auto add = [&hash](std::uint64_t word) { hash = (hash ^ word) * 0x100000001B3ULL; };
-  const auto add_vec2 = [&add](Vec2 value) {
-    add(std::bit_cast<std::uint64_t>(value.x));
-    add(std::bit_cast<std::uint64_t>(value.y));
-  };
+  const auto add_number = [&add](double value) { add(std::bit_cast<std::uint64_t>(value)); };
   add(static_cast<std::uint64_t>(tick_));
+  add(Random(random_).next());
   for (const Ship& ship : ships_) {
-    add_vec2(ship.motion.position);
-    add_vec2(ship.motion.velocity);
-    add_vec2(ship.burn_remaining);
-    add(ship.destroyed ? 1 : 0);
+    add_number(ship.motion.position.x);
+    add_number(ship.motion.position.y);
+    add_number(ship.motion.velocity.x);
+    add_number(ship.motion.velocity.y);
+    add_number(ship.heading);
+    add_number(ship.hull);
+    add_number(ship.power);
+    add_number(ship.shield_share);
+    add_number(ship.thrust_used);
+    for (const double reload : ship.reloads) add_number(reload);
+    add(static_cast<std::uint64_t>(ship.status));
+    add(static_cast<std::uint64_t>(ship.stance));
+    add(static_cast<std::uint64_t>(ship.order.index()));
+    add(static_cast<std::uint64_t>(ship.boarding_craft));
+    add(ship.target ? ship.target->index + 1 : 0);
+    add_number(ship.fighters);
+    add_number(ship.rearm_seconds);
+  }
+  for (const Swarm& swarm : swarms_) {
+    add(swarm.home.index);
+    add(swarm.target.index);
+    add_number(swarm.fighters);
+    add_number(swarm.motion.position.x);
+    add_number(swarm.motion.position.y);
+    add_number(swarm.motion.velocity.x);
+    add_number(swarm.motion.velocity.y);
+    add_number(swarm.endurance_seconds);
+    add(swarm.returning ? 1 : 0);
+  }
+  for (const BoardingParty& party : parties_) {
+    add(party.from.index);
+    add(party.target.index);
+    add_number(party.seconds_remaining);
+    add_number(party.odds);
   }
   return hash;
 }

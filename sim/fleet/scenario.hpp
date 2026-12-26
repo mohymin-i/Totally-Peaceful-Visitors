@@ -2,29 +2,24 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "sim/fleet/command.hpp"
-#include "sim/physics/orbit.hpp"
+#include "sim/fleet/flight.hpp"
+#include "sim/fleet/rules.hpp"
+#include "sim/fleet/ship.hpp"
 
 namespace sim {
 
-struct ShipClass {
-  std::string id;
-  double max_acceleration = 0.0;
-};
-
-struct Body {
-  Vec2 position;
-  double mu = 0.0;
-  double radius = 0.0;
-};
-
 struct ShipSetup {
   std::string name;
+  Side side = Side::kPlayer;
   ShipClass ship_class;
   Motion motion;
+  double heading = 0.0;
+  double arrives_at_seconds = 0.0;
 };
 
 struct ScriptedCommand {
@@ -33,12 +28,18 @@ struct ScriptedCommand {
 };
 
 struct Scenario {
-  double tick_seconds = 0.0;
+  Rules rules;
+  std::string title;
+  std::string briefing;
+  // Longest time a run without a player may take.
   std::int64_t duration_ticks = 0;
   // Each ship starts up to this far from its listed position on each axis.
   double start_scatter = 0.0;
+  // The planet comes first, then its moons. Together they shape the boundary.
   std::vector<Body> bodies;
   std::vector<ShipSetup> ships;
+  // The station the player must disable or seize, if the scenario has one.
+  std::optional<ShipId> objective;
   // Ordered by tick.
   std::vector<ScriptedCommand> script;
 };

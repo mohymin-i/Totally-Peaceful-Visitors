@@ -1,0 +1,35 @@
+#pragma once
+
+#include <vector>
+
+#include "sim/fleet/battle.hpp"
+
+namespace sim {
+
+enum class Plan {
+  kGuard,  // Protect the station, and hunt any intruder that comes close.
+  kRaid,   // Disable the station, then leave.
+};
+
+// A simple AI that runs one side. It sees the same battle as the player and acts only through
+// commands. Running the raid plan lets battles be tested without a player.
+class Commander {
+ public:
+  Commander(Side side, Plan plan) : side_(side), plan_(plan) {}
+
+  // Call once per tick. Gives new orders every few seconds.
+  void update(Battle& battle);
+
+ private:
+  void command_ship(Battle& battle, ShipId id);
+  void command_fighters(Battle& battle, ShipId id) const;
+  void leave(Battle& battle, ShipId id) const;
+  void withdraw(Battle& battle, ShipId id) const;
+
+  Side side_;
+  Plan plan_;
+  // Per ship: whether it is pulling back to regain power.
+  std::vector<bool> withdrawing_;
+};
+
+}  // namespace sim

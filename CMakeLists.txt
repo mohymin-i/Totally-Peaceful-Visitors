@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# Unoptimized simulation code is many times slower, so never build that way by accident.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
 
 # Shared by every target so that all code is held to the same standard.
 add_library(project_warnings INTERFACE)
@@ -28,11 +32,23 @@ add_library(sim
   sim/core/fixed_step_clock.cpp
   sim/core/random.cpp
   sim/fleet/battle.cpp
+  sim/fleet/battle_fighters.cpp
+  sim/fleet/command.cpp
+  sim/fleet/commander.cpp
+  sim/fleet/flight.cpp
+  sim/fleet/gunnery.cpp
   sim/fleet/scenario.cpp
   sim/fleet/scenario_runner.cpp
+  sim/physics/boundary.cpp
   sim/physics/orbit.cpp)
 target_include_directories(sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
+
+option(TPV_BUILD_CLIENT "Build the Godot extension used by client/" OFF)
+if(TPV_BUILD_CLIENT)
+  set_target_properties(sim PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  add_subdirectory(client/extension)
+endif()
 
 add_executable(run_scenario tools/run_scenario.cpp)
 target_link_libraries(run_scenario PRIVATE sim project_warnings)
@@ -50,7 +66,9 @@ if(BUILD_TESTING)
 
   add_executable(sim_tests
     tests/battle_test.cpp
+    tests/boundary_test.cpp
     tests/core_test.cpp
+    tests/fighter_test.cpp
     tests/orbit_test.cpp
     tests/scenario_test.cpp)
   target_link_libraries(sim_tests PRIVATE sim project_warnings Catch2::Catch2WithMain)

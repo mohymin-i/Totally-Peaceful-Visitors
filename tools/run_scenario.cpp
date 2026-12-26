@@ -1,35 +1,103 @@
-// Runs a scripted scenario without graphics and prints the result.
+// Runs a scenario without graphics, with the AI on both sides, and prints the result.
+// With a battle count, runs that many seeds and prints a summary instead.
 
+#include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <exception>
 #include <iomanip>
 #include <iostream>
 #include <string>
 
-#include "sim/core/random.hpp"
 #include "sim/fleet/scenario.hpp"
 #include "sim/fleet/scenario_runner.hpp"
 
+namespace {
+
+const char* status_name(sim::ShipStatus status) {
+  constexpr std::array kNames{"not arrived", "active", "disabled",
+                              "destroyed",   "seized", "departed"};
+  return kNames[static_cast<std::size_t>(status)];
+}
+
+void run_one(const sim::Scenario& scenario, std::uint64_t seed) {
+  sim::ScenarioRunner runner(scenario, sim::Random(seed));
+  while (!runner.finished()) {
+    runner.step();
+    const sim::Battle& battle = runner.battle();
+    for (const sim::Event& event : battle.events()) {
+      constexpr std::array kNames{"arrives",
+                                  "",
+                                  "is disabled",
+                                  "is destroyed",
+                                  "leaves",
+                                  "boards",
+                                  "seizes",
+                                  "loses its party on",
+                                  "launches fighters toward",
+                                  "recovers fighters",
+                                  "loses a swarm"};
+      if (event.kind == sim::EventKind::kSalvo) continue;
+      std::cout << std::setw(6) << static_cast<int>(battle.seconds()) << "s  "
+                << battle.ship(event.ship).name << ' '
+                << kNames[static_cast<std::size_t>(event.kind)];
+      if (event.target != event.ship) std::cout << ' ' << battle.ship(event.target).name;
+      std::cout << '\n';
+    }
+  }
+  const sim::Battle& battle = runner.battle();
+  for (const sim::Ship& ship : battle.ships()) {
+    std::cout << ship.name << " (" << ship.ship_class.id << "): " << status_name(ship.status)
+              << ", hull " << static_cast<int>(100.0 * ship.hull_fraction()) << "%, power "
+              << static_cast<int>(100.0 * ship.power_fraction()) << "%\n";
+  }
+  std::cout << "score " << battle.score() << "  seconds " << battle.seconds() << "  state "
+            << std::hex << battle.state_hash() << '\n';
+}
+
+void run_many(const sim::Scenario& scenario, std::uint64_t first_seed, int count) {
+  int victories = 0;
+  int objectives = 0;
+  int unfinished = 0;
+  int seized = 0;
+  double score = 0.0;
+  double seconds = 0.0;
+  double longest = 0.0;
+  for (int i = 0; i < count; ++i) {
+    sim::ScenarioRunner runner(scenario, sim::Random(first_seed + static_cast<std::uint64_t>(i)));
+    while (!runner.finished()) runner.step();
+    const sim::Battle& battle = runner.battle();
+    victories += battle.score() > 0.0 ? 1 : 0;
+    objectives += battle.objective_taken() ? 1 : 0;
+    unfinished += battle.finished() ? 0 : 1;
+    for (const sim::Ship& ship : battle.ships()) {
+      seized += ship.status == sim::ShipStatus::kSeized ? 1 : 0;
+    }
+    score += battle.score();
+    seconds += battle.seconds();
+    longest = std::max(longest, battle.seconds());
+  }
+  std::cout << "battles " << count << "  victories " << victories << "  objectives " << objectives
+            << "  unfinished " << unfinished << "  ships seized " << seized << "\nmean score "
+            << score / count << "  mean minutes " << seconds / count / 60.0 << "  longest "
+            << longest / 60.0 << '\n';
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
-  if (argc != 4) {
-    std::cerr << "usage: run_scenario <data-dir> <scenario> <seed>\n";
+  if (argc != 4 && argc != 5) {
+    std::cerr << "usage: run_scenario <data-dir> <scenario> <seed> [battle-count]\n";
     return EXIT_FAILURE;
   }
   try {
     const sim::Scenario scenario = sim::load_scenario(argv[1], argv[2]);
-    sim::Random random(std::stoull(argv[3]));
-    sim::ScenarioRunner runner(scenario, random);
-    while (!runner.finished()) runner.step();
-
-    const sim::Battle& battle = runner.battle();
-    std::cout << std::fixed << std::setprecision(3);
-    for (const sim::Ship& ship : battle.ships()) {
-      const sim::Motion& motion = ship.motion;
-      std::cout << ship.name << " (" << ship.ship_class.id << "): position " << motion.position.x
-                << ", " << motion.position.y << "  velocity " << motion.velocity.x << ", "
-                << motion.velocity.y << (ship.destroyed ? "  destroyed" : "") << '\n';
+    const std::uint64_t seed = std::stoull(argv[3]);
+    if (argc == 5) {
+      run_many(scenario, seed, std::max(1, std::stoi(argv[4])));
+    } else {
+      run_one(scenario, seed);
     }
-    std::cout << "ticks " << battle.tick() << "  state " << std::hex << battle.state_hash() << '\n';
   } catch (const std::exception& error) {
     std::cerr << "error: " << error.what() << '\n';
     return EXIT_FAILURE;

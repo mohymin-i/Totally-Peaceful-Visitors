@@ -1,0 +1,304 @@
+#include "client/extension/battle_sim.hpp"
+
+#include <array>
+#include <exception>
+#include <godot_cpp/core/class_db.hpp>
+
+#include "sim/fleet/gunnery.hpp"
+
+namespace client {
+namespace {
+
+using godot::Array;
+using godot::D_METHOD;
+using godot::Dictionary;
+using godot::PackedVector2Array;
+using godot::String;
+using godot::Variant;
+using godot::Vector2;
+
+Vector2 to_godot(sim::Vec2 value) {
+  return {static_cast<real_t>(value.x), static_cast<real_t>(value.y)};
+}
+
+// Negative numbers become a very large index, which the simulation rejects as unknown.
+sim::ShipId to_ship(int64_t index) { return {static_cast<std::size_t>(index)}; }
+
+std::optional<double> to_heading(const Variant& value) {
+  if (value.get_type() == Variant::NIL) return std::nullopt;
+  return static_cast<double>(value);
+}
+
+String status_name(sim::ShipStatus status) {
+  constexpr std::array kNames{"not_arrived", "active", "disabled",
+                              "destroyed",   "seized", "departed"};
+  return kNames[static_cast<std::size_t>(status)];
+}
+
+String event_name(sim::EventKind kind) {
+  constexpr std::array kNames{"arrived",           "salvo",           "disabled",     "destroyed",
+                              "departed",          "party_started",   "party_won",    "party_lost",
+                              "fighters_launched", "fighters_landed", "fighters_lost"};
+  return kNames[static_cast<std::size_t>(kind)];
+}
+
+String order_name(const sim::Order& order) {
+  constexpr std::array kNames{"none", "course", "range", "orbit", "crash"};
+  return kNames[order.index()];
+}
+
+}  // namespace
+
+String BattleSim::start(const String& data_dir, const String& scenario, int64_t seed) {
+  try {
+    scenario_ = sim::load_scenario(data_dir.utf8().get_data(), scenario.utf8().get_data());
+    runner_.emplace(*scenario_, sim::Random(static_cast<std::uint64_t>(seed)),
+                    sim::PlayerControl::kHuman);
+    constexpr int kMaxTicksPerFrame = 40;
+    clock_.emplace(scenario_->rules.tick_seconds, kMaxTicksPerFrame);
+  } catch (const std::exception& error) {
+    return error.what();
+  }
+  return "";
+}
+
+Array BattleSim::advance(double seconds) {
+  Array events;
+  for (int ticks = clock_->advance(seconds); ticks > 0 && !runner_->finished(); --ticks) {
+    runner_->step();
+    for (const sim::Event& event : runner_->battle().events()) {
+      Dictionary entry;
+      entry["kind"] = event_name(event.kind);
+      entry["ship"] = static_cast<int64_t>(event.ship.index);
+      entry["target"] = static_cast<int64_t>(event.target.index);
+      entry["powered"] = event.powered;
+      entry["hits"] = event.hits;
+      events.push_back(entry);
+    }
+  }
+  return events;
+}
+
+Dictionary BattleSim::get_setup() const {
+  const sim::Battle& battle = runner_->battle();
+  const sim::Rules& rules = battle.rules();
+  Dictionary setup;
+  setup["title"] = String::utf8(scenario_->title.c_str());
+  setup["briefing"] = String::utf8(scenario_->briefing.c_str());
+  PackedVector2Array outline;
+  for (const sim::Vec2 point : battle.outline()) outline.push_back(to_godot(point));
+  setup["outline"] = outline;
+  Array bodies;
+  for (const sim::Body& body : battle.bodies()) {
+    Dictionary entry;
+    entry["position"] = to_godot(body.position);
+    entry["radius"] = body.radius;
+    entry["safe_radius"] = body.radius * rules.flight.safe_altitude;
+    bodies.push_back(entry);
+  }
+  setup["bodies"] = bodies;
+  setup["anti_aircraft_range"] = rules.fighters.anti_aircraft_range;
+  setup["objective"] =
+      battle.objective() ? static_cast<int64_t>(battle.objective()->index) : int64_t{-1};
+  setup["boarding_range"] = rules.boarding.range;
+  setup["boarding_leash"] = rules.boarding.leash;
+  setup["broadside_arc"] = rules.gunnery.broadside_arc;
+  setup["bow_arc"] = rules.gunnery.bow_arc;
+  return setup;
+}
+
+Dictionary BattleSim::get_state() const {
+  const sim::Battle& battle = runner_->battle();
+  Dictionary state;
+  state["seconds"] = battle.seconds();
+  state["finished"] = battle.finished();
+  state["score"] = battle.score();
+  state["objective_taken"] = battle.objective_taken();
+  Array parties;
+  for (const sim::BoardingParty& party : battle.boarding_parties()) {
+    Dictionary entry;
+    entry["ship"] = static_cast<int64_t>(party.from.index);
+    entry["target"] = static_cast<int64_t>(party.target.index);
+    entry["seconds_remaining"] = party.seconds_remaining;
+    entry["odds"] = party.odds;
+    parties.push_back(entry);
+  }
+  state["parties"] = parties;
+  Array swarms;
+  for (const sim::Swarm& swarm : battle.swarms()) {
+    Dictionary entry;
+    entry["home"] = static_cast<int64_t>(swarm.home.index);
+    entry["target"] = static_cast<int64_t>(swarm.target.index);
+    entry["enemy"] = battle.ship(swarm.home).side == sim::Side::kEnemy;
+    entry["fighters"] = swarm.fighters;
+    entry["position"] = to_godot(swarm.motion.position);
+    entry["velocity"] = to_godot(swarm.motion.velocity);
+    entry["returning"] = swarm.returning;
+    entry["fighting"] = swarm.fighting;
+    swarms.push_back(entry);
+  }
+  state["swarms"] = swarms;
+  return state;
+}
+
+Array BattleSim::get_ships() const {
+  Array ships;
+  for (const sim::Ship& ship : runner_->battle().ships()) {
+    Dictionary entry;
+    entry["name"] = String::utf8(ship.name.c_str());
+    entry["class"] = String::utf8(ship.ship_class.id.c_str());
+    entry["length"] = ship.ship_class.length;
+    entry["enemy"] = ship.side == sim::Side::kEnemy;
+    entry["status"] = status_name(ship.status);
+    entry["can_maneuver"] = ship.can_maneuver();
+    entry["position"] = to_godot(ship.motion.position);
+    entry["velocity"] = to_godot(ship.motion.velocity);
+    entry["heading"] = ship.heading;
+    entry["hull"] = std::max(0.0, ship.hull_fraction());
+    entry["power"] = ship.power_fraction();
+    entry["shield_share"] = ship.shield_share;
+    entry["stance"] = static_cast<int64_t>(ship.stance);
+    entry["order"] = order_name(ship.order);
+    entry["target"] = ship.target ? static_cast<int64_t>(ship.target->index) : int64_t{-1};
+    entry["fixed_facing"] = ship.ordered_heading.has_value();
+    entry["boarding_craft"] = ship.boarding_craft;
+    entry["fighters"] = ship.fighters;
+    entry["max_fighters"] = ship.ship_class.fighters;
+    entry["rearm_seconds"] = ship.rearm_seconds;
+    entry["thrust"] = ship.thrust_used;
+    entry["threatened"] = ship.threatened;
+    entry["arrives_at"] = ship.arrives_at_seconds;
+    Array batteries;
+    for (const sim::Battery& battery : ship.ship_class.batteries) {
+      Dictionary guns;
+      guns["range"] = battery.weapon.range;
+      guns["powered"] = battery.weapon.powered;
+      guns["arc"] = static_cast<int64_t>(battery.arc);
+      batteries.push_back(guns);
+    }
+    entry["batteries"] = batteries;
+    ships.push_back(entry);
+  }
+  return ships;
+}
+
+PackedVector2Array BattleSim::predict_path(int64_t ship, double seconds) const {
+  PackedVector2Array path;
+  if (ship < 0 || to_ship(ship).index >= runner_->battle().ships().size()) return path;
+  constexpr double kIntervalSeconds = 5.0;
+  for (const sim::Vec2 point :
+       runner_->battle().predict_path(to_ship(ship), seconds, kIntervalSeconds)) {
+    path.push_back(to_godot(point));
+  }
+  return path;
+}
+
+String BattleSim::check_boarding(int64_t ship, int64_t target) const {
+  const sim::CommandResult result =
+      runner_->battle().check_boarding(to_ship(ship), to_ship(target));
+  return result == sim::CommandResult::kAccepted ? "" : sim::describe(result);
+}
+
+double BattleSim::boarding_odds(int64_t target) const {
+  const sim::Battle& battle = runner_->battle();
+  if (to_ship(target).index >= battle.ships().size()) return 0.0;
+  return sim::boarding_odds(battle.ship(to_ship(target)), battle.rules());
+}
+
+String BattleSim::submit(const sim::Command& command) {
+  const sim::CommandResult result = runner_->battle().submit(command);
+  return result == sim::CommandResult::kAccepted ? "" : sim::describe(result);
+}
+
+String BattleSim::set_course(int64_t ship, const PackedVector2Array& waypoints,
+                             const Variant& final_heading) {
+  sim::SetCourse course{to_ship(ship), {}, to_heading(final_heading)};
+  for (const Vector2& point : waypoints) course.waypoints.push_back({point.x, point.y});
+  return submit(course);
+}
+
+String BattleSim::hold_range(int64_t ship, int64_t target, double range) {
+  return submit(sim::HoldRange{to_ship(ship), to_ship(target), range});
+}
+
+String BattleSim::hold_orbit(int64_t ship) {
+  const sim::Battle& battle = runner_->battle();
+  if (to_ship(ship).index >= battle.ships().size()) return "No such ship";
+  const sim::Vec2 position = battle.ship(to_ship(ship)).motion.position;
+  const sim::Body& body = battle.bodies()[sim::strongest_body(battle.bodies(), position)];
+  return submit(sim::HoldOrbit{to_ship(ship), length(position - body.position)});
+}
+
+String BattleSim::leave(int64_t ship) {
+  const sim::Battle& battle = runner_->battle();
+  if (to_ship(ship).index >= battle.ships().size()) return "No such ship";
+  const sim::Vec2 exit = battle.nearest_exit(battle.ship(to_ship(ship)).motion.position);
+  return submit(sim::SetCourse{to_ship(ship), {exit}, std::nullopt});
+}
+
+String BattleSim::clear_order(int64_t ship) { return submit(sim::ClearOrder{to_ship(ship)}); }
+
+String BattleSim::crash_into_planet(int64_t ship) {
+  return submit(sim::CrashIntoPlanet{to_ship(ship)});
+}
+
+String BattleSim::set_facing(int64_t ship, const Variant& heading) {
+  return submit(sim::SetFacing{to_ship(ship), to_heading(heading)});
+}
+
+String BattleSim::set_target(int64_t ship, int64_t target) {
+  std::optional<sim::ShipId> chosen;
+  if (target >= 0) chosen = to_ship(target);
+  return submit(sim::SetTarget{to_ship(ship), chosen});
+}
+
+String BattleSim::set_shield_share(int64_t ship, double share) {
+  return submit(sim::SetShieldShare{to_ship(ship), share});
+}
+
+String BattleSim::set_stance(int64_t ship, int64_t stance) {
+  if (stance < 0 || stance > 2) return "Unknown stance";
+  return submit(sim::SetStance{to_ship(ship), static_cast<sim::Stance>(stance)});
+}
+
+String BattleSim::send_boarding_party(int64_t ship, int64_t target) {
+  return submit(sim::SendBoardingParty{to_ship(ship), to_ship(target)});
+}
+
+String BattleSim::launch_fighters(int64_t ship, int64_t target, double share) {
+  return submit(sim::LaunchFighters{to_ship(ship), to_ship(target), share});
+}
+
+String BattleSim::recall_fighters(int64_t ship) {
+  return submit(sim::RecallFighters{to_ship(ship)});
+}
+
+void BattleSim::_bind_methods() {
+  using godot::ClassDB;
+  ClassDB::bind_method(D_METHOD("launch_fighters", "ship", "target", "share"),
+                       &BattleSim::launch_fighters);
+  ClassDB::bind_method(D_METHOD("recall_fighters", "ship"), &BattleSim::recall_fighters);
+  ClassDB::bind_method(D_METHOD("start", "data_dir", "scenario", "seed"), &BattleSim::start);
+  ClassDB::bind_method(D_METHOD("advance", "seconds"), &BattleSim::advance);
+  ClassDB::bind_method(D_METHOD("get_setup"), &BattleSim::get_setup);
+  ClassDB::bind_method(D_METHOD("get_state"), &BattleSim::get_state);
+  ClassDB::bind_method(D_METHOD("get_ships"), &BattleSim::get_ships);
+  ClassDB::bind_method(D_METHOD("predict_path", "ship", "seconds"), &BattleSim::predict_path);
+  ClassDB::bind_method(D_METHOD("check_boarding", "ship", "target"), &BattleSim::check_boarding);
+  ClassDB::bind_method(D_METHOD("boarding_odds", "target"), &BattleSim::boarding_odds);
+  ClassDB::bind_method(D_METHOD("set_course", "ship", "waypoints", "final_heading"),
+                       &BattleSim::set_course);
+  ClassDB::bind_method(D_METHOD("hold_range", "ship", "target", "range"), &BattleSim::hold_range);
+  ClassDB::bind_method(D_METHOD("hold_orbit", "ship"), &BattleSim::hold_orbit);
+  ClassDB::bind_method(D_METHOD("leave", "ship"), &BattleSim::leave);
+  ClassDB::bind_method(D_METHOD("clear_order", "ship"), &BattleSim::clear_order);
+  ClassDB::bind_method(D_METHOD("crash_into_planet", "ship"), &BattleSim::crash_into_planet);
+  ClassDB::bind_method(D_METHOD("set_facing", "ship", "heading"), &BattleSim::set_facing);
+  ClassDB::bind_method(D_METHOD("set_target", "ship", "target"), &BattleSim::set_target);
+  ClassDB::bind_method(D_METHOD("set_shield_share", "ship", "share"), &BattleSim::set_shield_share);
+  ClassDB::bind_method(D_METHOD("set_stance", "ship", "stance"), &BattleSim::set_stance);
+  ClassDB::bind_method(D_METHOD("send_boarding_party", "ship", "target"),
+                       &BattleSim::send_boarding_party);
+}
+
+}  // namespace client

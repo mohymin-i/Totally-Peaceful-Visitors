@@ -4,7 +4,7 @@
 
 A single-player-first sci-fi war game about fleet battles among the failed descendants of a better age. Boarding actions are a smaller game inside those battles.
 
-**Status:** Milestone 0 is complete: a scripted scenario runs without graphics and repeats exactly from the same seed. Milestone 1, the first fleet battle, is next. There is nothing to play yet.
+**Status:** Milestone 1, one fleet battle, is playable with placeholder art and ready for playtesting.
 
 ## Build and test
 
@@ -22,6 +22,25 @@ Run a scripted scenario by data folder, name and seed:
 ./build/run_scenario data foundation 42
 ```
 
+Add a number to run that many battles with the AI on both sides and see a summary:
+
+```sh
+./build/run_scenario data supply_station 1 300
+```
+
+## Play
+
+You need Godot 4.5 or newer. Build the extension that connects it to the simulation, import the project once, then start it:
+
+```sh
+cmake -S . -B build -DTPV_BUILD_CLIENT=ON
+cmake --build build
+godot --headless --path client --import
+godot --path client
+```
+
+The briefing explains the controls. Balance lives in `data/`, and changes there need no rebuild.
+
 ## Layout
 
 | Path | Contents |
@@ -30,6 +49,7 @@ Run a scripted scenario by data folder, name and seed:
 | `docs/concepts/` | Concept art for ships, colors and the boarding view |
 | `sim/` | Simulation library, with no graphics or engine code |
 | `data/` | Tuning values and scenarios |
+| `client/` | Godot project, and the C++ extension that connects it to the simulation |
 | `tools/` | Command-line programs, such as the scenario runner |
 | `tests/` | Automated tests |
 | `CLAUDE.md` | Working rules for Claude Code |

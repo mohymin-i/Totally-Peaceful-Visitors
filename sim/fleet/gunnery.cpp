@@ -1,0 +1,83 @@
+#include "sim/fleet/gunnery.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace sim {
+
+double ShipClass::longest_range() const {
+  double longest = 0.0;
+  for (const Battery& battery : batteries) longest = std::max(longest, battery.weapon.range);
+  return longest;
+}
+
+bool bears(Arc arc, double relative_bearing, const GunneryRules& rules) {
+  const double off_bow = std::abs(relative_bearing);
+  switch (arc) {
+    case Arc::kAll:
+      return true;
+    case Arc::kBow:
+      return off_bow <= rules.bow_arc;
+    case Arc::kBroadside:
+      return std::abs(off_bow - std::numbers::pi / 2.0) <= rules.broadside_arc;
+  }
+  return false;
+}
+
+double hit_chance(const Weapon& weapon, const Ship& shooter, const Ship& target,
+                  const GunneryRules& rules) {
+  const double distance = length(target.motion.position - shooter.motion.position);
+  if (distance > weapon.range) return 0.0;
+  const double range_factor = 1.0 - rules.range_accuracy_loss * distance / weapon.range;
+  const double steadiness = 1.0 - rules.maneuver_accuracy_loss * shooter.thrust_used;
+  // Thrust spent on a maneuver or on fighting gravity is not available for evasion.
+  const bool evading = target.active() && target.can_maneuver();
+  const double exposure = evading ? 1.0 - rules.evasion * (1.0 - target.thrust_used) : 1.0;
+  return std::clamp(weapon.accuracy * range_factor * steadiness * exposure, 0.0, 1.0);
+}
+
+double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
+                  const GunneryRules& rules) {
+  const Vec2 to_shooter = shooter.motion.position - target.motion.position;
+  const double range_factor =
+      1.0 - rules.range_damage_loss * std::min(1.0, length(to_shooter) / weapon.range);
+  const double power_factor = weapon.powered ? powered_gun_strength(shooter) : 1.0;
+
+  const double off_bow = std::abs(angle_difference(target.heading, angle_of(to_shooter)));
+  double facing_factor = 1.0;
+  if (off_bow <= rules.facing_arc) facing_factor = rules.bow_damage;
+  if (off_bow >= std::numbers::pi - rules.facing_arc) facing_factor = rules.stern_damage;
+
+  return weapon.damage * range_factor * power_factor * facing_factor;
+}
+
+double shield_absorption(const Ship& ship, const PowerRules& rules) {
+  if (!ship.active()) return 0.0;
+  const double strength = 2.0 * ship.shield_share * ship.power_fraction();
+  return std::min(rules.max_absorption, ship.ship_class.shield_rating * strength);
+}
+
+double powered_gun_strength(const Ship& ship) {
+  return 2.0 * (1.0 - ship.shield_share) * ship.power_fraction();
+}
+
+double boarding_odds(const Ship& target, const Rules& rules) {
+  const BoardingRules& boarding = rules.boarding;
+  const double damage = 1.0 - std::clamp(target.hull_fraction(), 0.0, 1.0);
+  const double fighters_aboard = target.active() && target.ship_class.fighters > 0.0
+                                     ? std::min(1.0, target.fighters / target.ship_class.fighters)
+                                     : 0.0;
+  const double odds = boarding.base_odds - target.ship_class.boarding_defense -
+                      rules.fighters.boarding_defense * fighters_aboard +
+                      (target.active() ? 0.0 : boarding.disabled_bonus) +
+                      boarding.hull_damage_bonus * damage;
+  return std::clamp(odds, boarding.min_odds, boarding.max_odds);
+}
+
+double air_defense(const Ship& ship, const FighterRules& rules) {
+  if (!ship.active()) return 0.0;
+  return ship.ship_class.anti_aircraft + rules.defense_aboard * ship.fighters;
+}
+
+}  // namespace sim

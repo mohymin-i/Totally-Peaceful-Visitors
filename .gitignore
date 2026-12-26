@@ -4,3 +4,6 @@ build/
 .idea/
 .DS_Store
 compile_commands.json
+client/bin/
+client/.godot/
+.tools/

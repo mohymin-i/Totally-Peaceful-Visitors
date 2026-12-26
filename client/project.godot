@@ -1,0 +1,28 @@
+config_version=5
+
+[application]
+
+config/name="Totally Peaceful Visitors"
+run/main_scene="res://battle.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+
+[audio]
+
+driver/driver="Dummy"
+
+[debug]
+
+gdscript/warnings/untyped_declaration=1
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.075, 0.09, 0.102, 1)

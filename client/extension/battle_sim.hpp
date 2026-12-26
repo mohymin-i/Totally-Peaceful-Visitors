@@ -1,0 +1,63 @@
+#pragma once
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/string.hpp>
+#include <optional>
+
+#include "sim/core/fixed_step_clock.hpp"
+#include "sim/fleet/scenario_runner.hpp"
+
+namespace client {
+
+// Lets Godot scripts run a battle. It only translates: every rule lives in the simulation.
+// Ships are numbered as in sim::Battle. Orders return an empty string, or why they were refused.
+class BattleSim : public godot::RefCounted {
+  GDCLASS(BattleSim, godot::RefCounted)
+
+ public:
+  // Returns an empty string, or an error message if the data could not be loaded. Every other
+  // method requires a successful start.
+  godot::String start(const godot::String& data_dir, const godot::String& scenario, int64_t seed);
+
+  // Runs the ticks due after `seconds` of play and returns what happened.
+  godot::Array advance(double seconds);
+
+  godot::Dictionary get_setup() const;
+  godot::Dictionary get_state() const;
+  godot::Array get_ships() const;
+  godot::PackedVector2Array predict_path(int64_t ship, double seconds) const;
+  godot::String check_boarding(int64_t ship, int64_t target) const;
+  double boarding_odds(int64_t target) const;
+
+  godot::String set_course(int64_t ship, const godot::PackedVector2Array& waypoints,
+                           const godot::Variant& final_heading);
+  godot::String hold_range(int64_t ship, int64_t target, double range);
+  // Circles the strongest nearby body at the ship's current height.
+  godot::String hold_orbit(int64_t ship);
+  godot::String leave(int64_t ship);
+  godot::String clear_order(int64_t ship);
+  godot::String crash_into_planet(int64_t ship);
+  godot::String set_facing(int64_t ship, const godot::Variant& heading);
+  // A negative target lets the crew choose.
+  godot::String set_target(int64_t ship, int64_t target);
+  godot::String set_shield_share(int64_t ship, double share);
+  godot::String set_stance(int64_t ship, int64_t stance);
+  godot::String send_boarding_party(int64_t ship, int64_t target);
+  godot::String launch_fighters(int64_t ship, int64_t target, double share);
+  godot::String recall_fighters(int64_t ship);
+
+ protected:
+  static void _bind_methods();
+
+ private:
+  godot::String submit(const sim::Command& command);
+
+  std::optional<sim::Scenario> scenario_;
+  std::optional<sim::ScenarioRunner> runner_;
+  std::optional<sim::FixedStepClock> clock_;
+};
+
+}  // namespace client

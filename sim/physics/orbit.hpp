@@ -1,11 +1,8 @@
 #pragma once
 
-namespace sim {
+#include "sim/physics/vec2.hpp"
 
-struct Vec2 {
-  double x = 0.0;
-  double y = 0.0;
-};
+namespace sim {
 
 struct Motion {
   Vec2 position;

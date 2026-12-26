@@ -1,28 +1,39 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 
 #include "sim/fleet/battle.hpp"
+#include "sim/fleet/commander.hpp"
 #include "sim/fleet/scenario.hpp"
 
 namespace sim {
 
-// Feeds a scenario's scripted commands into a battle at the right ticks.
+enum class PlayerControl { kHuman, kAutomatic };
+
+// Runs a battle together with its scripted commands and AI commanders.
 class ScenarioRunner {
  public:
-  ScenarioRunner(const Scenario& scenario, Random& random);
+  ScenarioRunner(const Scenario& scenario, Random random,
+                 PlayerControl control = PlayerControl::kAutomatic);
 
-  bool finished() const { return battle_.tick() >= scenario_.duration_ticks; }
+  // True when the battle is over, or when a run without a player reaches its time limit.
+  bool finished() const;
 
   // Issues the commands due now, then advances the battle by one tick. Throws std::runtime_error
   // if a scripted command is rejected, because that means the script itself is wrong.
   void step();
 
+  Battle& battle() { return battle_; }
   const Battle& battle() const { return battle_; }
 
  private:
   Scenario scenario_;
   Battle battle_;
+  PlayerControl control_;
+  // Scenarios with an objective have an enemy AI. Others are driven by their script alone.
+  std::optional<Commander> enemy_;
+  std::optional<Commander> automatic_player_;
   std::size_t next_command_ = 0;
 };
 

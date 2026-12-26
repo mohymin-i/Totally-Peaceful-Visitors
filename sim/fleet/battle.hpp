@@ -1,29 +1,65 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
-#include <string>
 #include <vector>
 
 #include "sim/core/random.hpp"
 #include "sim/fleet/command.hpp"
 #include "sim/fleet/scenario.hpp"
+#include "sim/fleet/ship.hpp"
 
 namespace sim {
 
-struct Ship {
-  std::string name;
-  ShipClass ship_class;
+struct BoardingParty {
+  ShipId from;
+  ShipId target;
+  double seconds_remaining = 0.0;
+  // Fixed when the party is sent, so the odds shown are the odds used.
+  double odds = 0.0;
+  Random random;
+};
+
+// Fighters that launched together and act as one.
+struct Swarm {
+  ShipId home;
+  ShipId target;
+  double fighters = 0.0;
   Motion motion;
-  // Velocity change still to be delivered by the current burn.
-  Vec2 burn_remaining;
-  bool destroyed = false;
+  double endurance_seconds = 0.0;
+  bool returning = false;
+  // Whether it attacked a ship or other fighters on the last tick.
+  bool fighting = false;
+};
+
+enum class EventKind {
+  kArrived,
+  kSalvo,
+  kDisabled,
+  kDestroyed,
+  kDeparted,
+  kBoardingStarted,
+  kBoardingWon,
+  kBoardingLost,
+  kFightersLaunched,
+  kFightersLanded,
+  kFightersLost,
+};
+
+struct Event {
+  EventKind kind;
+  ShipId ship;    // The ship acting, or the one the event happened to.
+  ShipId target;  // Same as `ship` when no second ship is involved.
+  // For salvos only.
+  bool powered = false;
+  int hits = 0;
 };
 
 class Battle {
  public:
-  // Uses `random` to vary the starting positions.
-  Battle(const Scenario& scenario, Random& random);
+  // Takes its own copy of the generator, so the battle can be copied to look ahead.
+  Battle(const Scenario& scenario, Random random);
 
   // The only way to act on the battle. A rejected command changes nothing.
   CommandResult submit(const Command& command);
@@ -31,20 +67,90 @@ class Battle {
   // Advances the battle by one fixed timestep.
   void step();
 
+  // True once no player ship is left in action.
+  bool finished() const;
+
+  // From -100 (total defeat) to 100 (total victory), as if the battle ended now.
+  double score() const;
+
+  bool objective_taken() const;
+
+  // Whether `ship` could send a party to `target` right now.
+  CommandResult check_boarding(ShipId ship, ShipId target) const;
+
+  // Path the ship would fly under its current orders, one point per `interval_seconds`. Ignores
+  // damage still to come, because that depends on chance.
+  std::vector<Vec2> predict_path(ShipId ship, double seconds, double interval_seconds) const;
+
+  double seconds() const { return static_cast<double>(tick_) * rules_.tick_seconds; }
   std::int64_t tick() const { return tick_; }
+  const Rules& rules() const { return rules_; }
+  std::span<const Body> bodies() const { return bodies_; }
+  std::span<const Vec2> outline() const { return outline_; }
+  // A point just outside the boundary, by the shortest way out.
+  Vec2 nearest_exit(Vec2 position) const;
+  std::optional<ShipId> objective() const { return objective_; }
   std::span<const Ship> ships() const { return ships_; }
+  const Ship& ship(ShipId id) const { return ships_[id.index]; }
+  std::span<const BoardingParty> boarding_parties() const { return parties_; }
+  std::span<const Swarm> swarms() const { return swarms_; }
+  // What happened during the last step.
+  std::span<const Event> events() const { return events_; }
+
+  bool in_line_of_sight(const Ship& a, const Ship& b) const;
+  std::optional<ShipId> nearest_active_enemy(const Ship& ship) const;
 
   // Fingerprint of the full state. Two runs match if their fingerprints match on every tick.
   std::uint64_t state_hash() const;
 
  private:
-  CommandResult apply(const Burn& burn);
-  void step_ship(Ship& ship) const;
+  CommandResult apply(const SetCourse& command);
+  CommandResult apply(const HoldRange& command);
+  CommandResult apply(const HoldOrbit& command);
+  CommandResult apply(const ClearOrder& command);
+  CommandResult apply(const CrashIntoPlanet& command);
+  CommandResult apply(const SetFacing& command);
+  CommandResult apply(const SetTarget& command);
+  CommandResult apply(const SetShieldShare& command);
+  CommandResult apply(const SetStance& command);
+  CommandResult apply(const SendBoardingParty& command);
+  CommandResult apply(const LaunchFighters& command);
+  CommandResult apply(const RecallFighters& command);
+  CommandResult check_ship(ShipId ship) const;
+  CommandResult check_maneuver(ShipId ship) const;
 
-  double tick_seconds_;
-  std::int64_t tick_ = 0;
+  void bring_in_arrivals();
+  void move_ships();
+  Vec2 engine_acceleration(Ship& ship) const;
+  Vec2 fly_by_stance(Ship& ship) const;
+  Vec2 hold_range_from(const Ship& ship, const Ship& target, double range) const;
+  void turn(Ship& ship) const;
+  double wanted_heading(const Ship& ship) const;
+  void update_power();
+  void fire_guns();
+  std::optional<ShipId> pick_target(const Ship& shooter, const Battery& battery) const;
+  void damage(ShipId id, double amount);
+  void update_boarding();
+  void update_fighters();
+  bool can_continue(const Swarm& swarm) const;
+  std::optional<ShipId> find_carrier(const Swarm& swarm) const;
+  void steer_swarm(Swarm& swarm) const;
+  void fight_with_swarms();
+  double value_lost(Side side) const;
+  ShipId id_of(const Ship& ship) const;
+
+  Rules rules_;
   std::vector<Body> bodies_;
+  std::vector<Vec2> outline_;
+  std::optional<ShipId> objective_;
+  Random random_;
+  std::uint64_t boarding_seed_;
+  std::uint64_t parties_sent_ = 0;
+  std::int64_t tick_ = 0;
   std::vector<Ship> ships_;
+  std::vector<BoardingParty> parties_;
+  std::vector<Swarm> swarms_;
+  std::vector<Event> events_;
 };
 
 }  // namespace sim

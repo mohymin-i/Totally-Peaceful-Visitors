@@ -1,0 +1,37 @@
+#include "sim/fleet/command.hpp"
+
+namespace sim {
+
+const char* describe(CommandResult result) {
+  switch (result) {
+    case CommandResult::kAccepted:
+      return "Accepted";
+    case CommandResult::kUnknownShip:
+      return "No such ship";
+    case CommandResult::kShipNotInAction:
+      return "Ship is out of action";
+    case CommandResult::kCannotManeuver:
+      return "This cannot maneuver";
+    case CommandResult::kInvalidValue:
+      return "Order makes no sense";
+    case CommandResult::kInvalidTarget:
+      return "Not a valid target";
+    case CommandResult::kNoBoardingCraft:
+      return "No boarding craft left";
+    case CommandResult::kTooManyParties:
+      return "Too many parties already aboard";
+    case CommandResult::kOutOfBoardingRange:
+      return "Too far away to board";
+    case CommandResult::kTooFastToBoard:
+      return "Match speed to board";
+    case CommandResult::kTargetDefended:
+      return "Wear down its power first";
+    case CommandResult::kNoFighters:
+      return "No fighters to send";
+    case CommandResult::kFightersRearming:
+      return "Fighters are rearming";
+  }
+  return "";
+}
+
+}  // namespace sim

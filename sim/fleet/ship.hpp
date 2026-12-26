@@ -1,0 +1,85 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "sim/fleet/command.hpp"
+#include "sim/fleet/rules.hpp"
+#include "sim/physics/orbit.hpp"
+
+namespace sim {
+
+enum class Side { kPlayer, kEnemy };
+
+enum class ShipStatus { kNotArrived, kActive, kDisabled, kDestroyed, kSeized, kDeparted };
+
+struct CourseOrder {
+  std::vector<Vec2> waypoints;
+  std::size_t next = 0;
+  std::optional<double> final_heading;
+};
+struct RangeOrder {
+  ShipId target;
+  double range = 0.0;
+};
+struct OrbitOrder {
+  std::size_t body = 0;
+  double radius = 0.0;
+  // +1 counterclockwise, -1 clockwise.
+  double turn = 1.0;
+};
+struct CrashOrder {
+  std::size_t body = 0;
+};
+
+// No order means the ship acts on its stance.
+using Order = std::variant<std::monostate, CourseOrder, RangeOrder, OrbitOrder, CrashOrder>;
+
+struct Ship {
+  std::string name;
+  Side side = Side::kPlayer;
+  ShipClass ship_class;
+  Motion motion;
+  double heading = 0.0;
+  double arrives_at_seconds = 0.0;
+
+  ShipStatus status = ShipStatus::kActive;
+  double hull = 0.0;
+  double power = 0.0;
+  int boarding_craft = 0;
+  // Fighters aboard. Fractions are damaged craft.
+  double fighters = 0.0;
+  // Seconds until fighters that landed can launch again.
+  double rearm_seconds = 0.0;
+  // Seconds until each battery can fire again, in the class's battery order.
+  std::vector<double> reloads;
+
+  Order order;
+  Vec2 hold_position;
+  std::optional<double> ordered_heading;
+  std::optional<ShipId> target;
+  double shield_share = 0.5;
+  Stance stance = Stance::kStandard;
+  // Set while a cautious ship pulls back to regain power.
+  bool withdrawing = false;
+
+  // Share of engine power used on the last tick.
+  double thrust_used = 0.0;
+  // Whether an enemy could shoot at the ship on the last tick.
+  bool threatened = false;
+
+  bool active() const { return status == ShipStatus::kActive; }
+  // Still physically present, working or not.
+  bool present() const {
+    return status == ShipStatus::kActive || status == ShipStatus::kDisabled ||
+           status == ShipStatus::kSeized;
+  }
+  bool can_maneuver() const { return ship_class.max_acceleration > 0.0; }
+  double power_fraction() const { return power / ship_class.power_capacity; }
+  double hull_fraction() const { return hull / ship_class.hull; }
+};
+
+}  // namespace sim

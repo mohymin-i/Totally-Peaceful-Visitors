@@ -1,0 +1,18 @@
+{
+  "railgun": {
+    "powered": true,
+    "damage": 30,
+    "range": 110,
+    "accuracy": 0.7,
+    "reload_seconds": 8,
+    "power_per_shot": 6
+  },
+  "autocannon": {
+    "powered": false,
+    "damage": 8,
+    "range": 60,
+    "accuracy": 0.6,
+    "reload_seconds": 3,
+    "power_per_shot": 0
+  }
+}
