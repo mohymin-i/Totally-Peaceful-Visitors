@@ -4,7 +4,7 @@ Read `docs/GAME_DESIGN.md` before planning a feature. It marks every rule as Dec
 
 ## Current milestone
 
-**Milestone 0: Foundation.** Update this line when a milestone is finished. Build only what the current milestone needs.
+**Milestone 1: One fleet battle.** Update this line when a milestone is finished. Build only what the current milestone needs.
 
 ## Rules
 

@@ -1,0 +1,16 @@
+{
+  "duration_seconds": 600,
+  "start_scatter": 0.5,
+  "bodies": [
+    { "position": [0, 0], "mu": 1.8, "radius": 10 }
+  ],
+  "ships": [
+    { "name": "Kind Regards", "class": "heavy_cruiser", "position": [20, 0], "velocity": [0, 0.3] },
+    { "name": "Mild Concern", "class": "light_frigate", "position": [-60, 30], "velocity": [0.2, 0] }
+  ],
+  "script": [
+    { "at_seconds": 30, "command": "burn", "ship": "Mild Concern", "velocity_change": [0.3, -0.1] },
+    { "at_seconds": 120, "command": "burn", "ship": "Kind Regards", "velocity_change": [-0.1, 0.1] },
+    { "at_seconds": 240, "command": "burn", "ship": "Mild Concern", "velocity_change": [-0.4, 0] }
+  ]
+}

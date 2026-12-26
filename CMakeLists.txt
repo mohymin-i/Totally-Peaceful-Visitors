@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.25)
 project(totally_peaceful_visitors LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -14,13 +14,46 @@ else()
   target_compile_options(project_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
-add_library(sim sim/physics/orbit.cpp)
+include(FetchContent)
+# Hashes pin the exact downloads. SYSTEM keeps our warning rules off code we do not own.
+FetchContent_Declare(
+  nlohmann_json
+  URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+  URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+  DOWNLOAD_EXTRACT_TIMESTAMP OFF
+  SYSTEM)
+FetchContent_MakeAvailable(nlohmann_json)
+
+add_library(sim
+  sim/core/fixed_step_clock.cpp
+  sim/core/random.cpp
+  sim/fleet/battle.cpp
+  sim/fleet/scenario.cpp
+  sim/fleet/scenario_runner.cpp
+  sim/physics/orbit.cpp)
 target_include_directories(sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(sim PRIVATE project_warnings)
+target_link_libraries(sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
+
+add_executable(run_scenario tools/run_scenario.cpp)
+target_link_libraries(run_scenario PRIVATE sim project_warnings)
 
 include(CTest)
 if(BUILD_TESTING)
-  add_executable(orbit_test tests/orbit_test.cpp)
-  target_link_libraries(orbit_test PRIVATE sim project_warnings)
-  add_test(NAME orbit_test COMMAND orbit_test)
+  FetchContent_Declare(
+    Catch2
+    URL https://github.com/catchorg/Catch2/archive/refs/tags/v3.8.1.tar.gz
+    URL_HASH SHA256=18b3f70ac80fccc340d8c6ff0f339b2ae64944782f8d2fca2bd705cf47cadb79
+    DOWNLOAD_EXTRACT_TIMESTAMP OFF
+    SYSTEM)
+  FetchContent_MakeAvailable(Catch2)
+  include(${catch2_SOURCE_DIR}/extras/Catch.cmake)
+
+  add_executable(sim_tests
+    tests/battle_test.cpp
+    tests/core_test.cpp
+    tests/orbit_test.cpp
+    tests/scenario_test.cpp)
+  target_link_libraries(sim_tests PRIVATE sim project_warnings Catch2::Catch2WithMain)
+  target_compile_definitions(sim_tests PRIVATE TPV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+  catch_discover_tests(sim_tests)
 endif()

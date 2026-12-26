@@ -1,0 +1,4 @@
+{
+  "heavy_cruiser": { "max_acceleration": 0.02 },
+  "light_frigate": { "max_acceleration": 0.05 }
+}

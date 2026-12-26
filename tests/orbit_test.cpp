@@ -1,25 +1,14 @@
-// A plain executable keeps the first test free of dependencies. Consider a framework such as
-// Catch2 or GoogleTest once there are more than a few tests.
-
-#include <algorithm>
-#include <cmath>
-#include <cstdlib>
-#include <iostream>
-#include <numbers>
-
 #include "sim/physics/orbit.hpp"
 
-namespace {
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <numbers>
 
-bool check(bool passed, const char* description) {
-  std::cout << (passed ? "pass: " : "FAIL: ") << description << '\n';
-  return passed;
-}
-
-bool circular_orbit_stays_circular() {
+TEST_CASE("a circular orbit stays within 1% for 100 orbits") {
   constexpr double kMu = 1000.0;
   constexpr double kDistance = 10.0;
-  constexpr double kTolerance = 0.01;  // 1% of the starting distance.
+  constexpr double kTolerance = 0.01;
   constexpr int kStepsPerOrbit = 1000;
   constexpr int kOrbits = 100;
 
@@ -30,23 +19,13 @@ bool circular_orbit_stays_circular() {
   sim::Motion ship{{kDistance, 0.0}, {0.0, speed}};
   double worst_error = 0.0;
   for (int i = 0; i < kStepsPerOrbit * kOrbits; ++i) {
-    ship = sim::step_under_gravity(ship, kMu, dt);
+    ship = sim::step_motion(ship, sim::gravity_acceleration(ship.position, kMu), dt);
     const double distance = std::hypot(ship.position.x, ship.position.y);
     worst_error = std::max(worst_error, std::abs(distance - kDistance) / kDistance);
   }
-  return check(worst_error < kTolerance, "circular orbit stays within 1% for 100 orbits");
+  CHECK(worst_error < kTolerance);
 }
 
-bool lower_orbits_are_faster() {
-  return check(sim::circular_orbit_speed(1000.0, 5.0) > sim::circular_orbit_speed(1000.0, 10.0),
-               "lower orbits are faster");
-}
-
-}  // namespace
-
-int main() {
-  bool passed = true;
-  passed &= circular_orbit_stays_circular();
-  passed &= lower_orbits_are_faster();
-  return passed ? EXIT_SUCCESS : EXIT_FAILURE;
+TEST_CASE("lower orbits are faster") {
+  CHECK(sim::circular_orbit_speed(1000.0, 5.0) > sim::circular_orbit_speed(1000.0, 10.0));
 }

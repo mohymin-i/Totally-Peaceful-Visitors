@@ -168,6 +168,21 @@ Ships are expensive and can be acquired. Sinking them is common, but it is not t
 
 A ship is usually disabled before it is destroyed. A disabled ship can be finished off, boarded or left behind. **[Proposed]**
 
+A disabled ship is out for the rest of the battle. It drifts and cannot be repaired until afterward. **[Decided]**
+
+### Battle score
+
+**[Decided]**
+
+- Every battle ends with a graded score from -100 to 100. It weighs the objectives and the enemy's losses against the player's losses.
+- A positive score is a victory. A negative score is a defeat.
+- 100 is a total victory: every enemy ship seized, the objectives captured, and minimal losses. -100 is the same result for the enemy.
+
+**[Open]**
+
+- How much do objectives, losses, and seized, destroyed or disabled ships each count?
+- What does a score of exactly 0 mean?
+
 ### Ship populations
 
 **[Decided]**
@@ -460,7 +475,13 @@ Unit concepts are **[Decided]**. Roles are **[Proposed]**.
 
 ### Gravity wells and orbits
 
-Ships must move differently in orbit. **[Decided]** Implementation is **[Proposed]**:
+**[Decided]**
+
+- Ships must move differently in orbit.
+- Gravity noticeably alters trajectories, but engines can overcome it. Its influence sits between "strong near planets" and "light".
+- Ships never crash into planets by accident. A ship crashes only if the player explicitly orders it to, or if it is disabled.
+
+Implementation is **[Proposed]**:
 
 - Acceleration toward a body: `a = mu / d^2`
 - Circular orbital speed: `v = sqrt(mu / d)`
@@ -659,9 +680,11 @@ Goal: players should prefer to continue after a bad result, not reload.
 
 ## 8. Technical baseline
 
-### Stack [Open]
+### Stack
 
-**Proposed default:** a C++20 simulation library built with CMake and covered by unit tests, with a separate front end. Choose the engine before Milestone 1. Godot with a C++ extension is a reasonable candidate; compare it against at least one alternative.
+**[Decided]** The front end uses Godot with a C++ extension. raylib and Unreal Engine were considered. raylib is simpler to build, but the sidebar, fleet panel and area maps would all need a hand-built interface. Unreal is far heavier than simple stylized 3D needs.
+
+**[Proposed]** The simulation is a separate C++20 library built with CMake and covered by unit tests.
 
 ### Architecture rules [Proposed]
 
@@ -689,6 +712,7 @@ sim/         Simulation library with no engine dependencies
 client/      Rendering, input and interface
 data/        Tuning values and content definitions
 tests/       Unit and scenario tests
+tools/       Command-line programs
 ```
 
 ### Tests to write early [Proposed]
@@ -716,7 +740,7 @@ tests/       Unit and scenario tests
 Finish and playtest each milestone before starting the next.
 
 ### Milestone 0: Foundation
-Build system, tests, fixed-step loop, command handling, seeded randomness and data loading. The build system and a first physics test already exist in this repository.
+Build system, tests, fixed-step loop, command handling, seeded randomness and data loading. **Status:** complete.
 
 **Done when:** a scripted scenario runs without graphics and repeats exactly from the same seed.
 
@@ -725,7 +749,7 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 
 **First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Disable the station, then leave with at least one ship. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing a simple circular boundary around the map, which Milestone 4 replaces with the real jump rules.
 
-**Lose condition:** every player ship is disabled or destroyed.
+**The battle ends** when every player ship has left, been disabled or been destroyed. The battle score decides the result, so leaving without disabling the station is not automatically a defeat.
 
 **Done when:** testers want to replay it, and winning takes positioning and rotation rather than just more firepower. If not, fix this before building anything else.
 
@@ -773,7 +797,7 @@ Scope this only after the single-player game is solid.
 
 | Decision | Needed before |
 |---|---|
-| Engine and front end | Milestone 1 |
+| Battle score weights, and the meaning of 0 | Milestone 1 |
 | Campaign premise | Milestone 5 |
 | Factions, history and final aesthetic | Milestone 6 |
 
