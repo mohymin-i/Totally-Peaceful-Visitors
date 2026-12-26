@@ -23,7 +23,7 @@ CommandResult Battle::apply(const LaunchFighters& command) {
   ship.fighters -= count;
   swarms_.push_back({command.ship, command.target, count, ship.motion,
                      rules_.fighters.endurance_seconds, false, false});
-  events_.push_back({EventKind::kFightersLaunched, command.ship, command.target});
+  pending_events_.push_back({EventKind::kFightersLaunched, command.ship, command.target});
   return result;
 }
 

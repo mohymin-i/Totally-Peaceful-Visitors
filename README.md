@@ -16,6 +16,18 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+The last command runs the whole test suite. Add `-j8` to run it in parallel, or `-R <words>` to run only tests whose names match. It covers:
+
+| Tests | What they check |
+|---|---|
+| `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
+| `battle`, `fighter`, `scenario` | Each battle rule, and errors in data files |
+| `regression` | Bugs that were fixed and must not return |
+| `soak` | Whole battles, checked on every tick for impossible states, plus rough balance |
+| `client_tests` | The real interface, played with simulated input and no window |
+
+`client_tests` runs only when the client is built (see Play) and Godot is on your path or at `.tools/godot`.
+
 Run a scripted scenario by data folder, name and seed:
 
 ```sh

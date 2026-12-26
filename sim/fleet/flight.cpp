@@ -168,6 +168,11 @@ bool can_stay_safe(double max_acceleration, const Body& body, const FlightRules&
   return max_acceleration > kMargin * body.mu / (limit * limit);
 }
 
+bool far_apart(const Body& a, const Body& b, const FlightRules& rules) {
+  return length(a.position - b.position) >
+         2.0 * (course_radius(a, rules) + course_radius(b, rules));
+}
+
 std::size_t strongest_body(std::span<const Body> bodies, Vec2 position) {
   const auto pull = [&](const Body& body) {
     const Vec2 offset = position - body.position;

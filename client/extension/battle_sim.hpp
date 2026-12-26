@@ -28,7 +28,10 @@ class BattleSim : public godot::RefCounted {
   godot::Dictionary get_setup() const;
   godot::Dictionary get_state() const;
   godot::Array get_ships() const;
-  godot::PackedVector2Array predict_path(int64_t ship, double seconds) const;
+  // One predicted path per ship.
+  godot::Array predict_paths(double seconds) const;
+  // Whether a point is inside the boundary, so a course ending there does not leave the battle.
+  bool is_inside(godot::Vector2 point) const;
   godot::String check_boarding(int64_t ship, int64_t target) const;
   double boarding_odds(int64_t target) const;
 

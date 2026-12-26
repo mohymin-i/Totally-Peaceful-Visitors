@@ -78,9 +78,11 @@ class Battle {
   // Whether `ship` could send a party to `target` right now.
   CommandResult check_boarding(ShipId ship, ShipId target) const;
 
-  // Path the ship would fly under its current orders, one point per `interval_seconds`. Ignores
-  // damage still to come, because that depends on chance.
-  std::vector<Vec2> predict_path(ShipId ship, double seconds, double interval_seconds) const;
+  // Path each ship would fly under its current orders, one point per `interval_seconds`, in the
+  // order of ships(). Ignores damage still to come, because that depends on chance. Uses longer
+  // timesteps than the battle, so paths are close estimates. All ships are predicted together
+  // because they react to each other, and doing it once is much faster.
+  std::vector<std::vector<Vec2>> predict_paths(double seconds, double interval_seconds) const;
 
   double seconds() const { return static_cast<double>(tick_) * rules_.tick_seconds; }
   std::int64_t tick() const { return tick_; }
@@ -94,7 +96,7 @@ class Battle {
   const Ship& ship(ShipId id) const { return ships_[id.index]; }
   std::span<const BoardingParty> boarding_parties() const { return parties_; }
   std::span<const Swarm> swarms() const { return swarms_; }
-  // What happened during the last step.
+  // What happened during the last step, starting with the orders given just before it.
   std::span<const Event> events() const { return events_; }
 
   bool in_line_of_sight(const Ship& a, const Ship& b) const;
@@ -151,6 +153,8 @@ class Battle {
   std::vector<BoardingParty> parties_;
   std::vector<Swarm> swarms_;
   std::vector<Event> events_;
+  // Events caused by commands, held until the next step reports them.
+  std::vector<Event> pending_events_;
 };
 
 }  // namespace sim

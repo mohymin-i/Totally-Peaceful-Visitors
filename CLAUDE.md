@@ -27,6 +27,8 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+Configure with `-DTPV_BUILD_CLIENT=ON` to build the Godot extension and include the interface tests.
+
 ## Style
 
 - C++20, formatted with `.clang-format`.

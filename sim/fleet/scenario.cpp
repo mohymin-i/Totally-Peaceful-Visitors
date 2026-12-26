@@ -35,6 +35,12 @@ double share(const Json& json, const char* key) {
   return value;
 }
 
+int count(const Json& json, const char* key) {
+  const int value = json.at(key).get<int>();
+  require(value >= 0, std::string(key) + " must not be negative");
+  return value;
+}
+
 // Data files use degrees because they are easier to read and edit.
 double radians(const Json& json, const char* key) {
   return json.at(key).get<double>() * std::numbers::pi / 180.0;
@@ -101,7 +107,7 @@ Rules read_rules(const Json& json) {
   rules.boarding.max_relative_speed = positive(boarding, "max_relative_speed");
   rules.boarding.max_target_power = share(boarding, "max_target_power");
   rules.boarding.duration_seconds = positive(boarding, "duration_seconds");
-  rules.boarding.max_active_parties = boarding.at("max_active_parties").get<int>();
+  rules.boarding.max_active_parties = count(boarding, "max_active_parties");
   rules.boarding.base_odds = share(boarding, "base_odds");
   rules.boarding.disabled_bonus = share(boarding, "disabled_bonus");
   rules.boarding.hull_damage_bonus = share(boarding, "hull_damage_bonus");
@@ -192,7 +198,7 @@ std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Wea
     ship_class.power_capacity = positive(entry, "power_capacity");
     ship_class.reactor_output = not_negative(entry, "reactor_output");
     ship_class.shield_rating = share(entry, "shield_rating");
-    ship_class.boarding_craft = entry.at("boarding_craft").get<int>();
+    ship_class.boarding_craft = count(entry, "boarding_craft");
     ship_class.boarding_defense = share(entry, "boarding_defense");
     ship_class.fighters = not_negative(entry, "fighters");
     ship_class.anti_aircraft = not_negative(entry, "anti_aircraft");
@@ -200,7 +206,7 @@ std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Wea
     for (const Json& battery : entry.at("batteries")) {
       ship_class.batteries.push_back(
           {find_by_id(weapons, battery.at("weapon").get<std::string>(), "weapon"),
-           read_arc(battery.at("arc").get<std::string>()), battery.at("guns").get<int>()});
+           read_arc(battery.at("arc").get<std::string>()), count(battery, "guns")});
     }
     classes.push_back(ship_class);
   }
@@ -268,6 +274,10 @@ Scenario read_scenario(const Json& json, const Rules& rules,
                                positive(body, "radius"), positive(body, "jump_radius")});
     require(can_stay_safe(rules.fighters.acceleration, scenario.bodies.back(), rules.flight),
             "fighters are too weak to stay clear of every body");
+    for (std::size_t i = 0; i + 1 < scenario.bodies.size(); ++i) {
+      require(far_apart(scenario.bodies[i], scenario.bodies.back(), rules.flight),
+              "bodies are too close together");
+    }
   }
   require(!scenario.bodies.empty(), "bodies must not be empty");
 

@@ -24,8 +24,8 @@ var speed := 1.0
 var engage_range := 50.0
 ## Share of the fighters aboard that the next launch sends.
 var launch_share := 0.5
-## Predicted path of each selected ship.
-var paths: Dictionary = {}
+## Predicted path of every ship.
+var paths: Array = []
 ## The course being drawn, in simulation units.
 var drawn_path := PackedVector2Array()
 
@@ -33,6 +33,9 @@ var _drawing := false
 var _draw_start := Vector2.ZERO
 var _prediction_age := 0.0
 var _seed := 0
+
+## During development the data folder sits beside the client folder. Tests replace it.
+var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").simplify_path()
 
 @onready var map: BattleMap = $Map
 @onready var hud: Hud = $Layer/Hud
@@ -47,8 +50,6 @@ func _ready() -> void:
 func new_battle(battle_seed: int) -> void:
 	_seed = battle_seed
 	sim = BattleSim.new()
-	# During development the data folder sits beside the client folder.
-	var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").simplify_path()
 	var error := sim.start(data_dir, "supply_station", battle_seed)
 	if error != "":
 		push_error(error)
@@ -60,7 +61,7 @@ func new_battle(battle_seed: int) -> void:
 	paused = true
 	speed = 1.0
 	focus = -1
-	paths.clear()
+	_cancel_drawing()
 	_refresh()
 	select([_player_ships()[0]])
 	map.reset()
@@ -97,9 +98,7 @@ func _refresh() -> void:
 
 func update_predictions() -> void:
 	_prediction_age = 0.0
-	paths.clear()
-	for ship in selected:
-		paths[ship] = sim.predict_path(ship, PREDICTION_SECONDS)
+	paths = sim.predict_paths(PREDICTION_SECONDS)
 
 
 func _player_ships() -> Array[int]:
@@ -140,6 +139,7 @@ func engage(target: int) -> void:
 
 func leave() -> void:
 	order(func(ship: int) -> String:
+		sim.recall_fighters(ship)  # Refused if none are out, which is fine here.
 		return sim.leave(ship))
 
 
@@ -169,6 +169,7 @@ func ship_at(screen: Vector2) -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if hud.is_blocking():
+		_cancel_drawing()
 		return
 	if event is InputEventMouseButton:
 		_on_mouse_button(event)
@@ -203,6 +204,11 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 				_begin_right_click(event.position)
 			elif _drawing:
 				_finish_path(event.position)
+
+
+func _cancel_drawing() -> void:
+	_drawing = false
+	drawn_path = PackedVector2Array()
 
 
 func _begin_right_click(screen: Vector2) -> void:
@@ -244,7 +250,9 @@ func _finish_path(screen: Vector2) -> void:
 		var offset: Vector2 = (ships[ship].position - center).limit_length(30.0)
 		var own_path := PackedVector2Array()
 		for point in path:
-			own_path.append(point + offset)
+			# Spacing must not push a ship over the boundary when the drawn path stays inside.
+			var spread := not sim.is_inside(point) or sim.is_inside(point + offset)
+			own_path.append(point + offset if spread else point)
 		return sim.set_course(ship, own_path, heading))
 
 

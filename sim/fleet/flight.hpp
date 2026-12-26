@@ -40,6 +40,9 @@ bool can_stay_safe(double max_acceleration, const Body& body, const FlightRules&
 Vec2 keep_inside(const Flyer& flyer, Vec2 wanted, std::span<const Body> bodies,
                  const FlightRules& rules);
 
+// Whether two bodies leave enough room between them for ships to steer around either.
+bool far_apart(const Body& a, const Body& b, const FlightRules& rules);
+
 // Nearest point to `goal` that is safely above every body.
 Vec2 safe_goal(Vec2 goal, std::span<const Body> bodies, const FlightRules& rules);
 

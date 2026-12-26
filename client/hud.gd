@@ -260,6 +260,9 @@ func _build_fleet_and_log() -> void:
 	add_child(_fleet)
 	_log = Label.new()
 	_log.add_theme_font_size_override("font_size", 14)
+	# Wraps before reaching the order panel in the middle.
+	_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log.custom_minimum_size.x = 440
 	_log.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 14)
 	_log.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_log)

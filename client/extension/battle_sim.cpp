@@ -182,15 +182,21 @@ Array BattleSim::get_ships() const {
   return ships;
 }
 
-PackedVector2Array BattleSim::predict_path(int64_t ship, double seconds) const {
-  PackedVector2Array path;
-  if (ship < 0 || to_ship(ship).index >= runner_->battle().ships().size()) return path;
+Array BattleSim::predict_paths(double seconds) const {
   constexpr double kIntervalSeconds = 5.0;
-  for (const sim::Vec2 point :
-       runner_->battle().predict_path(to_ship(ship), seconds, kIntervalSeconds)) {
-    path.push_back(to_godot(point));
+  Array paths;
+  for (const auto& points : runner_->battle().predict_paths(seconds, kIntervalSeconds)) {
+    PackedVector2Array path;
+    for (const sim::Vec2 point : points) path.push_back(to_godot(point));
+    paths.push_back(path);
   }
-  return path;
+  return paths;
+}
+
+bool BattleSim::is_inside(Vector2 point) const {
+  const sim::Battle& battle = runner_->battle();
+  return sim::boundary_share(battle.bodies(), {point.x, point.y}) <=
+         battle.rules().flight.boundary_margin;
 }
 
 String BattleSim::check_boarding(int64_t ship, int64_t target) const {
@@ -283,7 +289,8 @@ void BattleSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_setup"), &BattleSim::get_setup);
   ClassDB::bind_method(D_METHOD("get_state"), &BattleSim::get_state);
   ClassDB::bind_method(D_METHOD("get_ships"), &BattleSim::get_ships);
-  ClassDB::bind_method(D_METHOD("predict_path", "ship", "seconds"), &BattleSim::predict_path);
+  ClassDB::bind_method(D_METHOD("predict_paths", "seconds"), &BattleSim::predict_paths);
+  ClassDB::bind_method(D_METHOD("is_inside", "point"), &BattleSim::is_inside);
   ClassDB::bind_method(D_METHOD("check_boarding", "ship", "target"), &BattleSim::check_boarding);
   ClassDB::bind_method(D_METHOD("boarding_odds", "target"), &BattleSim::boarding_odds);
   ClassDB::bind_method(D_METHOD("set_course", "ship", "waypoints", "final_heading"),

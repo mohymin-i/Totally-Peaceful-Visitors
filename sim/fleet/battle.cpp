@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 #include "sim/fleet/gunnery.hpp"
 
@@ -28,7 +29,7 @@ Battle::Battle(const Scenario& scenario, Random random)
     ship.side = setup.side;
     ship.ship_class = setup.ship_class;
     ship.motion = setup.motion;
-    ship.heading = setup.heading;
+    ship.heading = angle_difference(0.0, setup.heading);  // Within half a turn either way.
     ship.arrives_at_seconds = setup.arrives_at_seconds;
     // Stations keep their exact position, because scatter would disturb their orbit.
     if (ship.can_maneuver()) {
@@ -87,6 +88,7 @@ CommandResult Battle::apply(const HoldRange& command) {
   }
   if (!std::isfinite(command.range) || command.range <= 0.0) return CommandResult::kInvalidValue;
   ships_[command.ship.index].order = RangeOrder{command.target, command.range};
+  ships_[command.ship.index].ordered_heading.reset();
   return result;
 }
 
@@ -104,6 +106,7 @@ CommandResult Battle::apply(const HoldOrbit& command) {
   const Vec2 offset = ship.motion.position - body.position;
   ship.order = OrbitOrder{index, std::clamp(command.radius, lowest, highest),
                           cross(offset, ship.motion.velocity) >= 0.0 ? 1.0 : -1.0};
+  ship.ordered_heading.reset();
   return result;
 }
 
@@ -112,6 +115,7 @@ CommandResult Battle::apply(const ClearOrder& command) {
   if (result != CommandResult::kAccepted) return result;
   Ship& ship = ships_[command.ship.index];
   ship.order = std::monostate{};
+  ship.ordered_heading.reset();
   ship.hold_position = ship.motion.position;
   return result;
 }
@@ -204,14 +208,14 @@ CommandResult Battle::apply(const SendBoardingParty& command) {
                       boarding_odds(ships_[command.target.index], rules_), stream});
   // Stay close by default. The player may order the ship away and abandon the party.
   ship.order = RangeOrder{command.target, rules_.boarding.range / 2.0};
-  events_.push_back({EventKind::kBoardingStarted, command.ship, command.target});
+  pending_events_.push_back({EventKind::kBoardingStarted, command.ship, command.target});
   return result;
 }
 
 // --- Simulation ---
 
 void Battle::step() {
-  events_.clear();
+  events_ = std::exchange(pending_events_, {});
   bring_in_arrivals();
   move_ships();
   update_power();
@@ -487,6 +491,10 @@ void Battle::damage(ShipId id, double amount) {
   if (ship.active() && ship.hull <= 0.0) {
     ship.hull = 0.0;
     ship.status = ShipStatus::kDisabled;
+    // Destroying a helpless ship wastes a prize, so crews stop unless ordered to finish it.
+    for (Ship& other : ships_) {
+      if (other.target == id) other.target.reset();
+    }
     events_.push_back({EventKind::kDisabled, id, id});
   } else if (ship.status == ShipStatus::kDisabled &&
              ship.hull <= -ship.ship_class.hull * rules_.gunnery.wreck_hull_share) {
@@ -550,31 +558,64 @@ double Battle::score() const {
          side_points(!objective_taken(), Side::kEnemy, Side::kPlayer);
 }
 
-std::vector<Vec2> Battle::predict_path(ShipId ship, double seconds, double interval_seconds) const {
+std::vector<std::vector<Vec2>> Battle::predict_paths(double seconds,
+                                                     double interval_seconds) const {
+  constexpr double kTicksPerStep = 4.0;
   Battle future = *this;
+  future.rules_.tick_seconds *= kTicksPerStep;
+  const double step_seconds = future.rules_.tick_seconds;
   const auto steps_per_point =
-      std::max<std::int64_t>(1, std::llround(interval_seconds / rules_.tick_seconds));
-  const auto steps = std::llround(seconds / rules_.tick_seconds);
-  std::vector<Vec2> path{future.ship(ship).motion.position};
-  for (std::int64_t i = 1; i <= steps && future.ship(ship).present(); ++i) {
-    future.events_.clear();
-    future.move_ships();
-    if (i % steps_per_point == 0) path.push_back(future.ship(ship).motion.position);
+      std::max<std::int64_t>(1, std::llround(interval_seconds / step_seconds));
+  const auto steps = std::llround(seconds / step_seconds);
+
+  std::vector<std::vector<Vec2>> paths(ships_.size());
+  for (std::int64_t i = 0; i <= steps; ++i) {
+    if (i > 0) {
+      future.events_.clear();
+      future.move_ships();
+    }
+    if (i % steps_per_point != 0) continue;
+    for (std::size_t ship = 0; ship < paths.size(); ++ship) {
+      if (future.ships_[ship].present()) paths[ship].push_back(future.ships_[ship].motion.position);
+    }
   }
-  return path;
+  return paths;
 }
 
 std::uint64_t Battle::state_hash() const {
   std::uint64_t hash = 0xCBF29CE484222325ULL;  // FNV-1a, applied to 64-bit words.
   const auto add = [&hash](std::uint64_t word) { hash = (hash ^ word) * 0x100000001B3ULL; };
   const auto add_number = [&add](double value) { add(std::bit_cast<std::uint64_t>(value)); };
+  const auto add_vec2 = [&add_number](Vec2 value) {
+    add_number(value.x);
+    add_number(value.y);
+  };
+  const auto add_optional = [&](const std::optional<double>& value) {
+    add(value ? 1 : 0);
+    add_number(value.value_or(0.0));
+  };
+  const auto add_order = [&](const Order& order) {
+    add(order.index());
+    if (const auto* course = std::get_if<CourseOrder>(&order)) {
+      add(course->next);
+      for (const Vec2 waypoint : course->waypoints) add_vec2(waypoint);
+      add_optional(course->final_heading);
+    } else if (const auto* range = std::get_if<RangeOrder>(&order)) {
+      add(range->target.index);
+      add_number(range->range);
+    } else if (const auto* orbit = std::get_if<OrbitOrder>(&order)) {
+      add(orbit->body);
+      add_number(orbit->radius);
+      add_number(orbit->turn);
+    } else if (const auto* crash = std::get_if<CrashOrder>(&order)) {
+      add(crash->body);
+    }
+  };
   add(static_cast<std::uint64_t>(tick_));
   add(Random(random_).next());
   for (const Ship& ship : ships_) {
-    add_number(ship.motion.position.x);
-    add_number(ship.motion.position.y);
-    add_number(ship.motion.velocity.x);
-    add_number(ship.motion.velocity.y);
+    add_vec2(ship.motion.position);
+    add_vec2(ship.motion.velocity);
     add_number(ship.heading);
     add_number(ship.hull);
     add_number(ship.power);
@@ -583,7 +624,10 @@ std::uint64_t Battle::state_hash() const {
     for (const double reload : ship.reloads) add_number(reload);
     add(static_cast<std::uint64_t>(ship.status));
     add(static_cast<std::uint64_t>(ship.stance));
-    add(static_cast<std::uint64_t>(ship.order.index()));
+    add_order(ship.order);
+    add_vec2(ship.hold_position);
+    add_optional(ship.ordered_heading);
+    add(ship.withdrawing ? 1 : 0);
     add(static_cast<std::uint64_t>(ship.boarding_craft));
     add(ship.target ? ship.target->index + 1 : 0);
     add_number(ship.fighters);
@@ -593,10 +637,8 @@ std::uint64_t Battle::state_hash() const {
     add(swarm.home.index);
     add(swarm.target.index);
     add_number(swarm.fighters);
-    add_number(swarm.motion.position.x);
-    add_number(swarm.motion.position.y);
-    add_number(swarm.motion.velocity.x);
-    add_number(swarm.motion.velocity.y);
+    add_vec2(swarm.motion.position);
+    add_vec2(swarm.motion.velocity);
     add_number(swarm.endurance_seconds);
     add(swarm.returning ? 1 : 0);
   }
@@ -605,6 +647,7 @@ std::uint64_t Battle::state_hash() const {
     add(party.target.index);
     add_number(party.seconds_remaining);
     add_number(party.odds);
+    add(Random(party.random).next());
   }
   return hash;
 }

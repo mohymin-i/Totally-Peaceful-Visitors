@@ -152,7 +152,7 @@ func _wedge(middle: Vector2, reach: float, angle: float, half_width: float, colo
 
 
 func _draw_prediction(ship: int) -> void:
-	var path: PackedVector2Array = battle.paths.get(ship, PackedVector2Array())
+	var path: PackedVector2Array = battle.paths[ship]
 	for i in range(1, path.size()):
 		var fade := 0.9 - 0.7 * i / path.size()
 		draw_circle(to_screen(path[i]), 2.6 if i % 6 == 0 else 1.5, Color(TEXT, fade), true, -1.0, true)

@@ -75,7 +75,7 @@ void Commander::command_fighters(Battle& battle, ShipId id) const {
   const auto near = [&](Vec2 position, double distance) {
     return length(position - ship.motion.position) < distance;
   };
-  // Send one swarm at a time, and only from a mostly full hangar, so some always stay to defend.
+  // Send one swarm at a time, and only from a well-stocked hangar, so some always stay to defend.
   const bool already_out =
       std::ranges::any_of(battle.swarms(), [&](const Swarm& swarm) { return swarm.home == id; });
   if (already_out || ship.fighters < ship.ship_class.fighters * rules.strike_share) return;
@@ -161,7 +161,14 @@ void Commander::command_ship(Battle& battle, ShipId id) {
     battle.submit(HoldRange{id, *prey, ship.ship_class.longest_range() * rules.engage_range_share});
   } else {
     battle.submit(SetTarget{id, std::nullopt});
-    battle.submit(HoldOrbit{id, length(center - battle.bodies().front().position)});
+    // An orbit is steadier, but circles whatever body is strongest here. Far from the station that
+    // could be a moon, so return first.
+    constexpr double kNearStation = 40.0;
+    if (battle.objective() && length(center - ship.motion.position) > kNearStation) {
+      battle.submit(HoldRange{id, *battle.objective(), kNearStation / 2.0});
+    } else {
+      battle.submit(HoldOrbit{id, length(center - battle.bodies().front().position)});
+    }
   }
 }
 

@@ -70,8 +70,28 @@ if(BUILD_TESTING)
     tests/core_test.cpp
     tests/fighter_test.cpp
     tests/orbit_test.cpp
-    tests/scenario_test.cpp)
+    tests/regression_test.cpp
+    tests/scenario_test.cpp
+    tests/soak_test.cpp)
   target_link_libraries(sim_tests PRIVATE sim project_warnings Catch2::Catch2WithMain)
   target_compile_definitions(sim_tests PRIVATE TPV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   catch_discover_tests(sim_tests)
+
+  if(TPV_BUILD_CLIENT)
+    # Plays the real interface without a window. See client/tests/run_tests.gd.
+    find_program(GODOT_EXECUTABLE NAMES godot godot4 HINTS ${CMAKE_CURRENT_SOURCE_DIR}/.tools)
+    if(GODOT_EXECUTABLE)
+      set(run_godot ${GODOT_EXECUTABLE} --headless --path ${CMAKE_CURRENT_SOURCE_DIR}/client)
+      add_test(NAME client_import COMMAND ${run_godot} --import)
+      add_test(NAME client_tests COMMAND ${run_godot} --script res://tests/run_tests.gd)
+      # Godot carries on after a script error, so look for one in the output as well.
+      set_tests_properties(client_import client_tests PROPERTIES
+        TIMEOUT 60 FAIL_REGULAR_EXPRESSION "ERROR:;FAIL:")
+      set_tests_properties(client_import PROPERTIES FIXTURES_SETUP client)
+      set_tests_properties(client_tests PROPERTIES FIXTURES_REQUIRED client)
+    else()
+      message(WARNING "Godot was not found, so the interface will not be tested. "
+                      "Set GODOT_EXECUTABLE to its path.")
+    endif()
+  endif()
 endif()
