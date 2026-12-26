@@ -22,9 +22,11 @@
     "engine_hull_share": 0.25
   },
   "power": {
-    "max_absorption": 0.9,
+    "max_absorption": 0.95,
     "power_per_damage_absorbed": 1.0,
-    "rest_multiplier": 3
+    "shield_restart_power": 0.5,
+    "rest_multiplier": 45,
+    "rest_delay_seconds": 20
   },
   "stance": {
     "cautious_range_share": 0.9,
@@ -72,9 +74,9 @@
     "guard_radius": 170,
     "prize_distance": 150,
     "engage_range_share": 0.25,
-    "withdraw_power": 0.2,
-    "return_power": 0.7,
-    "withdraw_distance": 135,
+    "withdraw_power": 0.25,
+    "return_power": 0.8,
+    "withdraw_distance": 65,
     "strike_share": 0.5,
     "strike_distance": 130,
     "intercept_distance": 70,

@@ -113,7 +113,10 @@ void Commander::command_ship(Battle& battle, ShipId id) {
     }
   }
 
-  if (ship.power_fraction() < rules_.withdraw_power) withdrawing_[id.index] = true;
+  // Rotate worn ships out one after another.
+  if (ship.power_fraction() < rules_.withdraw_power && can_rest(battle, id)) {
+    withdrawing_[id.index] = true;
+  }
   if (ship.power_fraction() > rules_.return_power) withdrawing_[id.index] = false;
   if (withdrawing_[id.index]) {
     withdraw(battle, id);
@@ -169,6 +172,19 @@ void Commander::command_ship(Battle& battle, ShipId id) {
       battle.submit(HoldOrbit{id, length(center - battle.bodies().front().position)});
     }
   }
+}
+
+bool Commander::can_rest(const Battle& battle, ShipId id) const {
+  int holding = 0;
+  int own = 0;
+  int enemies = 0;
+  for (std::size_t i = 0; i < battle.ships().size(); ++i) {
+    const Ship& other = battle.ships()[i];
+    if (!other.active() || !other.can_maneuver()) continue;
+    ++(other.side == side_ ? own : enemies);
+    if (i != id.index && other.side == side_ && !withdrawing_[i] && !other.shields_down) ++holding;
+  }
+  return holding >= 2 && own <= enemies;
 }
 
 void Commander::leave(Battle& battle, ShipId id) const {

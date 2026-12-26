@@ -53,6 +53,8 @@ struct Ship {
   // A working crew keeps ruined engines running, but nobody can restart them once it stops.
   bool engines_lost = false;
   double power = 0.0;
+  // Set when an attack uses up the last power, until the ship has recovered enough of it.
+  bool shields_down = false;
   int boarding_craft = 0;
   // Fighters aboard. Fractions are damaged craft.
   double fighters = 0.0;
@@ -72,8 +74,10 @@ struct Ship {
 
   // Share of engine power used on the last tick.
   double thrust_used = 0.0;
-  // Whether an enemy could shoot at the ship on the last tick.
-  bool threatened = false;
+  // Seconds since an enemy last shot at the ship, whether or not it hit. Starts out rested.
+  double quiet_seconds = 1e9;
+  // Whether that was too recent for the ship to rest.
+  bool under_fire = false;
 
   bool active() const { return status == ShipStatus::kActive; }
   // Whether someone aboard can steer: its own crew, or a prize crew if the engines still work.

@@ -20,7 +20,8 @@ HitSide struck_side(const Ship& target, Vec2 shooter, const GunneryRules& rules)
 double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
                   const GunneryRules& rules);
 
-// Share of incoming damage the ship's shields absorb right now.
+// Share of incoming damage the ship's shields absorb right now. They hold at full strength for as
+// long as there is power, then collapse.
 double shield_absorption(const Ship& ship, const PowerRules& rules);
 
 // Strength of powered guns relative to full power at an even split.

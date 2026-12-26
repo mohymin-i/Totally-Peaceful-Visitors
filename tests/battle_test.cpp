@@ -129,7 +129,7 @@ TEST_CASE("a settled orbit needs almost no thrust, but hovering does") {
   CHECK(battle.ship(kFrigate).thrust_used > 0.05);
 }
 
-TEST_CASE("lower power weakens shields and powered guns but not projectile guns") {
+TEST_CASE("lower power weakens powered guns but not projectile guns") {
   const sim::Battle battle(side_by_side(15.0), sim::Random(1));
   const sim::Ship& target = battle.ship(kEnemyFrigate);
   const sim::Ship& fresh = battle.ship(kCruiser);
@@ -144,7 +144,8 @@ TEST_CASE("lower power weakens shields and powered guns but not projectile guns"
   CHECK(hit_damage(railgun, tired, target, gunnery) < hit_damage(railgun, fresh, target, gunnery));
   CHECK(hit_damage(autocannon, tired, target, gunnery) ==
         hit_damage(autocannon, fresh, target, gunnery));
-  CHECK(shield_absorption(tired, battle.rules().power) <
+  // Shields hold at full strength until the power is gone.
+  CHECK(shield_absorption(tired, battle.rules().power) ==
         shield_absorption(fresh, battle.rules().power));
 }
 
@@ -212,16 +213,51 @@ TEST_CASE("the planet blocks gunfire") {
   CHECK_FALSE(battle.in_line_of_sight(battle.ship(kCruiser), battle.ship(kEnemyCruiser)));
 }
 
-TEST_CASE("power returns faster out of enemy reach") {
+TEST_CASE("shields hold until power runs out, collapse, and return after a rest") {
+  // An unarmed cruiser beside a frigate that keeps shooting at it.
+  const auto time_to_collapse = [](double shield_share) {
+    sim::Scenario scenario = side_by_side(15.0);
+    scenario.ships = {scenario.ships[kCruiser.index], scenario.ships[kEnemyFrigate.index]};
+    scenario.objective.reset();
+    for (sim::ShipSetup& ship : scenario.ships) ship.ship_class.fighters = 0.0;
+    scenario.ships[0].ship_class.batteries.clear();
+    scenario.ships[0].ship_class.power_capacity = 60.0;
+    scenario.ships[0].ship_class.reactor_output = 0.1;
+    sim::Battle battle(scenario, sim::Random(1));
+    battle.submit(sim::SetShieldShare{kCruiser, shield_share});
+    battle.submit(sim::HoldRange{{1}, kCruiser, 15.0});
+    const sim::Ship& cruiser = battle.ship(kCruiser);
+    while (!cruiser.shields_down && battle.seconds() < 600.0) {
+      battle.step();
+      CHECK(cruiser.hull_fraction() > 0.9);
+    }
+    REQUIRE(cruiser.shields_down);
+    CHECK(cruiser.under_fire);
+    CHECK(cruiser.power == 0.0);
+    CHECK(shield_absorption(cruiser, battle.rules().power) == 0.0);
+    return battle.seconds();
+  };
+  CHECK(time_to_collapse(0.9) > time_to_collapse(0.5));
+
+  // Out of the fight, a ship recovers quickly.
   sim::Scenario scenario = side_by_side(15.0);
-  for (sim::ShipSetup& ship : scenario.ships) {
-    for (sim::Battery& battery : ship.ship_class.batteries) battery.weapon.accuracy = 0.0;
-    ship.ship_class.max_acceleration = 0.0;  // Keep everyone where they are.
-  }
+  scenario.ships = {scenario.ships[kCruiser.index], scenario.ships[kEnemyFrigate.index]};
+  scenario.objective.reset();
+  scenario.ships[0].ship_class.power_capacity = 60.0;
+  scenario.ships[0].ship_class.batteries.clear();
+  scenario.ships[1].ship_class.hull = 1e6;
   sim::Battle battle(scenario, sim::Random(1));
-  battle.step();
-  CHECK(battle.ship(kCruiser).threatened);
-  CHECK_FALSE(battle.ship(kEnemyCruiser).threatened);
+  while (!battle.ship(kCruiser).shields_down && battle.seconds() < 600.0) battle.step();
+  REQUIRE(battle.ship(kCruiser).shields_down);
+  battle.submit(sim::HoldRange{{1}, kCruiser, 400.0});
+  battle.submit(sim::HoldRange{kCruiser, {1}, 400.0});
+  while (battle.ship(kCruiser).shields_down && battle.ship(kCruiser).active() &&
+         battle.seconds() < 1000.0) {
+    battle.step();
+  }
+  CHECK(battle.ship(kCruiser).active());
+  CHECK_FALSE(battle.ship(kCruiser).shields_down);
+  CHECK(battle.ship(kCruiser).power_fraction() >= battle.rules().power.shield_restart_power);
 }
 
 TEST_CASE("invalid commands are rejected and change nothing") {

@@ -72,9 +72,9 @@ func show_briefing() -> void:
 			"Left-click selects ships. Right-click or right-drag sets a course; the end of the "
 			+ "stroke sets the final facing. Right-click an enemy to engage it.\n"
 			+ "Space pauses, and orders work while paused. Mouse wheel zooms, WASD or middle-drag "
-			+ "pans.\n\nMost guns fire to the sides. Shields and railguns share one power supply, "
-			+ "which returns three times as fast when no enemy can shoot at the ship, so rotate "
-			+ "worn ships out.\n\nFighters aboard protect their own ship from swarms and boarders, "
+			+ "pans.\n\nMost guns fire to the sides. Shields hold until the ship runs out of power, "
+			+ "then collapse. Pull a worn ship back before that, and let another take the fire: "
+			+ "after 20 seconds without being shot at, its power returns quickly.\n\nFighters aboard protect their own ship from swarms and boarders, "
 			+ "so every one you launch leaves it weaker. L launches, R recalls."],
 			[["Begin", func() -> void: battle.paused = false]])
 
@@ -129,6 +129,8 @@ func log_event(event: Dictionary) -> void:
 			text = "%s launches fighters %s" % [ship, "to stand guard" if ship == target
 					else "toward %s" % target]
 		"engines_lost": text = "%s has ruined engines, beyond saving if its crew stops" % ship
+		"shields_down": text = "%s has lost its shields" % ship
+		"shields_restored": text = "%s has its shields back" % ship
 		"fighters_lost": text = "A swarm from %s is gone" % ship
 		_: return
 	log_line("%s  %s" % [_time(battle.state.seconds), text])
@@ -171,8 +173,10 @@ func _refresh_card(index: int) -> void:
 	var status: String = ship.status.capitalize()
 	if ship.status == "active":
 		status = ORDER_NAMES[ship.order]
-		if ship.threatened:
-			status += ", under threat"
+		if ship.shields_down:
+			status += ", SHIELDS DOWN"
+		elif ship.under_fire:
+			status += ", under fire"
 		elif ship.power < 0.99:
 			status += ", recharging fast"
 	card.status.text = status
@@ -212,7 +216,8 @@ func _refresh_target() -> void:
 	var ship: Dictionary = battle.ships[battle.focus]
 	_target_title.text = "◆ " + ship.name
 	_target_info.text = "%s\n%s    Hull %d%%    Power %d%%\nFighters aboard %d" % [ship["class"].capitalize(),
-			ship.status.capitalize() + (", engines ruined" if ship.engines_lost else ""),
+			ship.status.capitalize() + (", engines ruined" if ship.engines_lost else "")
+			+ (", shields down" if ship.shields_down and ship.status == "active" else ""),
 			roundi(100.0 * ship.hull), roundi(100.0 * ship.power),
 			roundi(ship.fighters)]
 	_range_label.text = "Range %d" % roundi(battle.engage_range)

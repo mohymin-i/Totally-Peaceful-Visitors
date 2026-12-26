@@ -46,6 +46,8 @@ enum class EventKind {
   kFightersLanded,
   kFightersLost,
   kEnginesLost,
+  kShieldsDown,
+  kShieldsRestored,
 };
 
 struct Event {

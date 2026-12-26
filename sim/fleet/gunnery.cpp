@@ -61,8 +61,8 @@ double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
 }
 
 double shield_absorption(const Ship& ship, const PowerRules& rules) {
-  if (!ship.active()) return 0.0;
-  const double strength = 2.0 * ship.shield_share * ship.power_fraction();
+  if (!ship.active() || ship.shields_down) return 0.0;
+  const double strength = 2.0 * ship.shield_share;
   return std::min(rules.max_absorption, ship.ship_class.shield_rating * strength);
 }
 

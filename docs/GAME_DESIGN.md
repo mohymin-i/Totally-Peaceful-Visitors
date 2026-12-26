@@ -152,7 +152,7 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 **Lessons from simple war games such as War of Dots [Proposed]**
 
 - **Few types, deep positioning.** Start with two ship classes: a heavy cruiser and a light frigate. Add more only when a new class creates a new decision.
-- **Rotation.** Ships recover power faster out of enemy range. Pulling a worn ship back and sending a fresh one forward is a core skill. A tired ship fights poorly before it is destroyed.
+- **Rotation.** Ships recover power much faster once nobody is shooting at them, so a fresh ship can screen a worn one. Pulling a worn ship back and sending a fresh one forward is a core skill. A tired ship fights poorly before it is destroyed.
 - **Encirclement.** Cutting a ship off from the jump boundary, or a squad off from its exit, matters more than raw damage.
 - **Defense has the advantage.** A ship holding a steady course or orbit shoots more accurately than one that is maneuvering. Attacking a prepared enemy head-on is therefore a poor trade, which rewards flanking, distraction and boarding.
 - **Drawn orders.** Drag a path to set a ship's course and final facing.
@@ -264,7 +264,9 @@ Intended chain: win local fighter control, land squads, take the objective.
 **[Proposed]**
 
 - Power is generated continuously by the reactor, up to a storage limit. It is a battle resource, not a campaign currency.
-- The player splits power between shields and powered guns. Favoring one weakens the other.
+- The player splits power between shields and powered guns. Favoring one weakens the other. Favoring shields also makes the same power last longer.
+- Shields hold at full strength while there is power, then collapse. **[Decided]** They return once the ship has half its power again.
+- After 20 seconds without being shot at, a ship recovers its power within seconds.
 - Reactor damage lowers generation, so boarding the reactor also weakens shields and powered guns.
 - Engines do not draw from this pool, so low power never strands a ship.
 
@@ -756,7 +758,8 @@ tools/       Command-line programs
 - Tolls never decrease as effective strain rises.
 - An anomalous point never increases a toll.
 - Dust below the safe density has no effect.
-- Lower power weakens shields and powered guns, but not projectile guns or missiles.
+- Lower power weakens powered guns, but not projectile guns or missiles. Shields hold until power runs out, then collapse.
+- A fleet that rests worn ships beats an equal fleet that does not.
 - In mirrored automated battles, the ship outside a dust cloud wins about 70% of the time.
 - Battles run without the campaign module.
 - An automated battle reaches a conclusion within 20 minutes of game time.

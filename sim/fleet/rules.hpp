@@ -38,7 +38,7 @@ struct ShipClass {
   double hull = 0.0;
   double power_capacity = 0.0;
   double reactor_output = 0.0;
-  // Share of damage that full shields absorb at an even power split.
+  // Share of damage that shields absorb at an even power split, until they collapse.
   double shield_rating = 0.0;
   int boarding_craft = 0;
   // Lowers the odds of parties sent against this ship.
@@ -86,9 +86,13 @@ struct GunneryRules {
 
 struct PowerRules {
   double max_absorption = 0.0;
+  // At an even power split. Favoring shields makes the same power last longer.
   double power_per_damage_absorbed = 0.0;
-  // Reactor output multiplier while no enemy can shoot at the ship.
+  // Collapsed shields come back once the ship has this share of its power again.
+  double shield_restart_power = 0.0;
+  // Reactor output multiplier once nobody has shot at the ship for `rest_delay_seconds`.
   double rest_multiplier = 0.0;
+  double rest_delay_seconds = 0.0;
 };
 
 struct StanceRules {

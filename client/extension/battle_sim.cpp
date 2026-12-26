@@ -36,10 +36,10 @@ String status_name(sim::ShipStatus status) {
 }
 
 String event_name(sim::EventKind kind) {
-  constexpr std::array kNames{"arrived",         "salvo",         "disabled",
-                              "destroyed",       "departed",      "party_started",
-                              "party_won",       "party_lost",    "fighters_launched",
-                              "fighters_landed", "fighters_lost", "engines_lost"};
+  constexpr std::array kNames{
+      "arrived",       "salvo",        "disabled",     "destroyed",         "departed",
+      "party_started", "party_won",    "party_lost",   "fighters_launched", "fighters_landed",
+      "fighters_lost", "engines_lost", "shields_down", "shields_restored"};
   return kNames[static_cast<std::size_t>(kind)];
 }
 
@@ -170,7 +170,8 @@ Array BattleSim::get_ships() const {
     entry["max_fighters"] = ship.ship_class.fighters;
     entry["rearm_seconds"] = ship.rearm_seconds;
     entry["thrust"] = ship.thrust_used;
-    entry["threatened"] = ship.threatened;
+    entry["under_fire"] = ship.under_fire;
+    entry["shields_down"] = ship.shields_down;
     entry["arrives_at"] = ship.arrives_at_seconds;
     Array batteries;
     for (const sim::Battery& battery : ship.ship_class.batteries) {

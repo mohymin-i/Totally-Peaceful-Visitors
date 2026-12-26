@@ -24,6 +24,9 @@ class Commander {
  private:
   void command_ship(Battle& battle, ShipId id);
   void command_fighters(Battle& battle, ShipId id) const;
+  // Resting pays off while two others hold the line. A side with more ships should press on
+  // instead.
+  bool can_rest(const Battle& battle, ShipId id) const;
   void leave(Battle& battle, ShipId id) const;
   void withdraw(Battle& battle, ShipId id) const;
 

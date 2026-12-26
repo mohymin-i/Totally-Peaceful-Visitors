@@ -61,6 +61,9 @@ class Inspector {
       if (ship.power < 0.0 || ship.power > ship.ship_class.power_capacity) {
         return problem("power out of range");
       }
+      if (ship.shields_down && ship.power_fraction() > battle.rules().power.shield_restart_power) {
+        return problem("shields stay down with enough power");
+      }
       if (ship.fighters < 0.0 || ship.boarding_craft < 0) return problem("negative craft");
       if (std::abs(ship.heading) > 3.1416) return problem("heading out of range");
       if (ship.thrust_used > 1.0 + 1e-9) return problem("more thrust than its engines have");
@@ -169,6 +172,49 @@ TEST_CASE("random orders never reach an impossible state") {
   // Otherwise the test would pass without testing much.
   CHECK(seized > 0);
   CHECK(launched > 20);
+}
+
+TEST_CASE("a fleet that rests worn ships beats an equal fleet that does not") {
+  sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
+  sim::ShipSetup cruiser = scenario.ships[0];
+  cruiser.ship_class.boarding_craft = 0;
+  scenario.objective.reset();
+  scenario.ships.clear();
+  for (const double x : {-50.0, 50.0}) {
+    cruiser.side = x < 0.0 ? sim::Side::kPlayer : sim::Side::kEnemy;
+    for (const double y : {95.0, 120.0, 145.0}) {
+      cruiser.motion = {{x, y}, {}};
+      scenario.ships.push_back(cruiser);
+    }
+  }
+  sim::CommanderRules resting = scenario.rules.commander;
+  resting.guard_radius = 1e6;  // Hunt everywhere.
+  sim::CommanderRules stubborn = resting;
+  stubborn.withdraw_power = 0.0;
+
+  constexpr int kBattles = 100;
+  int wins = 0;
+  for (int i = 0; i < kBattles; ++i) {
+    // Swap sides every time, so that neither position has an advantage.
+    const sim::Side rester = i % 2 == 0 ? sim::Side::kPlayer : sim::Side::kEnemy;
+    const auto rules_of = [&](sim::Side side) { return side == rester ? resting : stubborn; };
+    sim::Battle battle(scenario, sim::Random(static_cast<std::uint64_t>(i) + 1));
+    sim::Commander left(sim::Side::kPlayer, sim::Plan::kGuard, rules_of(sim::Side::kPlayer));
+    sim::Commander right(sim::Side::kEnemy, sim::Plan::kGuard, rules_of(sim::Side::kEnemy));
+    const auto fighting = [&](sim::Side side) {
+      return std::ranges::any_of(battle.ships(), [&](const sim::Ship& ship) {
+        return ship.side == side && ship.active();
+      });
+    };
+    while (fighting(sim::Side::kPlayer) && fighting(sim::Side::kEnemy) &&
+           battle.seconds() < 2400.0) {
+      left.update(battle);
+      right.update(battle);
+      battle.step();
+    }
+    if (fighting(rester)) ++wins;
+  }
+  CHECK(wins >= 58);
 }
 
 TEST_CASE("getting behind the enemy beats meeting it head-on") {

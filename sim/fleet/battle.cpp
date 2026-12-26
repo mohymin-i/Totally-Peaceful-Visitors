@@ -413,15 +413,15 @@ std::optional<ShipId> Battle::nearest_active_enemy(const Ship& ship) const {
 void Battle::update_power() {
   for (Ship& ship : ships_) {
     if (!ship.active()) continue;
-    ship.threatened = std::ranges::any_of(ships_, [&](const Ship& enemy) {
-      return enemy.active() && enemy.side != ship.side &&
-             length(enemy.motion.position - ship.motion.position) <=
-                 enemy.ship_class.longest_range() &&
-             in_line_of_sight(ship, enemy);
-    });
+    ship.quiet_seconds += rules_.tick_seconds;
+    ship.under_fire = ship.quiet_seconds < rules_.power.rest_delay_seconds;
     const double rate =
-        ship.ship_class.reactor_output * (ship.threatened ? 1.0 : rules_.power.rest_multiplier);
+        ship.ship_class.reactor_output * (ship.under_fire ? 1.0 : rules_.power.rest_multiplier);
     ship.power = std::min(ship.ship_class.power_capacity, ship.power + rate * rules_.tick_seconds);
+    if (ship.shields_down && ship.power_fraction() >= rules_.power.shield_restart_power) {
+      ship.shields_down = false;
+      events_.push_back({EventKind::kShieldsRestored, id_of(ship), id_of(ship)});
+    }
   }
 }
 
@@ -474,7 +474,8 @@ void Battle::fire_guns() {
       const auto target_id = pick_target(ship, battery);
       if (!target_id) continue;
 
-      const Ship& target = ships_[target_id->index];
+      Ship& target = ships_[target_id->index];
+      target.quiet_seconds = 0.0;
       const double chance = hit_chance(weapon, ship, target, rules_.gunnery);
       const double damage = hit_damage(weapon, ship, target, rules_.gunnery);
       int hit_count = 0;
@@ -496,8 +497,18 @@ void Battle::fire_guns() {
 
 void Battle::damage(ShipId id, double amount, bool through_stern) {
   Ship& ship = ships_[id.index];
-  const double absorbed = amount * shield_absorption(ship, rules_.power);
-  ship.power = std::max(0.0, ship.power - absorbed * rules_.power.power_per_damage_absorbed);
+  double absorbed = amount * shield_absorption(ship, rules_.power);
+  const double cost =
+      absorbed > 0.0 ? absorbed * rules_.power.power_per_damage_absorbed / (2.0 * ship.shield_share)
+                     : 0.0;
+  if (cost > 0.0 && cost >= ship.power) {
+    absorbed *= ship.power / cost;
+    ship.power = 0.0;
+    ship.shields_down = true;
+    events_.push_back({EventKind::kShieldsDown, id, id});
+  } else {
+    ship.power -= cost;
+  }
   ship.hull -= amount - absorbed;
   if (through_stern && ship.can_maneuver()) {
     ship.stern_damage += amount - absorbed;
@@ -671,6 +682,8 @@ std::uint64_t Battle::state_hash() const {
     add_number(ship.stern_damage);
     add(ship.engines_lost ? 1 : 0);
     add_number(ship.power);
+    add(ship.shields_down ? 1 : 0);
+    add_number(ship.quiet_seconds);
     add_number(ship.shield_share);
     add_number(ship.thrust_used);
     for (const double reload : ship.reloads) add_number(reload);

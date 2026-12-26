@@ -94,7 +94,9 @@ Rules read_rules(const Json& json) {
   const Json& power = json.at("power");
   rules.power.max_absorption = share(power, "max_absorption");
   rules.power.power_per_damage_absorbed = not_negative(power, "power_per_damage_absorbed");
+  rules.power.shield_restart_power = share(power, "shield_restart_power");
   rules.power.rest_multiplier = positive(power, "rest_multiplier");
+  rules.power.rest_delay_seconds = not_negative(power, "rest_delay_seconds");
 
   const Json& stance = json.at("stance");
   rules.stance.cautious_range_share = share(stance, "cautious_range_share");

@@ -296,6 +296,11 @@ func test_costly_result() -> void:
 	battle.focus = ENEMY_FRIGATE
 	battle.ships[ENEMY_FRIGATE].engines_lost = true
 	battle.hud.refresh()
+	battle.ships[ENEMY_FRIGATE].shields_down = true
+	battle.ships[CRUISER].shields_down = true
+	battle.hud.refresh()
+	check("shields down" in battle.hud._target_info.text
+			and "SHIELDS DOWN" in battle.hud._cards[CRUISER].status.text, "collapsed shields are shown")
 	check("engines ruined" in battle.hud._target_info.text, "the target panel shows ruined engines")
 
 
