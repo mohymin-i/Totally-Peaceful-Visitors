@@ -45,6 +45,7 @@ enum class EventKind {
   kFightersLaunched,
   kFightersLanded,
   kFightersLost,
+  kEnginesLost,
 };
 
 struct Event {
@@ -74,6 +75,12 @@ class Battle {
   double score() const;
 
   bool objective_taken() const;
+
+  // Whether no player ship is working or got away. A taken objective is then only worth something
+  // if the enemy is too weak to take it back.
+  bool fleet_lost() const;
+  // How far the enemy fleet has been worn down, from 0 (unhurt) to 1 (nothing left working).
+  double enemy_weakness() const;
 
   // Whether `ship` could send a party to `target` right now.
   CommandResult check_boarding(ShipId ship, ShipId target) const;
@@ -123,6 +130,7 @@ class Battle {
 
   void bring_in_arrivals();
   void move_ships();
+  OrbitOrder orbit_here(const Ship& ship, double radius) const;
   Vec2 engine_acceleration(Ship& ship) const;
   Vec2 fly_by_stance(Ship& ship) const;
   Vec2 hold_range_from(const Ship& ship, const Ship& target, double range) const;
@@ -131,7 +139,8 @@ class Battle {
   void update_power();
   void fire_guns();
   std::optional<ShipId> pick_target(const Ship& shooter, const Battery& battery) const;
-  void damage(ShipId id, double amount);
+  void damage(ShipId id, double amount, bool through_stern);
+  void seize(Ship& ship);
   void update_boarding();
   void update_fighters();
   bool can_continue(const Swarm& swarm) const;

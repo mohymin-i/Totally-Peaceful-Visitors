@@ -26,7 +26,7 @@ func _initialize() -> void:
 	for test: Callable in [test_briefing_and_pause, test_selection, test_drawn_course,
 			test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
 			test_ship_settings, test_boarding, test_crash_needs_confirmation, test_predictions,
-			test_leave_and_result, test_replay_repeats_exactly, test_invalid_ships,
+			test_leave_and_result, test_costly_result, test_replay_repeats_exactly, test_invalid_ships,
 			test_missing_data]:
 		print(test.get_method())
 		start_battle()
@@ -284,6 +284,19 @@ func test_leave_and_result() -> void:
 	check(battle.state.score == -50.0, "leaving at once scores -50")
 	check(battle.hud._overlay_title.text == "Defeat: -50", "the result is shown")
 	check(battle.hud.is_blocking(), "the result blocks orders")
+
+
+func test_costly_result() -> void:
+	battle.state.objective_taken = true
+	battle.state.fleet_lost = true
+	battle.state.enemy_weakness = 0.4
+	battle.hud.show_result()
+	check("no ship is left to hold it" in battle.hud._overlay_text.text
+			and "weakened by 40%" in battle.hud._overlay_text.text, "the result explains a costly station")
+	battle.focus = ENEMY_FRIGATE
+	battle.ships[ENEMY_FRIGATE].engines_lost = true
+	battle.hud.refresh()
+	check("engines ruined" in battle.hud._target_info.text, "the target panel shows ruined engines")
 
 
 func test_replay_repeats_exactly() -> void:

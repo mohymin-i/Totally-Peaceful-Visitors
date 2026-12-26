@@ -86,8 +86,13 @@ func show_result() -> void:
 		title = "Victory"
 	elif roundi(score) < 0:
 		title = "Defeat"
-	var lines: Array[String] = ["Station: %s" %
-			("taken" if battle.state.objective_taken else "still working"), ""]
+	var station := "still working"
+	if battle.state.objective_taken:
+		station = "taken"
+		if battle.state.fleet_lost:
+			station = "taken, but no ship is left to hold it\nEnemy fleet weakened by %d%%" \
+					% roundi(100.0 * battle.state.enemy_weakness)
+	var lines: Array[String] = ["Station: " + station, ""]
 	for ship: Dictionary in battle.ships:
 		if ship.status != "not_arrived":
 			lines.append("%s%s: %s" % ["◆ " if ship.enemy else "", ship.name, ship.status])
@@ -123,6 +128,7 @@ func log_event(event: Dictionary) -> void:
 		"fighters_launched":
 			text = "%s launches fighters %s" % [ship, "to stand guard" if ship == target
 					else "toward %s" % target]
+		"engines_lost": text = "%s has ruined engines, beyond saving if its crew stops" % ship
 		"fighters_lost": text = "A swarm from %s is gone" % ship
 		_: return
 	log_line("%s  %s" % [_time(battle.state.seconds), text])
@@ -206,7 +212,8 @@ func _refresh_target() -> void:
 	var ship: Dictionary = battle.ships[battle.focus]
 	_target_title.text = "◆ " + ship.name
 	_target_info.text = "%s\n%s    Hull %d%%    Power %d%%\nFighters aboard %d" % [ship["class"].capitalize(),
-			ship.status.capitalize(), roundi(100.0 * ship.hull), roundi(100.0 * ship.power),
+			ship.status.capitalize() + (", engines ruined" if ship.engines_lost else ""),
+			roundi(100.0 * ship.hull), roundi(100.0 * ship.power),
 			roundi(ship.fighters)]
 	_range_label.text = "Range %d" % roundi(battle.engage_range)
 	var boarder := _best_boarder()

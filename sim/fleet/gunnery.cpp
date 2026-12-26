@@ -37,6 +37,14 @@ double hit_chance(const Weapon& weapon, const Ship& shooter, const Ship& target,
   return std::clamp(weapon.accuracy * range_factor * steadiness * exposure, 0.0, 1.0);
 }
 
+HitSide struck_side(const Ship& target, Vec2 shooter, const GunneryRules& rules) {
+  const double off_bow =
+      std::abs(angle_difference(target.heading, angle_of(shooter - target.motion.position)));
+  if (off_bow <= rules.facing_arc) return HitSide::kBow;
+  if (off_bow >= std::numbers::pi - rules.facing_arc) return HitSide::kStern;
+  return HitSide::kFlank;
+}
+
 double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
                   const GunneryRules& rules) {
   const Vec2 to_shooter = shooter.motion.position - target.motion.position;
@@ -44,10 +52,10 @@ double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
       1.0 - rules.range_damage_loss * std::min(1.0, length(to_shooter) / weapon.range);
   const double power_factor = weapon.powered ? powered_gun_strength(shooter) : 1.0;
 
-  const double off_bow = std::abs(angle_difference(target.heading, angle_of(to_shooter)));
+  const HitSide side = struck_side(target, shooter.motion.position, rules);
   double facing_factor = 1.0;
-  if (off_bow <= rules.facing_arc) facing_factor = rules.bow_damage;
-  if (off_bow >= std::numbers::pi - rules.facing_arc) facing_factor = rules.stern_damage;
+  if (side == HitSide::kBow) facing_factor = rules.bow_damage;
+  if (side == HitSide::kStern) facing_factor = rules.stern_damage;
 
   return weapon.damage * range_factor * power_factor * facing_factor;
 }

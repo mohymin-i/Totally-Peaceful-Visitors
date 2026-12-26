@@ -8,8 +8,9 @@ namespace sim {
 ScenarioRunner::ScenarioRunner(const Scenario& scenario, Random random, PlayerControl control)
     : scenario_(scenario), battle_(scenario, random), control_(control) {
   if (!scenario.objective) return;
-  enemy_.emplace(Side::kEnemy, Plan::kGuard);
-  if (control == PlayerControl::kAutomatic) automatic_player_.emplace(Side::kPlayer, Plan::kRaid);
+  enemy_.emplace(Side::kEnemy, Plan::kGuard, scenario.rules.commander);
+  if (control == PlayerControl::kAutomatic)
+    automatic_player_.emplace(Side::kPlayer, Plan::kRaid, scenario.rules.commander);
 }
 
 bool ScenarioRunner::finished() const {

@@ -13,6 +13,9 @@ bool bears(Arc arc, double relative_bearing, const GunneryRules& rules);
 double hit_chance(const Weapon& weapon, const Ship& shooter, const Ship& target,
                   const GunneryRules& rules);
 
+enum class HitSide { kBow, kFlank, kStern };
+HitSide struck_side(const Ship& target, Vec2 shooter, const GunneryRules& rules);
+
 // Damage of one hit before shields, including range, power and the side of the target it strikes.
 double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
                   const GunneryRules& rules);

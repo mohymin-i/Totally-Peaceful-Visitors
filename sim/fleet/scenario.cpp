@@ -89,6 +89,7 @@ Rules read_rules(const Json& json) {
   rules.gunnery.bow_damage = positive(gunnery, "bow_damage");
   rules.gunnery.stern_damage = positive(gunnery, "stern_damage");
   rules.gunnery.wreck_hull_share = positive(gunnery, "wreck_hull_share");
+  rules.gunnery.engine_hull_share = positive(gunnery, "engine_hull_share");
 
   const Json& power = json.at("power");
   rules.power.max_absorption = share(power, "max_absorption");

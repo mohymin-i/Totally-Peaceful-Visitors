@@ -147,6 +147,8 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 - Something must force a conclusion, such as enemy reinforcements, a failing hull or a closing jump point.
 - Fleet crises should build over 20 to 30 seconds, so a player who is jumped in has time to respond.
 
+**Positioning and rotation must matter.** Winning should take both, rather than just more firepower. **[Decided]**
+
 **Lessons from simple war games such as War of Dots [Proposed]**
 
 - **Few types, deep positioning.** Start with two ship classes: a heavy cruiser and a light frigate. Add more only when a new class creates a new decision.
@@ -181,6 +183,9 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - Objectives count for 50 points, enemy losses for 30 and keeping your own ships for 20. The enemy is scored by the same rules, and the battle score is the difference.
 - A seized ship counts as fully lost, a destroyed one as about half and a disabled one as about a third.
 - A score of 0 is a stalemate.
+- If the objective is taken but every ship is lost, the result depends on how weakened the enemy is, because nobody is left to hold it.
+
+**[Proposed]** In that case the objective counts from -50 points against an unhurt enemy fleet to 50 points against one with nothing left working. In between, it follows the hull and value of the enemy ships that still work. Reinforcements count only once they have arrived.
 
 ### Ship populations
 
@@ -496,6 +501,7 @@ Unit concepts are **[Decided]**. Roles are **[Proposed]**.
 - Ships must move differently in orbit.
 - Gravity noticeably alters trajectories, but engines can overcome it. Its influence sits between "strong near planets" and "light".
 - Ships never crash into planets by accident. A ship crashes only if the player explicitly orders it to, or if it is disabled.
+- A prize crew keeps a seized ship from falling, unless its engines are already lost or it was not seized in time.
 
 Implementation is **[Proposed]**:
 
@@ -512,6 +518,7 @@ Gameplay consequences:
 - Holding orbit needs almost no thrust. Hovering or climbing out uses much of a ship's acceleration, leaving less for evasion.
 - Planets block line of sight and bend projectile paths.
 - Disabled ships in low orbit may decay and crash, creating another boarding timer.
+- A ship loses its engines after its stern takes a quarter of its hull in damage. A working crew keeps ruined engines running, but nobody can restart them once the ship is disabled.
 
 The interface must show predicted paths. Without them, orbital movement will feel arbitrary.
 

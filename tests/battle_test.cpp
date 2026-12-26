@@ -312,6 +312,73 @@ TEST_CASE("the score runs from -100 to 100 and starts below zero") {
   CHECK(seize_all(Side::kEnemy) == Catch::Approx(-100.0));
 }
 
+TEST_CASE("a prize crew saves a falling ship only with working engines and enough time") {
+  // A frigate without guns is shot helpless near the planet, starts to fall and is then boarded.
+  const auto fate = [](double heading, double board_below) {
+    sim::Scenario scenario = side_by_side(0.0);
+    scenario.objective.reset();
+    sim::ShipSetup cruiser = scenario.ships[kCruiser.index];
+    sim::ShipSetup frigate = scenario.ships[kEnemyFrigate.index];
+    cruiser.motion = {{60.0, 0.0}, {}};
+    cruiser.ship_class.fighters = 0.0;
+    frigate.motion = {{40.0, 0.0}, {}};
+    frigate.heading = heading;
+    frigate.ship_class.turn_rate = 0.0;
+    frigate.ship_class.fighters = 0.0;
+    frigate.ship_class.batteries.clear();
+    scenario.ships = {cruiser, frigate};
+    auto& boarding = scenario.rules.boarding;
+    boarding.range = boarding.leash = boarding.max_relative_speed = 1000.0;
+    boarding.base_odds = boarding.min_odds = boarding.max_odds = 1.0;
+    boarding.duration_seconds = 1.0;
+    sim::Battle battle(scenario, sim::Random(1));
+    constexpr ShipId kPrize{1};
+    while (battle.ship(kPrize).active() && battle.seconds() < 600.0) battle.step();
+    REQUIRE(battle.ship(kPrize).status == ShipStatus::kDisabled);
+    while (length(battle.ship(kPrize).motion.position) > board_below) battle.step();
+    REQUIRE(battle.submit(sim::SendBoardingParty{kCruiser, kPrize}) == CommandResult::kAccepted);
+    run_seconds(battle, 2.0);
+    REQUIRE(battle.ship(kPrize).status == ShipStatus::kSeized);
+    run_seconds(battle, 1000.0);
+    return battle.ship(kPrize).status;
+  };
+  constexpr double kBowToCruiser = 0.0;
+  constexpr double kSternToCruiser = 3.14159;
+  CHECK(fate(kBowToCruiser, 35.0) == ShipStatus::kSeized);
+  CHECK(fate(kSternToCruiser, 35.0) == ShipStatus::kDestroyed);  // The engines are gone.
+  CHECK(fate(kBowToCruiser, 14.0) == ShipStatus::kDestroyed);    // Too late to pull up.
+}
+
+TEST_CASE("a station taken at the cost of the whole fleet counts by how weak the enemy is") {
+  // Seizes the station and the given enemies, then crashes every player ship.
+  const auto score_after_seizing = [](const std::vector<ShipId>& enemies) {
+    sim::Scenario scenario = unarmed(station_scenario());
+    for (sim::ShipSetup& ship : scenario.ships) {
+      ship.ship_class.fighters = 0.0;
+      if (ship.arrives_at_seconds > 0.0) ship.arrives_at_seconds = 1e6;
+    }
+    auto& boarding = scenario.rules.boarding;
+    boarding.max_target_power = boarding.base_odds = boarding.min_odds = boarding.max_odds = 1.0;
+    boarding.range = boarding.leash = boarding.max_relative_speed = 1000.0;
+    boarding.duration_seconds = 0.01;
+    boarding.max_active_parties = 10;
+    scenario.ships[kCruiser.index].ship_class.boarding_craft = 10;
+    sim::Battle battle(scenario, sim::Random(1));
+    battle.submit(sim::SendBoardingParty{kCruiser, kStation});
+    for (const ShipId enemy : enemies) battle.submit(sim::SendBoardingParty{kCruiser, enemy});
+    battle.step();
+    CHECK(battle.score() >= 50.0);  // The fleet is still there to hold the station.
+    for (std::size_t i = 0; i < 3; ++i) battle.submit(sim::CrashIntoPlanet{{i}});
+    while (!battle.finished() && battle.seconds() < 2000.0) battle.step();
+    REQUIRE(battle.fleet_lost());
+    return battle.score();
+  };
+  CHECK(score_after_seizing({}) == Catch::Approx(-75.0));
+  CHECK(score_after_seizing({kEnemyFrigate}) == Catch::Approx(-37.5));
+  CHECK(score_after_seizing({kEnemyCruiser}) == Catch::Approx(37.5));
+  CHECK(score_after_seizing({kEnemyCruiser, kEnemyFrigate}) == Catch::Approx(75.0));
+}
+
 TEST_CASE("predicted paths match the course actually flown") {
   sim::Battle battle(unarmed(station_scenario()), sim::Random(1));
   REQUIRE(battle.submit(sim::HoldOrbit{kFrigate, 40.0}) == CommandResult::kAccepted);

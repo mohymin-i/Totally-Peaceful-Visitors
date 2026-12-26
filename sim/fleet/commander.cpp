@@ -58,7 +58,7 @@ bool party_heading_for(const Battle& battle, ShipId target) {
 
 void Commander::update(Battle& battle) {
   const auto interval = std::max<std::int64_t>(
-      1, std::llround(battle.rules().commander.decision_seconds / battle.rules().tick_seconds));
+      1, std::llround(rules_.decision_seconds / battle.rules().tick_seconds));
   if (battle.tick() % interval != 0) return;
   withdrawing_.resize(battle.ships().size(), false);
   for (std::size_t i = 0; i < battle.ships().size(); ++i) {
@@ -70,7 +70,6 @@ void Commander::update(Battle& battle) {
 }
 
 void Commander::command_fighters(Battle& battle, ShipId id) const {
-  const CommanderRules& rules = battle.rules().commander;
   const Ship& ship = battle.ship(id);
   const auto near = [&](Vec2 position, double distance) {
     return length(position - ship.motion.position) < distance;
@@ -78,31 +77,30 @@ void Commander::command_fighters(Battle& battle, ShipId id) const {
   // Send one swarm at a time, and only from a well-stocked hangar, so some always stay to defend.
   const bool already_out =
       std::ranges::any_of(battle.swarms(), [&](const Swarm& swarm) { return swarm.home == id; });
-  if (already_out || ship.fighters < ship.ship_class.fighters * rules.strike_share) return;
+  if (already_out || ship.fighters < ship.ship_class.fighters * rules_.strike_share) return;
 
   const bool under_attack = std::ranges::any_of(battle.swarms(), [&](const Swarm& swarm) {
     return battle.ship(swarm.home).side != side_ && !swarm.returning &&
-           near(swarm.motion.position, rules.intercept_distance);
+           near(swarm.motion.position, rules_.intercept_distance);
   });
   if (under_attack) {
-    battle.submit(LaunchFighters{id, id, rules.strike_share});
+    battle.submit(LaunchFighters{id, id, rules_.strike_share});
     return;
   }
   const auto target = battle.nearest_active_enemy(ship);
-  if (target && near(battle.ship(*target).motion.position, rules.strike_distance)) {
-    battle.submit(LaunchFighters{id, *target, rules.strike_share});
+  if (target && near(battle.ship(*target).motion.position, rules_.strike_distance)) {
+    battle.submit(LaunchFighters{id, *target, rules_.strike_share});
   }
 }
 
 void Commander::command_ship(Battle& battle, ShipId id) {
-  const CommanderRules& rules = battle.rules().commander;
   const Ship& ship = battle.ship(id);
 
   // The ship must stay close until its party reports back.
   if (has_party_aboard(battle, id)) return;
 
   if (plan_ == Plan::kRaid &&
-      (ship.hull_fraction() < rules.leave_hull || battle.seconds() > rules.leave_seconds)) {
+      (ship.hull_fraction() < rules_.leave_hull || battle.seconds() > rules_.leave_seconds)) {
     leave(battle, id);
     return;
   }
@@ -115,8 +113,8 @@ void Commander::command_ship(Battle& battle, ShipId id) {
     }
   }
 
-  if (ship.power_fraction() < rules.withdraw_power) withdrawing_[id.index] = true;
-  if (ship.power_fraction() > rules.return_power) withdrawing_[id.index] = false;
+  if (ship.power_fraction() < rules_.withdraw_power) withdrawing_[id.index] = true;
+  if (ship.power_fraction() > rules_.return_power) withdrawing_[id.index] = false;
   if (withdrawing_[id.index]) {
     withdraw(battle, id);
     return;
@@ -128,9 +126,9 @@ void Commander::command_ship(Battle& battle, ShipId id) {
   const auto nearest = battle.nearest_active_enemy(ship);
   const bool interference =
       nearest && battle.ship(*nearest).can_maneuver() &&
-      length(battle.ship(*nearest).motion.position - ship.motion.position) < rules.guard_radius;
+      length(battle.ship(*nearest).motion.position - ship.motion.position) < rules_.guard_radius;
   if (ship.boarding_craft > 0 && !interference) {
-    if (const auto prize = choose_prize(battle, ship, rules.prize_distance)) {
+    if (const auto prize = choose_prize(battle, ship, rules_.prize_distance)) {
       battle.submit(SetTarget{id, std::nullopt});
       battle.submit(HoldRange{id, *prize, battle.rules().boarding.range / 2.0});
       return;
@@ -141,9 +139,9 @@ void Commander::command_ship(Battle& battle, ShipId id) {
   if (plan_ == Plan::kGuard) {
     // Reinforcements arrive to hunt, so they ignore the guard radius.
     const bool hunting = ship.arrives_at_seconds > 0.0;
-    prey =
-        choose_prey(battle, ship,
-                    hunting ? std::numeric_limits<double>::infinity() : rules.guard_radius, center);
+    prey = choose_prey(battle, ship,
+                       hunting ? std::numeric_limits<double>::infinity() : rules_.guard_radius,
+                       center);
   } else {
     // Deal with nearby guards first, then go for the station.
     prey = choose_prey(battle, ship, ship.ship_class.longest_range(), ship.motion.position);
@@ -158,7 +156,8 @@ void Commander::command_ship(Battle& battle, ShipId id) {
 
   if (prey) {
     battle.submit(SetTarget{id, prey});
-    battle.submit(HoldRange{id, *prey, ship.ship_class.longest_range() * rules.engage_range_share});
+    battle.submit(
+        HoldRange{id, *prey, ship.ship_class.longest_range() * rules_.engage_range_share});
   } else {
     battle.submit(SetTarget{id, std::nullopt});
     // An orbit is steadier, but circles whatever body is strongest here. Far from the station that
@@ -183,7 +182,7 @@ void Commander::withdraw(Battle& battle, ShipId id) const {
   const auto nearest = battle.nearest_active_enemy(ship);
   if (!nearest) return;
   battle.submit(SetTarget{id, std::nullopt});
-  battle.submit(HoldRange{id, *nearest, battle.rules().commander.withdraw_distance});
+  battle.submit(HoldRange{id, *nearest, rules_.withdraw_distance});
 }
 
 }  // namespace sim

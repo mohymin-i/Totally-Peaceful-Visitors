@@ -48,6 +48,10 @@ struct Ship {
 
   ShipStatus status = ShipStatus::kActive;
   double hull = 0.0;
+  // Hull damage taken through the stern, where the engines are.
+  double stern_damage = 0.0;
+  // A working crew keeps ruined engines running, but nobody can restart them once it stops.
+  bool engines_lost = false;
   double power = 0.0;
   int boarding_craft = 0;
   // Fighters aboard. Fractions are damaged craft.
@@ -72,6 +76,10 @@ struct Ship {
   bool threatened = false;
 
   bool active() const { return status == ShipStatus::kActive; }
+  // Whether someone aboard can steer: its own crew, or a prize crew if the engines still work.
+  bool under_control() const {
+    return can_maneuver() && (active() || (status == ShipStatus::kSeized && !engines_lost));
+  }
   // Still physically present, working or not.
   bool present() const {
     return status == ShipStatus::kActive || status == ShipStatus::kDisabled ||

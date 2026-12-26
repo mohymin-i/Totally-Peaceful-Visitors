@@ -83,7 +83,7 @@ TEST_CASE("guards return to the station from a distant moon") {
   // No intruders, so the guard has nothing to chase.
   for (std::size_t i = 0; i < 3; ++i) scenario.ships[i].arrives_at_seconds = 1e6;
   sim::Battle battle(scenario, sim::Random(1));
-  sim::Commander commander(sim::Side::kEnemy, sim::Plan::kGuard);
+  sim::Commander commander(sim::Side::kEnemy, sim::Plan::kGuard, scenario.rules.commander);
   while (battle.seconds() < 800.0) {
     commander.update(battle);
     battle.step();

@@ -80,6 +80,8 @@ struct GunneryRules {
   double stern_damage = 0.0;
   // A disabled ship breaks up after taking this share of its full hull again.
   double wreck_hull_share = 0.0;
+  // Engines are lost after the stern takes this share of the ship's full hull in damage.
+  double engine_hull_share = 0.0;
 };
 
 struct PowerRules {

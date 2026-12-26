@@ -36,9 +36,10 @@ String status_name(sim::ShipStatus status) {
 }
 
 String event_name(sim::EventKind kind) {
-  constexpr std::array kNames{"arrived",           "salvo",           "disabled",     "destroyed",
-                              "departed",          "party_started",   "party_won",    "party_lost",
-                              "fighters_launched", "fighters_landed", "fighters_lost"};
+  constexpr std::array kNames{"arrived",         "salvo",         "disabled",
+                              "destroyed",       "departed",      "party_started",
+                              "party_won",       "party_lost",    "fighters_launched",
+                              "fighters_landed", "fighters_lost", "engines_lost"};
   return kNames[static_cast<std::size_t>(kind)];
 }
 
@@ -114,6 +115,8 @@ Dictionary BattleSim::get_state() const {
   state["finished"] = battle.finished();
   state["score"] = battle.score();
   state["objective_taken"] = battle.objective_taken();
+  state["fleet_lost"] = battle.fleet_lost();
+  state["enemy_weakness"] = battle.enemy_weakness();
   Array parties;
   for (const sim::BoardingParty& party : battle.boarding_parties()) {
     Dictionary entry;
@@ -156,6 +159,7 @@ Array BattleSim::get_ships() const {
     entry["heading"] = ship.heading;
     entry["hull"] = std::max(0.0, ship.hull_fraction());
     entry["power"] = ship.power_fraction();
+    entry["engines_lost"] = ship.engines_lost;
     entry["shield_share"] = ship.shield_share;
     entry["stance"] = static_cast<int64_t>(ship.stance);
     entry["order"] = order_name(ship.order);

@@ -171,6 +171,42 @@ TEST_CASE("random orders never reach an impossible state") {
   CHECK(launched > 20);
 }
 
+TEST_CASE("getting behind the enemy beats meeting it head-on") {
+  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
+  const auto victories = [&](bool flank) {
+    int count = 0;
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+      sim::Battle battle(scenario, sim::Random(seed));
+      const sim::CommanderRules& rules = scenario.rules.commander;
+      sim::Commander raiders(sim::Side::kPlayer, sim::Plan::kRaid, rules);
+      sim::Commander guards(sim::Side::kEnemy, sim::Plan::kGuard, rules);
+      while (!battle.finished()) {
+        raiders.update(battle);
+        guards.update(battle);
+        // The frigates circle behind whatever they were told to fight, at the same range.
+        for (const ShipId id : {ShipId{1}, ShipId{2}}) {
+          const sim::Ship& ship = battle.ship(id);
+          if (!flank || battle.tick() % 40 != 0 || !ship.active() || !ship.target) continue;
+          const sim::Ship& prey = battle.ship(*ship.target);
+          if (!prey.can_maneuver() || !std::holds_alternative<sim::RangeOrder>(ship.order)) {
+            continue;
+          }
+          const double range = ship.ship_class.longest_range() * rules.engage_range_share;
+          const sim::Vec2 behind{-std::cos(prey.heading), -std::sin(prey.heading)};
+          battle.submit(sim::SetCourse{id, {prey.motion.position + behind * range}, {}});
+        }
+        battle.step();
+      }
+      if (battle.score() > 0.0) ++count;
+    }
+    return count;
+  };
+  const int head_on = victories(false);
+  const int flanking = victories(true);
+  CAPTURE(head_on, flanking);
+  CHECK(flanking >= head_on + 6);
+}
+
 TEST_CASE("the first scenario stays winnable but not certain") {
   // Wide limits: this catches tuning accidents, and is no substitute for playtesting.
   const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");

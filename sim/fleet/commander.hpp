@@ -15,7 +15,8 @@ enum class Plan {
 // commands. Running the raid plan lets battles be tested without a player.
 class Commander {
  public:
-  Commander(Side side, Plan plan) : side_(side), plan_(plan) {}
+  Commander(Side side, Plan plan, const CommanderRules& rules)
+      : side_(side), plan_(plan), rules_(rules) {}
 
   // Call once per tick. Gives new orders every few seconds.
   void update(Battle& battle);
@@ -28,6 +29,8 @@ class Commander {
 
   Side side_;
   Plan plan_;
+  // Its own copy, so that two commanders can fight in different ways.
+  CommanderRules rules_;
   // Per ship: whether it is pulling back to regain power.
   std::vector<bool> withdrawing_;
 };

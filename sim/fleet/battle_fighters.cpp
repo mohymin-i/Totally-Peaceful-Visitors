@@ -128,7 +128,7 @@ void Battle::fight_with_swarms() {
   }
   for (const auto& [target, amount] : strikes) {
     // Another swarm may have disabled the target this tick. Fighters never finish off a wreck.
-    if (ships_[target.index].active()) damage(target, amount);
+    if (ships_[target.index].active()) damage(target, amount, false);
   }
   for (std::size_t i = 0; i < swarms_.size(); ++i) swarms_[i].fighters -= losses[i];
 }

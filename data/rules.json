@@ -18,7 +18,8 @@
     "facing_arc_degrees": 45,
     "bow_damage": 0.6,
     "stern_damage": 1.6,
-    "wreck_hull_share": 0.5
+    "wreck_hull_share": 0.5,
+    "engine_hull_share": 0.25
   },
   "power": {
     "max_absorption": 0.9,
@@ -70,7 +71,7 @@
     "decision_seconds": 2,
     "guard_radius": 170,
     "prize_distance": 150,
-    "engage_range_share": 0.5,
+    "engage_range_share": 0.25,
     "withdraw_power": 0.2,
     "return_power": 0.7,
     "withdraw_distance": 135,
