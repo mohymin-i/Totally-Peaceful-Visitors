@@ -1,0 +1,791 @@
+# Totally Peaceful Visitors: Game Design Baseline
+
+*Working title.*
+
+A single-player-first sci-fi war game about fleet battles, with boarding actions as a secondary game inside them, in a decayed human future.
+
+## How to read this document
+
+Every section or rule carries a status:
+
+- **[Decided]**: set by the designer. Do not change without asking.
+- **[Proposed]**: a suggested default. Use it until playtesting or the designer overrides it.
+- **[Open]**: undecided. Ask before building anything that depends on it.
+
+All numbers are starting values for tuning, not requirements. Keep them in data files, not in code.
+
+---
+
+## 1. Vision
+
+### Pillars [Decided]
+
+1. **The fleet battle is the main game.** Boarding is an important and fun sub-game that can change how the battle goes.
+2. **Objectives matter more than kills.** Ships are destroyed often, but destruction alone is rarely the best outcome.
+3. **Losses persist.** Goals are strategic and long-term, so the player must spend forces wisely.
+4. **Space is terrain.** Gravity, debris and jump limits shape every engagement.
+5. **Distance is real (story mode only).** Travel takes weeks or months, and news moves no faster than ships.
+
+### Core decision [Proposed]
+
+The central question of every battle is: **"Which ship do I commit, and what do I risk by doing it?"** Boarding is one of the strongest answers: it can win what guns cannot, but it ties up a ship while its boarding parties are at work. Prefer features that make this decision more interesting, and delay or cut features that do not.
+
+### Scope [Decided]
+
+- Video game with a single-player story. Multiplayer comes after the story is fleshed out.
+- Humans only. No aliens for now.
+
+### Core loop [Proposed]
+
+1. **Plan:** choose a destination, forces and equipment using possibly outdated information (story mode).
+2. **Approach:** maneuver through the system for a good position.
+3. **Fight:** manage range, facing, power and the rotation of worn ships.
+4. **Board:** when it is worth the risk, send parties to cripple, rob or capture a ship.
+5. **Leave:** complete the objective, recover what you can, and reach a viable jump point.
+6. **Recover:** repair, replace losses and spend what was gained.
+
+---
+
+## 2. Setting and tone
+
+### Tone [Decided]
+
+- Grimy pirates and the failed descendants of a far better age, fighting over its scraps.
+- Not driven by hope or ideology. Wars are fought over resources and power at least as much as belief.
+- A grimy, used future. Not gothic, and with few lasers.
+
+### Humor
+
+- A little silliness is mixed in, starting with the title. **[Decided]**
+- Keep it dry. Jokes come from people treating terrible things as normal, such as a polite greeting before a boarding. Never joke about the people suffering in the Holds. **[Proposed]**
+
+### History [Decided]
+
+- In its golden age, humanity spread across the stars and built great empires and states.
+- The greatest was a republic centered on Earth. How free its citizens were varied from planet to planet.
+- It never ruled the whole galaxy. It fought independent human powers even at its height.
+- War was always present. The golden age was richer and more advanced, not peaceful.
+- Over time the empires fell apart, technology stopped progressing, and society became feudal and disunited, loosely like the fall of the Roman Empire.
+
+### Technology [Decided]
+
+- Old technology is better than new technology.
+- Some items are irreplaceable. Others survive as poor-quality copies.
+- Equipment should not look welded together or heavily improvised. New items are complete, purpose-made products that are simply worse.
+
+**Equipment tiers [Proposed]**
+
+| Tier | Source | Traits |
+|---|---|---|
+| Relic | Golden age, cannot be manufactured | Best performance, precise finish, rare |
+| Copy | Modern imitation of an old design | Recognizable shape, weaker, less reliable |
+| Common | Modern design | Crude, cheap, replaceable |
+
+### Sound [Decided]
+
+The game is entirely muted for now. Do not add sound effects, music, voice, placeholder audio or an audio system. Sound will be designed much later in development.
+
+Because of this, every alert and event must be readable visually. **[Proposed]**
+
+### Visual guidance
+
+**[Decided]**
+
+- Ships are blocky and pointed, including golden-age ships. They are not rounded.
+- No ship has a plain triangular outline. Shapes are always more complex.
+- Hulls are long and narrow, with chisel-shaped bows and stepped, blocky sides.
+- Newer ships are smaller, weaker and cruder.
+- Chipped paint is everywhere.
+- Ship paint is colorful but muted, with low saturation, as if faded by age: reds, greens, blues, oranges, yellows and purples.
+- Avoid color combinations. Each ship has one main color. If a second is needed, use a related one, such as red with yellow or blue with purple, never a strongly contrasting one.
+
+**[Proposed]**
+
+- **Relic ships:** large, with crisp edges, tight panel lines and layered detail. Old paint is chipped down to earlier liveries.
+- **Newer ships:** the same design language simplified, with fewer facets, thicker plates, visible seams and flat, muted paint.
+- **Wear:** chips, scratches, stains, soot and faded markings. Avoid scrap armor, random attachments and mismatched parts.
+- **Ownership:** new rulers repaint old ships. Older insignia show through where the paint has chipped.
+- **Interiors:** heavy bulkheads, angular frames, worn deck markings and dim lighting. Relic ships have larger, better-built spaces; newer ships are cramped.
+- **Soldiers:** super soldiers use relic equipment, which explains why they are rare. Line squads use common gear.
+- **Robots:** surviving relics are precise and capable. Modern copies are slower and simpler.
+- **Color:** each faction has one muted main color, used in lighter and darker shades. A related second color appears only in small amounts, on stripes, markings and chips. Engines, guns and exposed metal stay dark so the paint stands out. Gameplay information must rely on outlines, icons and shapes, not color alone.
+- **Production style:** simple stylized 3D with strong silhouettes and a small shared set of worn materials. Fine detail will not read from the distance of a fleet battle.
+
+### Originality [Decided]
+
+Use broad genre concepts only. Do not use names, factions, logos or distinctive designs from Warhammer 40,000, Star Wars or other existing properties.
+
+### Open questions
+
+- What are the republic and its old rivals called?
+- How long ago did the collapse happen, and what caused it?
+- Which factions exist now, and which claim descent from the old powers?
+- Who is the player?
+
+---
+
+## 3. Fleet combat
+
+### Commanding the fleet
+
+**[Decided]**
+
+- The player commands three to six ships.
+- A battle lasts about 15 to 20 minutes, not counting time spent paused.
+- The player sets course, range, facing and power. Crews aim and fire.
+- Winning means completing the objective and getting out, not destroying everyone.
+
+**Battle pacing [Proposed]**
+
+| Time | Phase | Main question |
+|---|---|---|
+| 0 to 4 min | Approach | Which route, and which target? |
+| 4 to 14 min | Main fight | Who holds, who flanks, who pulls back to recharge? |
+| Any time | Boarding chance | Is this target worth tying up a ship? |
+| 14 to 20 min | Conclusion | Finish the objective, or get out? |
+
+- Something must force a conclusion, such as enemy reinforcements, a failing hull or a closing jump point.
+- Fleet crises should build over 20 to 30 seconds, so a player who is jumped in has time to respond.
+
+**Lessons from simple war games such as War of Dots [Proposed]**
+
+- **Few types, deep positioning.** Start with two ship classes: a heavy cruiser and a light frigate. Add more only when a new class creates a new decision.
+- **Rotation.** Ships recover power faster out of enemy range. Pulling a worn ship back and sending a fresh one forward is a core skill. A tired ship fights poorly before it is destroyed.
+- **Encirclement.** Cutting a ship off from the jump boundary, or a squad off from its exit, matters more than raw damage.
+- **Defense has the advantage.** A ship holding a steady course or orbit shoots more accurately than one that is maneuvering. Attacking a prepared enemy head-on is therefore a poor trade, which rewards flanking, distraction and boarding.
+- **Drawn orders.** Drag a path to set a ship's course and final facing.
+- **Do not copy** long front lines, large unit counts or producing units during a battle.
+
+**Facing, range and stances [Proposed]**
+
+- **Facing:** most guns fire to the sides, few fire forward, and almost none fire backward. The bow is the hardest part to damage. The stern is the weakest, and hits there can disable engines.
+- **Range:** closer ships hit more often and harder. Powered guns reach farther than projectile guns.
+- **Stances:** cautious ships keep their distance and pull back when power runs low. Standard ships hold their orders. Aggressive ships close in and keep fighting. Stances apply whenever the player is not giving direct orders.
+
+### Ships
+
+Ships are expensive and can be acquired. Sinking them is common, but it is not the main goal. **[Decided]**
+
+A ship is usually disabled before it is destroyed. A disabled ship can be finished off, boarded or left behind. **[Proposed]**
+
+### Ship populations
+
+**[Decided]**
+
+- Ships carry very large populations, from hundreds of thousands to millions.
+- They are mostly background: reserves, cannon fodder and a recruitment pool for the actual crew.
+- They should not change the mechanics much.
+
+**[Proposed]**
+
+- Store population as one number per ship. Never simulate or show individuals. Suggest crowding through the environment instead.
+- Small modern ships sit at the low end of the range, and the largest relics at the high end.
+- Boarding maps show one section of a ship, not the whole ship.
+- A ship is captured by taking key locations, not by defeating everyone aboard.
+- Ships slowly replace lost crew and line squads from their own population. Specialists cannot be replaced this way.
+- Ships must be many kilometers long for these numbers to be believable. Choose exact lengths later.
+
+### Life aboard
+
+**[Decided]**
+
+- Conditions aboard are abject misery, with severe poverty, crime and abuse.
+- Even the grandest and best-supplied ships have decks where people live and work in bondage.
+- Destroying a ship kills most of the people on it. The game does not need to stop and comment on this.
+
+**[Proposed]**
+
+- In-world terms: these areas are **the Holds**, and the people there are **bound crew**. Use only in-world terms like these in game text, code, data files and documents.
+- The player's own ships are no better. Treat this as an ordinary fact of the setting.
+- Show conditions through places: stacked bunks, ration queues, barred hatches, gang markings and improvised shrines. Imply abuse, and never depict it graphically or as a reward.
+- The Holds make it easier for squads to go to ground.
+- **Unrest:** an optional single value per ship. High unrest helps enemy boarding parties and hidden squads. Leave it out of the first versions.
+
+### Incentives [Proposed]
+
+Destroying a ship is faster and safer but yields little. Boarding can yield intel, salvage, prisoners or the ship itself. Capturing a ship should cost much less than building one.
+
+Relic ships cannot be built at all, only captured, salvaged or inherited. This makes boarding the main route to the best ships.
+
+### Fighters
+
+Their inclusion is **[Decided]**. Roles are **[Proposed]**.
+
+| Craft | Role |
+|---|---|
+| Interceptors | Escort friendly boarding craft and destroy enemy craft |
+| Bombers | Suppress point defense and subsystems |
+| Boarding craft | Slow, vulnerable squad transports |
+
+Intended chain: win local fighter control, land squads, take the objective.
+
+### Power, shields and weapons
+
+**[Decided]**
+
+- There is no fuel resource. Fuel is treated as virtually infinite.
+- Ships have a **power** resource that determines the strength of shields and powered guns.
+- Projectile guns and missiles do not depend on power.
+
+**[Proposed]**
+
+- Power is generated continuously by the reactor, up to a storage limit. It is a battle resource, not a campaign currency.
+- The player splits power between shields and powered guns. Favoring one weakens the other.
+- Reactor damage lowers generation, so boarding the reactor also weakens shields and powered guns.
+- Engines do not draw from this pool, so low power never strands a ship.
+
+| Weapon type | Examples | Uses power | Limited by |
+|---|---|---|---|
+| Powered guns | Railguns, rare beam weapons | Yes | Available power |
+| Projectile guns | Autocannons | No | Range, accuracy, reload time |
+| Missiles | Missiles, torpedoes | No | Ammunition, point defense |
+
+Railguns are classed as powered because they accelerate rounds electrically, although they fire physical projectiles.
+
+---
+
+## 4. Boarding actions
+
+### Role in the game
+
+**[Decided]** Boarding is an important and fun sub-game, not the main focus. Boarding parties are expendable.
+
+**[Proposed]**
+
+- A boarding action lasts about three to five minutes.
+- Boarding should never be required to win an ordinary battle, but it should be the only way to capture ships and gain intel.
+- A player who never jumps in should still get reasonable results. Jumping in improves the odds and is fun, not a duty.
+- The attacking ship must stay close while its party is aboard, so boarding always costs something in the fleet battle.
+
+### Player control
+
+The sidebar is the normal way to run boarding actions. Jumping in is optional. **[Proposed]**
+
+**[Decided]** The player can influence every boarding action and send orders to boarding parties in two ways:
+
+| Mode | Control | Cost |
+|---|---|---|
+| **Jump in** | Granular control of the boarding action | Attention leaves the fleet battle |
+| **Sidebar** | Receive reports and send orders | Less effective than jumping in |
+
+**[Decided]** When jumped in, the player controls every squad in that boarding party, as if they were its ranking officer. They do not control a single soldier directly.
+
+**Jump-in rules [Proposed]**
+
+- View: a map of connected areas seen from above. Unexplored areas show no details.
+- Orders can go to one squad, several squads or the whole party.
+- Boarding parties are small. **[Decided]** Start with three to five squads.
+
+**Why the sidebar is less effective [Proposed]**
+
+The sidebar gives less information and less precision. It never applies a hidden combat penalty.
+
+| | Jump in | Sidebar |
+|---|---|---|
+| Orders | Send squads to specific areas and choose how they act there | Choose an objective and a stance |
+| Information | Full area map, squad stats and estimated outcomes | Short text reports and squad status |
+| Squad behavior | Uses the chosen area and option | Chooses its own route and options |
+
+**Sidebar orders [Proposed]**
+
+- **Objective:** attack, hold, sabotage, fall back or extract
+- **Stance:** cautious (protect the squad), standard or aggressive (finish quickly)
+
+**Sidebar reports [Proposed]**
+
+- Each party shows its objective, strength, stance and the condition of the ship it is aboard.
+- Only important events create an alert: heavy losses, objective taken, party cut off, hull failing.
+- Some alerts ask for a decision, such as "Reactor taken: overload it or hold it?" If ignored, the party acts on its stance.
+- Selecting an alert jumps in at that location.
+
+**While jumped in [Proposed]**
+
+- The fleet battle continues. Ships follow their last orders and a stance, just like squads do.
+- A compact fleet panel shows ship status and urgent alerts.
+- One key returns to the fleet view.
+
+**Pausing [Decided]**
+
+- Battles run in real time.
+- Single player can pause at any time, in both the fleet and jump-in views. Orders can be given while paused. **[Proposed]**
+- Multiplayer cannot pause.
+
+**Rules [Proposed]**
+
+- Both modes control the same simulation and issue the same kinds of commands. Never use a separate dice-roll result for boarding actions the player is not watching. The Milestone 1 placeholder is a temporary exception and is replaced in Milestone 3.
+- Player attention is the limited resource. A cautious party should usually survive without supervision, while difficult objectives should benefit from jumping in.
+- Start with a limit of two active boarding parties across the whole fleet, to prevent alert overload in a 15 to 20 minute battle. Adjust through playtesting.
+
+### Opening a boarding window [Proposed]
+
+A target can be boarded when its point defense is suppressed and the relative speed is low enough for boarding craft to dock. Disabling engines makes the second condition easier.
+
+### Areas, squad stats and options
+
+**[Decided]**
+
+- Show squads only, never individual people.
+- The player directs squads into areas of the ship.
+- Squads have different stats that determine their effectiveness.
+- The player chooses between a variety of options for how a squad acts.
+
+**Areas [Proposed]**
+
+- A boarding map is a graph of about 5 to 8 connected areas, such as corridors, crew quarters and gun decks.
+- Each area has a type, a size, connections, and conditions such as fire, vacuum or darkness.
+- Size limits how many squads fit: one per side in a corridor, two or three in a large hall.
+- Squads move from area to area. No positions, cover or pathfinding exist inside an area.
+
+**Stats [Proposed]**
+
+| Stat | Used for |
+|---|---|
+| Strength | Remaining numbers. Scales every other result |
+| Assault | Attacking and breaching |
+| Defense | Holding an area |
+| Technical | Doors, sabotage and ship systems |
+| Stealth | Slipping past enemies and going to ground |
+| Nerve | Continuing under losses, fire or isolation |
+
+| Unit | Assault | Defense | Technical | Stealth | Nerve |
+|---|---|---|---|---|---|
+| Line squad | Medium | Medium | Low | High | Low |
+| Super soldiers | Very high | High | Medium | Low | Very high |
+| Mechanized infantry | High | Very high | Low | Very low | High |
+| Battle robots | Medium | High | High | Very low | Does not break |
+
+**Options [Proposed]**
+
+| Option | Main stat | Trade-off |
+|---|---|---|
+| Assault | Assault | Fast, but costly and loud |
+| Breach | Technical | Opens a new route, but takes time |
+| Ambush | Defense | Strong, but only if the enemy comes to you |
+| Slip past | Stealth | Avoids a fight, but failure leaves the squad exposed |
+| Hold | Defense | Safe, but gives up the initiative |
+| Sabotage | Technical | Lasting effect, but the squad cannot fight well meanwhile |
+| Withdraw | Nerve | Saves the squad, but loses the area |
+| Go to ground | Stealth | Permanent; see "Going to ground" |
+
+- Only offer options that make sense for the squad and area, usually three to five at a time.
+- Show the estimated odds and likely losses before the player confirms.
+- Results combine stats, area conditions and some randomness. Fights play out over several rounds, so the player can react.
+
+### Objectives [Proposed]
+
+| Objective | Effect when taken or destroyed |
+|---|---|
+| Bridge | Ship loses coordination, or can be captured |
+| Reactor | Starts a timed explosion that damages nearby ships |
+| Gun deck | Silences a broadside, or turns it on the enemy |
+| Hangar | Grounds fighters and opens an extraction point |
+| Jump drive | Prevents the ship from escaping |
+| Archive or prisoner | Grants intel or advances the story if extracted |
+
+### Failing ships [Proposed]
+
+Ships can die while squads are aboard. A failing hull is a natural mission timer, expressed through fires, breaches, sealed doors and power loss rather than only a countdown.
+
+### Variety
+
+**[Decided]** Boarding actions vary by ship type, enemy behavior and the reason for being aboard.
+
+**[Proposed]** Build each boarding from four parts:
+
+| Part | Examples |
+|---|---|
+| Ship | Warship, troop carrier, prison ship, ore hauler, abandoned relic |
+| Reason | Capture, steal, rescue, sabotage, defend your own ship from boarders |
+| Enemy commander | Holds key areas, counterattacks, seals and vents sections, destroys the ship rather than lose it |
+| Complication | Fire spreading, third party aboard, power failing, uprising in the Holds, ship drifting into a gravity well |
+
+- A new part is worth adding only if it changes the best plan, not just the appearance.
+- Give each faction a preferred commander type, so players learn to recognize how it fights.
+- Avoid repeating the same ship and reason in consecutive battles.
+
+### Forces
+
+Unit concepts are **[Decided]**. Roles are **[Proposed]**.
+
+| Unit | Role | Limitation |
+|---|---|---|
+| Line squads | Hold ground, absorb risk | Weak against prepared defenses |
+| Super soldiers | Breach and seize objectives | Few, costly, slow to replace |
+| Mechanized infantry | Hold large spaces with heavy firepower | Vehicles fit only in hangars and cargo decks |
+| Battle robots | Fight in vacuum, fire and radiation | Poor adaptability |
+
+### Going to ground
+
+**[Decided]** A squad can be ordered to go to ground. It leaves the boarding party, blends into the ship's population, and causes small, incremental damage for a limited time, with some randomness.
+
+**[Proposed]**
+
+- The order cannot be reversed, and the player loses control of the squad.
+- At random intervals, the squad does one of the following: nothing, starts a fire, jams a door, cuts some power, or misaligns a gun. Each effect is minor and temporary.
+- Every action carries a chance of discovery, which rises over time. Discovery ends the effect.
+- The total damage should be clearly less than taking a major objective. This is a use for a squad that is cut off, not a replacement for boarding.
+- Hidden squads do not count toward the limit on active boarding parties, but each ship can hold only two at once.
+- If the player captures the ship, surviving hidden squads rejoin the fleet.
+- Line squads are best at it. Super soldiers and battle robots cannot blend in.
+- Use the seeded random generator so results can be reproduced.
+
+### Expendability
+
+- Squads are more expendable than ships. **[Decided]**
+- Boarding parties can be spent freely to gain an advantage. **[Decided]**
+
+**[Proposed]**
+
+- Line squads are cheap and refill from the ship's population between battles. They do not gain experience and need no individual management.
+- Super soldiers and special gear stay scarce. They are the only boarding losses that should hurt.
+- Each ship carries a few boarding craft, which limits how many parties it can send per battle. Without a limit, sending every squad every time would always be correct.
+
+---
+
+## 5. Space, physics and hazards
+
+### Physics model
+
+**Goal [Decided]:** realistic-ish. Preserve believable consequences and simplify whatever is not fun.
+
+**Rules [Proposed]:**
+
+- Simulate movement on a 2D plane. Visuals may be 3D.
+- Ships keep their momentum. There is no drag in open space.
+- Heavier ships accelerate and turn more slowly.
+- Gravity affects ships, missiles, projectiles and debris.
+- A flight computer handles routine corrections. The player gives destinations and maneuvers, not individual thruster inputs.
+- Compress distances and time. True scale would make crossing a system take far too long.
+- Use a fixed timestep and semi-implicit Euler integration, which keeps orbits much more stable than explicit Euler at similar cost.
+
+### Gravity wells and orbits
+
+Ships must move differently in orbit. **[Decided]** Implementation is **[Proposed]**:
+
+- Acceleration toward a body: `a = mu / d^2`
+- Circular orbital speed: `v = sqrt(mu / d)`
+- Orbital period: `T = 2 * pi * sqrt(d^3 / mu)`
+
+`mu` is the body's gravity parameter and `d` is the distance from its center. Both are in game units.
+
+Gameplay consequences:
+
+- Lower orbits are faster, so a ship can drop lower to catch a target ahead of it.
+- Matching orbits is a natural way to create a boarding window.
+- Holding orbit needs almost no thrust. Hovering or climbing out uses much of a ship's acceleration, leaving less for evasion.
+- Planets block line of sight and bend projectile paths.
+- Disabled ships in low orbit may decay and crash, creating another boarding timer.
+
+The interface must show predicted paths. Without them, orbital movement will feel arbitrary.
+
+### Dust clouds
+
+**[Decided]**
+
+- These are not literal clouds of dust. They are regions where matter is denser than average and microasteroids are more common.
+- Direct damage is minimal.
+- Forcing an enemy into one should turn an equal fight into a somewhat one-sided exchange.
+
+**[Proposed]** The disadvantage comes from constant small impacts:
+
+```text
+impact_load = 0                                          if density < safe_density
+impact_load = density * (base_rate + speed_rate * v^2)     otherwise
+```
+
+`v` is speed relative to the cloud.
+
+| Effect on a ship inside | Result |
+|---|---|
+| Shields absorb `impact_load` | Drains power, leaving less for shields and powered guns |
+| Impacts clutter its sensors | Lower accuracy and shorter detection range |
+| Impacts flash against its shields and hull | Easier for ships outside to see and target |
+| Slowing down reduces impacts | Must choose between losing power and being an easy target |
+| Shields are down | Minor hull damage |
+
+Clouds must not hide the ships inside them, because that would reward entering one.
+
+**Balance target:** when two identical ships fight with one inside a cloud, the ship outside should win about 70% of the time. The ship inside must be able to reduce the penalty by leaving.
+
+### Debris fields
+
+Debris fields deal passive damage. **[Decided]** Details are **[Proposed]**: they contain larger wreckage than dust clouds, so they damage hulls more seriously, block shots and provide cover. Destroyed ships can create new ones.
+
+---
+
+## 6. FTL jumps
+
+### Rules [Decided]
+
+- "FTL gates" are lines or points where it is safe to jump out of the system. This document treats them as natural features, not built structures.
+- The main safe line is a boundary near the edge of the system. It curves outward around planets and the sun.
+- A few stable and unstable anomalous points exist inside the boundary.
+- Jumping always has a toll:
+  - **Small:** beyond the boundary, or at the most stable points.
+  - **Higher:** at unstable points, scaling with their instability.
+  - **Highest:** inside the boundary with no jump point at all, scaling with how unsafe the location is.
+
+### Jump strain [Proposed]
+
+One value drives the boundary, the toll and the interface. For position `p`:
+
+```text
+strain(p) = sum over bodies of (R_i / d_i)^2
+```
+
+- `d_i`: distance from `p` to body `i`
+- `R_i`: jump-limit radius of body `i`, proportional to `sqrt(mu_i)`
+
+The safe boundary is the contour where `strain = 1`. It bulges around massive bodies automatically, so it does not need to be drawn by hand.
+
+With realistic masses, the sun dominates and most planets barely affect the line. Exaggerate planetary `R_i` values until the curve is readable.
+
+### Anomalous points [Proposed]
+
+Each point has a radius and an instability value `u`, where `u = 0` is perfectly stable. Inside its radius:
+
+```text
+effective_strain = min(strain(p), 1 + u)
+```
+
+Elsewhere, `effective_strain = strain(p)`. An anomaly can therefore help the player but never make a jump worse.
+
+### Toll [Proposed]
+
+```text
+multiplier = 1                                       if effective_strain <= 1
+multiplier = min(10, 1 + 2 * (effective_strain - 1))   otherwise
+toll = base_toll * multiplier
+```
+
+| Situation | Effective strain | Toll |
+|---|---:|---:|
+| Beyond boundary, or stable point | 1.0 or less | 1x |
+| Mildly unstable point (`u = 0.5`) | 1.5 | 2x |
+| Very unstable point (`u = 2`) | 3.0 | 5x |
+| Unanchored, at half of `R` from a single body | 4.0 | 7x |
+| Unanchored, deep in a gravity well | 5.5 or more | 10x (cap) |
+
+The table assumes the unstable points sit where the natural strain is at least as high as the value shown.
+
+There is no fuel cost. **[Decided]** The toll is paid as follows **[Proposed]**:
+
+1. **Drive and hull wear** on every jump, repaired with Materiel
+2. **Subsystem damage** at medium multipliers
+3. **Crew and squad casualties** at high multipliers
+
+Show the exact toll before the player confirms. Desperate jumps should be a choice, not a surprise.
+
+### Jump sequence [Proposed]
+
+Drives need time to charge, and a charging ship is visible to everyone. Charging also diverts power from shields and powered guns. This gives attackers a last chance to board and take the jump drive. Squads left aboard an enemy ship when it jumps are captured or lost.
+
+---
+
+## 7. Campaign layer
+
+### Travel time [Decided]
+
+Travel should feel like 17th-century ocean sailing: slow, committed and hard to reverse. Crossing half the galaxy in days is not possible.
+
+| Journey | Starting value [Proposed] |
+|---|---|
+| Neighboring systems | 2 to 6 weeks |
+| Across a region | 3 to 8 months |
+| Across known space | More than a year |
+
+The player mostly experiences this through the economy. **[Decided]** Present travel as a date advance with occasional events, not a journey to sit through. **[Proposed]**
+
+### Information delay (story mode only)
+
+Messages between systems travel only as fast as the fastest ships. This matters only in story mode, not in the core game. **[Decided]**
+
+Implementation is **[Proposed]**:
+
+- It applies only to the story's campaign layer, between star systems. It never affects sensors, orders or communication during a battle.
+- Standalone battles and multiplayer do not use it.
+- Messages and orders are carried by ships and can be delayed, intercepted or lost.
+- Each faction stores its own last-known state of every system, with the date of that information.
+- The campaign map shows what the player **knows**, including its age.
+- The enemy campaign AI follows the same rule and never reads the true campaign state.
+
+Consequences: intel loses value over time, a raid can succeed because no warning arrived, and shipyard orders take effect only after the message arrives.
+
+### Economy
+
+A rudimentary economy for building the fleet, boarding squads, gear and specialized weapons is **[Decided]**. The resource model is **[Proposed]**.
+
+| Resource | Earned by | Spent on |
+|---|---|---|
+| Materiel | Holding systems, salvage | Ships, repairs, gear |
+| Manpower | Holding populated worlds, slow recruitment from ship populations | Squads and crews |
+| Intel | Boarding objectives only | Locating targets, unlocking special weapons |
+
+Intel comes only from boarding, so that boarding stays worthwhile even though it is not the main focus.
+
+### Strategic objectives
+
+Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
+
+- **Attrition:** damage and losses carry over between engagements.
+- **Relics:** a unique ship or machine can be worth an entire campaign. Losing one is permanent.
+- **Linked targets:** destroying a shipyard stops reinforcements; stolen codes reveal supply routes.
+- **Enemy plan:** the enemy works toward a goal over time, which discourages endless stockpiling.
+- **Valid retreat:** withdrawing intact is often the right decision.
+
+### Preventing runaway success [Proposed]
+
+- Larger fleets cost more to maintain.
+- Enemies respond to the player's strength once news of it reaches them.
+- A minimum income makes recovery from defeat possible.
+
+### Making losses worth accepting [Proposed]
+
+Goal: players should prefer to continue after a bad result, not reload.
+
+- **Setbacks before destruction.** Squads usually break and retreat with wounded. Ships are usually disabled before they are destroyed.
+- **Losses create opportunities.** Captured ship captains can be ransomed or rescued. A lost ship can reappear under enemy colors and be retaken.
+- **Partial success.** Leaving early still keeps whatever was already taken.
+- **Retreat is a real result.** Withdrawing in good order costs less than fighting to the end.
+- **No unwinnable campaigns.** A minimum income and a basic ship are always available.
+- **Two save modes.** Standard mode uses one continuous autosave. A relaxed mode allows free saving. Neither is treated as the lesser way to play.
+- Give each boarding action its own random stream, derived from the battle seed. Reloading and repeating the same choices then gives the same result, even if the timing of other events differs slightly.
+
+### Campaign premise [Open]
+
+**Proposed default:** a pirate captain with one aging relic ship builds a power base among feudal successor states. This suits the tone, gives boarding a clear motive and makes the first ship painful to lose.
+
+---
+
+## 8. Technical baseline
+
+### Stack [Open]
+
+**Proposed default:** a C++20 simulation library built with CMake and covered by unit tests, with a separate front end. Choose the engine before Milestone 1. Godot with a C++ extension is a reasonable candidate; compare it against at least one alternative.
+
+### Architecture rules [Proposed]
+
+1. **Separate simulation from presentation.** The simulation must run and be tested without graphics or input.
+2. **Use commands for every action.** Player, AI and scripted events all issue commands such as `BoardShip(party, target)`. The simulation validates them.
+3. **Use a fixed timestep.** Do not tie simulation speed to frame rate.
+4. **Use seeded randomness.** Pass the generator in explicitly so bugs can be reproduced.
+5. **Keep content in data files.** Ships, squads, weapons, hazards and tuning values should not require recompiling.
+6. **Keep information delay inside the campaign module.** Campaign factions query their own knowledge, never the true campaign state. The battle simulation must not depend on this system.
+7. **Version save files** from the first implementation.
+
+Rules 1 to 4 also keep later multiplayer possible. Do not write networking code before the multiplayer milestone.
+
+### Suggested layout [Proposed]
+
+Create folders when they are first needed.
+
+```text
+docs/        Design documents and concept art
+sim/         Simulation library with no engine dependencies
+  physics/
+  fleet/
+  boarding/
+  campaign/
+client/      Rendering, input and interface
+data/        Tuning values and content definitions
+tests/       Unit and scenario tests
+```
+
+### Tests to write early [Proposed]
+
+- A circular orbit stays within a set tolerance after many periods.
+- Jump strain equals 1 at distance `R` from a single isolated body.
+- Tolls never decrease as effective strain rises.
+- An anomalous point never increases a toll.
+- Dust below the safe density has no effect.
+- Lower power weakens shields and powered guns, but not projectile guns or missiles.
+- In mirrored automated battles, the ship outside a dust cloud wins about 70% of the time.
+- Battles run without the campaign module.
+- An automated battle reaches a conclusion within 20 minutes of game time.
+- Displayed odds match the measured results of many simulated fights.
+- A squad that goes to ground produces the same events from the same seed, and never exceeds its damage limit.
+- Switching between jump-in and sidebar never changes the result when the same commands are issued.
+- A squad given only an objective and a stance can complete a simple mission.
+- In story mode, a faction does not learn of an event before a ship could have carried the news.
+- The same seed and commands produce the same result on the same build.
+
+---
+
+## 9. Milestones [Proposed]
+
+Finish and playtest each milestone before starting the next.
+
+### Milestone 0: Foundation
+Build system, tests, fixed-step loop, command handling, seeded randomness and data loading. The build system and a first physics test already exist in this repository.
+
+**Done when:** a scripted scenario runs without graphics and repeats exactly from the same seed.
+
+### Milestone 1: One fleet battle
+Two or three ships per side, two ship classes, momentum, facing, power, shields, one planet with orbital movement, and basic enemy AI. Include a clear objective and a way to leave. Boarding is a placeholder: send a party, wait, and get a result based on odds. Use placeholder art.
+
+**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Disable the station, then leave with at least one ship. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing a simple circular boundary around the map, which Milestone 4 replaces with the real jump rules.
+
+**Lose condition:** every player ship is disabled or destroyed.
+
+**Done when:** testers want to replay it, and winning takes positioning and rotation rather than just more firepower. If not, fix this before building anything else.
+
+### Milestone 2: Boarding sub-game
+One ship interior of five to eight areas, two squad types, three objectives and the option choices. Squads appear as single tokens and can pursue an objective without detailed orders. Test it separately from the fleet battle.
+
+**Done when:** a boarding takes three to five minutes, and testers choose different options in different situations.
+
+### Milestone 3: Connect the layers
+Boarding results affect the fleet battle, and ship damage affects interiors. Add the boarding sidebar, the compact fleet panel and switching between views.
+
+**Done when:** taking an objective can visibly turn a losing battle.
+
+### Milestone 4: Hazards, jumps and fighters
+Clouds, debris, jump strain, anomalous points, tolls, interceptors and bombers.
+
+**Done when:** players sometimes choose to pay a high toll, and can explain why.
+
+### Milestone 5: Campaign
+Economy, persistent losses, travel time, information delay and the enemy plan. Simulate five battles on paper or in a spreadsheet before writing code.
+
+**Done when:** a player can recover from a defeat and can lose through costly victories.
+
+### Milestone 6: Story
+Characters, factions, scripted missions and final art direction.
+
+### Milestone 7: Multiplayer
+Scope this only after the single-player game is solid.
+
+---
+
+## 10. Not in scope for now
+
+- Aliens
+- Multiplayer or networking
+- Ground battles on planets
+- Detailed trade or city management
+- Procedurally generated story
+- Sound of any kind
+- Final art before Milestone 1 is fun
+
+---
+
+## 11. Decisions needed
+
+| Decision | Needed before |
+|---|---|
+| Engine and front end | Milestone 1 |
+| Campaign premise | Milestone 5 |
+| Factions, history and final aesthetic | Milestone 6 |
+
+---
+
+## 12. Instructions for Claude Code
+
+- Read this document before planning a feature.
+- Work only on the current milestone. Suggest later ideas, but do not build them.
+- Ask before settling anything marked **[Open]** or changing anything marked **[Decided]**.
+- Explain the reasoning behind significant technical choices, including the alternatives rejected.
+- Write tests for simulation rules alongside the code.
+- When debugging, reproduce the problem and identify the cause before changing code.
+- Prefer small, reviewable changes.
+- Update this document when a decision changes.
