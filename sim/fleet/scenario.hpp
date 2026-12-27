@@ -8,6 +8,7 @@
 
 #include "sim/fleet/command.hpp"
 #include "sim/fleet/flight.hpp"
+#include "sim/fleet/objective.hpp"
 #include "sim/fleet/rules.hpp"
 #include "sim/fleet/ship.hpp"
 
@@ -38,8 +39,8 @@ struct Scenario {
   // The planet comes first, then its moons. Together they shape the boundary.
   std::vector<Body> bodies;
   std::vector<ShipSetup> ships;
-  // The station the player must disable or seize, if the scenario has one.
-  std::optional<ShipId> objective;
+  // Without one, there is no AI and the script alone drives the battle.
+  std::optional<Objective> objective;
   // Ordered by tick.
   std::vector<ScriptedCommand> script;
 };
@@ -47,5 +48,8 @@ struct Scenario {
 // Reads `data_dir`/scenarios/`name`.json and the shared files it depends on.
 // Throws std::runtime_error naming the file if anything is missing or invalid.
 Scenario load_scenario(const std::filesystem::path& data_dir, const std::string& name);
+
+// Reads `data_dir`/difficulties.json, from easiest to hardest. Throws like load_scenario.
+std::vector<Difficulty> load_difficulties(const std::filesystem::path& data_dir);
 
 }  // namespace sim

@@ -46,8 +46,8 @@ struct ShipClass {
   double fighters = 0.0;
   // Enemy fighters shot down per second by anti-aircraft batteries.
   double anti_aircraft = 0.0;
-  // Weight of this ship in the battle score.
-  double score_value = 0.0;
+  // Everyone aboard. Counts toward points and nothing else.
+  double population = 0.0;
   std::vector<Battery> batteries;
 
   double longest_range() const;
@@ -142,12 +142,31 @@ struct ScoreRules {
   double disabled = 0.0;
 };
 
+// Points for one unit of each quality. See points.hpp.
+struct PointsRules {
+  double hull = 0.0;
+  double shields = 0.0;  // Per unit of power capacity times shield rating.
+  double firepower = 0.0;
+  double anti_aircraft = 0.0;
+  double fighter = 0.0;
+  double boarding_craft = 0.0;
+  double acceleration = 0.0;
+  double population = 0.0;  // Per person.
+};
+
 struct CommanderRules {
   double decision_seconds = 0.0;
   double guard_radius = 0.0;
   // How far the AI will go to seize a disabled ship.
   double prize_distance = 0.0;
   double engage_range_share = 0.0;
+  // The same for the station, which raiders can shell from beyond its reach.
+  double siege_range_share = 0.0;
+  // The same for raiders who ignore the guards and close right in.
+  double rush_range_share = 0.0;
+  // Raiders wait this far from the station for its guards to come out, at multiples of its reach.
+  // Zero makes them follow guards under the station's guns.
+  double lure_reach = 0.0;
   double withdraw_power = 0.0;
   double return_power = 0.0;
   double withdraw_distance = 0.0;
@@ -159,6 +178,23 @@ struct CommanderRules {
   // Raiders leave once fewer than this share of their hull remains.
   double leave_hull = 0.0;
   double leave_seconds = 0.0;
+  // When to leave even with the target nearly dealt with, or with enemies left to hunt.
+  double give_up_seconds = 0.0;
+  // How strongly ships gang up on an enemy that others already fight. Zero ignores the others.
+  double focus_fire = 0.0;
+  // Share of power for shields while fighting, and while pulling back.
+  double fight_shield_share = 0.0;
+  double withdraw_shield_share = 0.0;
+  // Whether ships that pull back keep their armored bow toward the enemy instead of their stern.
+  bool guard_stern = false;
+};
+
+// How well the enemy commander plays. Ships and rules stay the same at every level.
+struct Difficulty {
+  std::string id;
+  std::string name;
+  std::string description;
+  CommanderRules commander;
 };
 
 struct Rules {
@@ -170,6 +206,7 @@ struct Rules {
   BoardingRules boarding;
   FighterRules fighters;
   ScoreRules score;
+  PointsRules points;
   CommanderRules commander;
 };
 

@@ -4,6 +4,7 @@ extends SceneTree
 ## CTest runs this too. The exit code is 1 if anything failed.
 
 const WATCHDOG_SECONDS := 45.0
+const SETTINGS_PATH := "user://test_settings.cfg"
 const CRUISER := 0
 const FRIGATE := 1
 const STATION := 3
@@ -20,6 +21,8 @@ func _initialize() -> void:
 		quit(1))
 	root.size = Vector2i(1600, 900)
 	battle = (load("res://battle.tscn") as PackedScene).instantiate()
+	battle.settings.path = SETTINGS_PATH
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
 	root.add_child(battle)
 	await process_frame
 
@@ -27,10 +30,16 @@ func _initialize() -> void:
 			test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
 			test_ship_settings, test_boarding, test_crash_needs_confirmation, test_predictions,
 			test_leave_and_result, test_replay_repeats_exactly, test_invalid_ships,
-			test_missing_data]:
+			test_missing_data, test_every_battle, test_hold_progress,
+			test_colors_are_distinct, test_contrast, test_text_sizes_fit, test_bindings_are_complete,
+			test_rebinding, test_settings_survive, test_damaged_settings, test_playing_by_keyboard,
+			test_keyboard_focus, test_controls_have_names, test_report, test_calm_effects,
+			test_slow_speed_and_event_pause, test_click_adds, test_difficulties]:
 		print(test.get_method())
+		var started := Time.get_ticks_msec()
 		start_battle()
 		await test.call()
+		print("  %d ms" % (Time.get_ticks_msec() - started))
 	print("%d checks, %d failed" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -96,11 +105,12 @@ func drag(from: Vector2, to: Vector2, release := true) -> void:
 
 
 func press_key(key: Key) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.keycode = key
-	event.pressed = true
-	root.push_input(event, true)
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.keycode = key
+		event.pressed = pressed
+		root.push_input(event, true)
 
 
 func on_screen(ship: int) -> Vector2:
@@ -111,7 +121,7 @@ func on_screen(ship: int) -> Vector2:
 func changed_data(changes: Dictionary) -> String:
 	var target := OS.get_user_data_dir().path_join("test_data")
 	DirAccess.make_dir_recursive_absolute(target.path_join("scenarios"))
-	for file: String in ["rules.json", "weapons.json", "ship_classes.json",
+	for file: String in ["rules.json", "weapons.json", "ship_classes.json", "difficulties.json",
 			"scenarios/supply_station.json"]:
 		var text := FileAccess.get_file_as_string(battle.data_dir.path_join(file))
 		for old: String in changes.get(file, {}):
@@ -310,7 +320,381 @@ func test_invalid_ships() -> void:
 	check(battle.sim.set_stance(CRUISER, 7) != "", "unknown stances are refused")
 
 
+func test_every_battle() -> void:
+	var battles := battle.list_battles()
+	check(battles.size() == 5, "every battle with an objective is offered")
+	var types: Array[String] = []
+	for entry: Array in battles:
+		battle.new_battle(5)
+		press_overlay_button("Other battles")
+		press_overlay_button(entry[1])
+		check(battle.setup.title == entry[1], "%s can be chosen" % entry[1])
+		press_overlay_button("Begin")
+		types.append(battle.setup.objective.type)
+		run_battle(30)
+		battle.hud.refresh()
+		check(battle.hud._objective.text != "" and "null" not in battle.hud._objective.text,
+				"the objective of %s is shown" % entry[1])
+		battle.hud.show_result()
+	types.sort()
+	check(types == ["defeat", "destroy", "protect", "take", "wound"], "every type has a battle")
+	battle.scenario = "supply_station"
+
+
+func test_hold_progress() -> void:
+	battle.focus = STATION
+	battle.hud.refresh()
+	check("then hold it" in battle.hud._objective.text, "the order of steps is explained")
+	await process_frame
+	check("Points" in battle.hud._target_info.text, "the target's points are shown")
+	check("points" in battle.hud._cards[CRUISER].status.text, "so are the player's")
+	battle.state.target_taken = true
+	battle.state.held_seconds = 12.0
+	battle.state.contested = true
+	battle.hud.refresh()
+	check("12 of 60s, enemy too close" in battle.hud._objective.text, "holding shows progress")
+
+
 func test_missing_data() -> void:
 	var sim := BattleSim.new()
-	check("cannot open" in sim.start("/nowhere", "supply_station", 1), "missing data is explained")
-	check("cannot open" in sim.start(battle.data_dir, "nothing", 1), "so is a missing scenario")
+	check("cannot open" in sim.start("/nowhere", "supply_station", 1, "normal"), "missing data is explained")
+	check("cannot open" in sim.start(battle.data_dir, "nothing", 1, "normal"), "so is a missing scenario")
+	check("unknown difficulty" in sim.start(battle.data_dir, "supply_station", 1, "nothing"),
+			"and an unknown difficulty")
+	check(sim.list_difficulties("/nowhere").is_empty(), "without data there are no difficulties")
+
+
+# --- Accessibility ---
+
+## Color as linear light, seen with one kind of color blindness (Machado et al. 2009).
+func seen_as(color: Color, rows: Array) -> Vector3:
+	var light := color.srgb_to_linear()
+	var rgb := Vector3(light.r, light.g, light.b)
+	return Vector3(rows[0].dot(rgb), rows[1].dot(rgb), rows[2].dot(rgb)).clampf(0.0, 1.0)
+
+
+## Position in CIE Lab, where distance matches how different two colors look.
+func lab(light: Vector3) -> Vector3:
+	var curve := func(t: float) -> float:
+		return pow(t, 1.0 / 3.0) if t > 216.0 / 24389.0 else (24389.0 / 27.0 * t + 16.0) / 116.0
+	var x: float = curve.call(light.dot(Vector3(0.4124, 0.3576, 0.1805)) / 0.9505)
+	var y: float = curve.call(light.dot(Vector3(0.2126, 0.7152, 0.0722)))
+	var z: float = curve.call(light.dot(Vector3(0.0193, 0.1192, 0.9505)) / 1.089)
+	return Vector3(116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z))
+
+
+## Contrast ratio as defined by WCAG 2.2.
+func contrast(a: Color, b: Color) -> float:
+	var light: Array[float] = [a.get_luminance(), b.get_luminance()]
+	for i in 2:
+		light[i] = [a, b][i].srgb_to_linear().get_luminance()
+	light.sort()
+	return (light[1] + 0.05) / (light[0] + 0.05)
+
+
+func test_colors_are_distinct() -> void:
+	var kinds: Dictionary = {
+		normal = [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)],
+		protan = [Vector3(0.152286, 1.052583, -0.204868), Vector3(0.114503, 0.786281, 0.099216),
+				Vector3(-0.003882, -0.048116, 1.051998)],
+		deutan = [Vector3(0.367322, 0.860646, -0.227968), Vector3(0.280085, 0.672501, 0.047413),
+				Vector3(-0.01182, 0.04294, 0.968881)],
+		tritan = [Vector3(1.255528, -0.076749, -0.178779), Vector3(-0.078411, 0.930809, 0.147602),
+				Vector3(0.004733, 0.691367, 0.3039)],
+	}
+	var distance := func(a: Color, b: Color, rows: Array) -> float:
+		return lab(seen_as(a, rows)).distance_to(lab(seen_as(b, rows)))
+	# The red and green used before. If this passed, the check would prove nothing.
+	check(distance.call(Color("b0605a"), Color("4f8a68"), kinds.protan) < 20.0, "the check can fail")
+	for mode: String in Settings.COLORS:
+		var colors: Dictionary = Settings.COLORS[mode]
+		for kind: String in kinds:
+			for pair: Array in [["player", "enemy"], ["player", "warning"], ["enemy", "warning"]]:
+				check(distance.call(colors[pair[0]], colors[pair[1]], kinds[kind]) > 20.0,
+						"%s: %s and %s differ with %s vision" % [mode, pair[0], pair[1], kind])
+
+
+func test_contrast() -> void:
+	for mode: String in Settings.COLORS:
+		var colors: Dictionary = Settings.COLORS[mode]
+		for text: String in ["text", "dim"]:
+			for behind: String in ["panel", "space", "button", "hover"]:
+				check(contrast(colors[text], colors[behind]) >= 4.5,
+						"%s: %s is readable on %s" % [mode, text, behind])
+		check(contrast(colors.text, colors.pressed) >= 4.5, "%s: selected buttons are readable" % mode)
+		for shape: Array in [["player", "space"], ["enemy", "space"], ["warning", "space"],
+				["player", "track"], ["warning", "track"], ["text", "track"], ["edge", "panel"],
+				["warning", "panel"]]:
+			check(contrast(colors[shape[0]], colors[shape[1]]) >= 3.0,
+					"%s: %s stands out from %s" % [mode, shape[0], shape[1]])
+
+
+func settle() -> void:
+	for i in 4:
+		battle.hud.refresh()
+		await process_frame
+
+
+## Visible buttons and labels that are cut off sideways or outside the window.
+func find_clipped(from: Control) -> Array[String]:
+	var found: Array[String] = []
+	var view := Rect2(Vector2.ZERO, battle.hud.get_viewport_rect().size).grow(1.0)
+	for node in from.find_children("*", "Control", true, false):
+		if not node.is_visible_in_tree() or not (node is Button or node is Label):
+			continue
+		var area: Rect2 = node.get_global_rect()
+		var limit := view
+		var parent: Node = node.get_parent()
+		while parent is Control:
+			if parent is ScrollContainer:
+				# Hidden parts can be scrolled to, but only up and down.
+				limit = parent.get_global_rect().grow(1.0)
+				area.position.y = limit.position.y
+				area.size.y = 0.0
+			parent = parent.get_parent()
+		if not limit.encloses(area):
+			found.append("%s %s" % [node.text, area])
+	return found
+
+
+func test_text_sizes_fit() -> void:
+	for scale: float in [0.8, 1.0, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", scale)
+		battle.choose_battle("house_guests")  # The most ships of its own.
+		battle.focus = battle.ships.size() - 1
+		press_overlay_button("Begin")
+		battle.paused = true
+		await settle()
+		var hud := battle.hud
+		check(find_clipped(hud).is_empty(), "panels fit at %d%%: %s" % [100 * scale, find_clipped(hud)])
+		var panels: Array[Control] = [hud._top, hud._left_scroll, hud._right_scroll, hud._orders_scroll]
+		for i in panels.size():
+			for j in i:
+				check(not panels[i].get_global_rect().intersects(panels[j].get_global_rect()),
+						"panels %d and %d do not overlap at %d%%" % [i, j, 100 * scale])
+		for open: Callable in [hud.show_briefing, hud.show_settings, hud.show_controls, hud.show_battles, hud.show_difficulties,
+				hud.show_report, hud.show_result]:
+			open.call()
+			await settle()
+			check(find_clipped(hud._overlay).is_empty(), "%s fits at %d%%: %s" % [open.get_method(),
+					100 * scale, find_clipped(hud._overlay)])
+	battle.settings.change(&"text_scale", 1.0)
+	battle.scenario = "supply_station"
+
+
+func test_bindings_are_complete() -> void:
+	# Its own object, so that the interface is not rebuilt for every change.
+	var settings := Settings.new()
+	settings.path = SETTINGS_PATH
+	var used: Dictionary = {}
+	for action: String in Settings.ACTIONS:
+		var code: String = settings.bindings[action]
+		check(code not in used and code not in Settings.RESERVED, "%s has its own input" % action)
+		check(settings.input_name(action) != "", "the input of %s has a name" % action)
+		used[code] = true
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	for i in 200:
+		var action: String = Settings.ACTIONS.keys()[random.randi_range(0, Settings.ACTIONS.size() - 1)]
+		settings.rebind(action, "key:%d" % random.randi_range(KEY_A, KEY_Z))
+	var inputs: Array = settings.bindings.values()
+	check(inputs.all(func(code: String) -> bool: return inputs.count(code) == 1),
+			"no amount of rebinding leaves a clash")
+
+
+func test_rebinding() -> void:
+	battle.hud.show_controls()
+	for button: Button in battle.hud._overlay_content.get_children():
+		if button.get_meta("action") == "pause":
+			button.pressed.emit()
+	await process_frame
+	await process_frame
+	root.push_input(InputEventMouseMotion.new(), true)
+	check(battle.hud._capturing == "pause", "moving the mouse binds nothing")
+	press_key(KEY_TAB)
+	check(battle.hud._capturing == "pause", "reserved keys are refused")
+	press_key(KEY_O)
+	check(battle.hud._capturing == "" and "Hold orbit is now Space" in battle.hud._overlay_text.text,
+			"a clash swaps, and says so")
+	battle.hud._overlay.hide()
+	battle.paused = true
+	press_key(KEY_O)
+	check(not battle.paused, "the new key pauses")
+	battle.paused = true
+	battle.select([CRUISER])
+	press_key(KEY_SPACE)
+	check(battle.paused and battle.ships[CRUISER].order == "orbit", "the old one does the other thing")
+	battle.settings.rebind("map_select", "mouse:%d" % MOUSE_BUTTON_RIGHT)
+	click(MOUSE_BUTTON_RIGHT, on_screen(FRIGATE))
+	check(battle.selected == [FRIGATE], "mouse buttons can be swapped too")
+	battle.settings.reset_bindings()
+
+
+func test_settings_survive() -> void:
+	battle.settings.change(&"text_scale", 1.4)
+	battle.settings.change(&"high_contrast", true)
+	battle.settings.rebind("pause", "key:%d" % KEY_P)
+	var loaded := Settings.new()
+	loaded.path = SETTINGS_PATH
+	loaded.load_saved()
+	check(is_equal_approx(loaded.text_scale, 1.4) and loaded.high_contrast
+			and loaded.bindings.pause == "key:%d" % KEY_P, "settings are saved")
+	battle.settings.change(&"text_scale", 1.0)
+	battle.settings.change(&"high_contrast", false)
+	battle.settings.reset_bindings()
+
+
+func test_damaged_settings() -> void:
+	for text: String in ["not a settings file", "[settings]\ntext_scale=900.0\nhigh_contrast=\"maybe\"",
+			"[bindings]\npause=\"key:%d\"\norbit=\"key:%d\"" % [KEY_P, KEY_P],
+			"[bindings]\npause=\"rm -rf\"", "[bindings]\npause=\"key:%d\"" % KEY_ESCAPE]:
+		var loaded := Settings.new()
+		loaded.path = "user://test_damaged.cfg"
+		FileAccess.open(loaded.path, FileAccess.WRITE).store_string(text)
+		loaded.load_saved()
+		check(loaded.text_scale <= Settings.MAX_TEXT and loaded.high_contrast is bool
+				and loaded.bindings == Settings.new().bindings, "bad settings are ignored: " + text)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_damaged.cfg"))
+
+
+## Selects, steers, fights and leaves without a mouse.
+func test_playing_by_keyboard() -> void:
+	press_key(KEY_1)
+	battle.focus = -1
+	press_key(KEY_E)
+	check(battle.focus == STATION, "enemies can be stepped through")
+	press_key(KEY_E)
+	press_key(KEY_Q)
+	check(battle.focus == STATION, "in both directions")
+	check("Provisional Depot Nine" in battle.hud._log.text, "and are described")
+	press_key(KEY_C)
+	check(battle.ships[CRUISER].order == "range" and battle.ships[CRUISER].target == STATION,
+			"the enemy shown can be engaged")
+	battle.map.move_pointer(Vector2(-300, 80))
+	press_key(KEY_N)
+	battle.map.move_pointer(Vector2(60, -40))
+	check(battle.drawn_path.size() == 1, "waypoints can be placed")
+	press_key(KEY_M)
+	check(battle.ships[CRUISER].order == "course" and battle.drawn_path.is_empty(), "and followed")
+	battle.map.move_pointer(on_screen(FRIGATE) - battle.map.pointer())
+	press_key(KEY_ENTER)
+	check(battle.selected == [FRIGATE], "the pointer selects")
+	press_key(KEY_N)
+	press_key(KEY_ESCAPE)
+	check(battle.drawn_path.is_empty() and not battle.hud.is_blocking(), "Escape cancels a course")
+	press_key(KEY_K)
+	check(battle.ships[FRIGATE].order == "course", "ships can leave")
+	press_key(KEY_ESCAPE)
+	check(battle.hud._overlay_title.text == "Settings", "Escape opens the settings")
+	press_key(KEY_ESCAPE)
+	check(not battle.hud.is_blocking(), "and closes them")
+	battle.map.hide_pointer()
+
+
+func test_keyboard_focus() -> void:
+	battle.hud.show_briefing()
+	await process_frame
+	check(root.gui_get_focus_owner() is Button, "windows start with a button ready")
+	for i in 12:
+		press_key(KEY_TAB)
+		check(battle.hud._overlay.is_ancestor_of(root.gui_get_focus_owner()), "Tab stays in the window")
+	battle.hud._overlay_buttons.get_child(0).grab_focus()
+	press_key(KEY_ENTER)
+	check(not battle.hud.is_blocking() and not battle.paused, "Enter presses it")
+	battle.paused = true
+	await process_frame
+	press_key(KEY_TAB)
+	check(root.gui_get_focus_owner() != null, "Tab reaches the panels")
+	var steps := 0
+	while root.gui_get_focus_owner() != battle.hud._shield and steps < 80:
+		press_key(KEY_TAB)
+		steps += 1
+	check(steps < 80, "including the sliders")
+	press_key(KEY_SPACE)
+	check(not battle.paused, "Space still pauses")
+	battle.paused = true
+	press_key(KEY_ESCAPE)
+	check(root.gui_get_focus_owner() == null, "Escape returns to the map")
+
+
+func test_controls_have_names() -> void:
+	battle.focus = STATION
+	battle.hud.show_settings()
+	battle.hud.refresh()
+	for node in battle.hud.find_children("*", "Control", true, false):
+		if node is Button:
+			check(node.text != "" or node.accessibility_name != "", "every button has a name")
+		elif node is Slider or node is ProgressBar:
+			check(node.accessibility_name != "", "every slider and bar has a name")
+	check(battle.hud._log.accessibility_live == DisplayServer.LIVE_POLITE, "messages are spoken")
+
+
+func test_report() -> void:
+	battle.select([CRUISER])
+	press_key(KEY_T)
+	var text: String = battle.hud._overlay_text.text
+	check(battle.paused and battle.hud.is_blocking(), "the report pauses")
+	check("Mild Concern, light frigate: hull 100%" in text, "it lists the player's ships")
+	check("east of Kind Regards" in text and "Rightful Owner" in text, "and where the enemy is")
+	check("Final Notice" not in text, "but not ships that have yet to arrive")
+
+
+func test_calm_effects() -> void:
+	battle.settings.change(&"reduce_flashing", true)
+	battle.settings.change(&"reduce_motion", true)
+	for i in 20:
+		battle.map.show_event({kind = "salvo", ship = CRUISER, target = STATION, powered = false, hits = i % 2})
+	check(battle.map._tracers.size() == 1, "repeated fire is one steady line")
+	battle.settings.change(&"reduce_flashing", false)
+	battle.settings.change(&"reduce_motion", false)
+
+
+func test_slow_speed_and_event_pause() -> void:
+	for i in 5:
+		press_key(KEY_MINUS)
+	check(battle.speed == 0.25, "the battle can run at quarter speed")
+	battle.paused = false
+	battle._process(4.0)
+	check(battle.state.seconds <= 1.1, "and really does")
+	battle.settings.change(&"pause_on_events", true)
+	battle.speed = 4.0
+	battle.paused = false
+	while battle.state.seconds < 1000.0 and not battle.paused:
+		battle._process(0.5)
+	check(battle.paused and battle.state.seconds < 1000.0, "important events pause if asked to")
+	battle.settings.change(&"pause_on_events", false)
+
+
+func test_click_adds() -> void:
+	battle.select([CRUISER])
+	battle.settings.change(&"click_adds", true)
+	click(MOUSE_BUTTON_LEFT, on_screen(FRIGATE))
+	check(battle.selected == [CRUISER, FRIGATE], "clicking adds without Shift")
+	battle.settings.change(&"click_adds", false)
+
+
+func test_difficulties() -> void:
+	check(battle.difficulty.id == "normal", "battles start at normal difficulty")
+	battle.new_battle(5)
+	press_overlay_button("Difficulty: Normal")
+	check(battle.difficulties.size() == 5, "there are five levels")
+	for entry: Dictionary in battle.difficulties:
+		check(entry.description in battle.hud._overlay_text.text, entry.name + " is explained")
+	var scores: Array[float] = []
+	for entry: Dictionary in battle.difficulties:
+		battle.hud.show_difficulties()
+		press_overlay_button(entry.name)
+		check(battle.difficulty.id == entry.id, entry.name + " can be chosen")
+		press_overlay_button("Begin")
+		if entry.id in ["easy", "almost_impossible"]:
+			run_battle(700)  # Long enough for the fleets to meet.
+			scores.append(battle.state.score)
+	check(scores[0] != scores[1], "the enemy plays differently")
+	var loaded := Settings.new()
+	loaded.path = SETTINGS_PATH
+	loaded.load_saved()
+	check(loaded.difficulty == "almost_impossible", "the choice is saved")
+	battle.settings.change(&"difficulty", "no such thing")
+	battle.new_battle(5)
+	check(battle.difficulty.id == "normal", "an unknown difficulty falls back to normal")
+	battle.settings.change(&"difficulty", "normal")

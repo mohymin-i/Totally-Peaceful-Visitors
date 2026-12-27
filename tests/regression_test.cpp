@@ -7,6 +7,7 @@
 
 #include "sim/fleet/battle.hpp"
 #include "sim/fleet/commander.hpp"
+#include "sim/fleet/scenario_runner.hpp"
 
 namespace {
 
@@ -116,4 +117,67 @@ TEST_CASE("ships follow tightly drawn paths without looping back") {
       CHECK(battle.ships()[ship].order.index() == 0);
     }
   }
+}
+
+TEST_CASE("crews point the bow at a target that only the bow guns can reach") {
+  // Between the reach of a frigate's autocannons (broadside) and its railgun (bow).
+  for (const double gap : {80.0, 40.0}) {
+    CAPTURE(gap);
+    sim::Scenario scenario = scenario_without_scatter();
+    sim::ShipSetup frigate = scenario.ships[1];
+    sim::ShipSetup target = scenario.ships[kEnemyFrigate.index];
+    // Well inside the boundary, so neither ship leaves.
+    frigate.motion = {{-120.0, -50.0}, {}};
+    target.motion = {{-120.0, -50.0 + gap}, {}};
+    target.ship_class.batteries.clear();
+    scenario.ships = {frigate, target};
+    scenario.objective.reset();
+    sim::Battle battle(scenario, sim::Random(1));
+    battle.submit(sim::HoldRange{{0}, {1}, gap});
+    bool powered = false;
+    bool projectile = false;
+    while (battle.seconds() < 60.0) {
+      battle.step();
+      for (const sim::Event& event : battle.events()) {
+        if (event.kind != EventKind::kSalvo) continue;
+        (event.powered ? powered : projectile) = true;
+      }
+    }
+    CHECK(powered == (gap > 60.0));
+    CHECK(projectile == (gap < 60.0));
+  }
+}
+
+// Every new course clears the ordered facing, which once undid the order to guard the stern.
+TEST_CASE("the hardest enemies keep their bow toward danger while pulling back") {
+  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "stern_letter");
+  const auto bow_first_share = [&](bool guard_stern) {
+    sim::CommanderRules rules = sim::load_difficulties(TPV_DATA_DIR).back().commander;
+    rules.guard_stern = guard_stern;
+    // Pull back whenever a ship is not fully charged, so that it happens often.
+    rules.withdraw_power = 0.99;
+    rules.return_power = 1.0;
+    sim::ScenarioRunner runner(scenario, sim::Random(1), sim::PlayerControl::kAutomatic,
+                               sim::Tactic::kStandard, rules);
+    int withdrawing = 0;
+    int bow_first = 0;
+    while (!runner.finished()) {
+      runner.step();
+      const sim::Battle& battle = runner.battle();
+      for (const sim::Ship& ship : battle.ships()) {
+        // Only ships that pull back put all their power into shields.
+        const auto enemy = battle.nearest_active_enemy(ship);
+        if (ship.side != sim::Side::kEnemy || !ship.active() || ship.shield_share < 1.0 || !enemy) {
+          continue;
+        }
+        const sim::Vec2 to_enemy = battle.ship(*enemy).motion.position - ship.motion.position;
+        ++withdrawing;
+        bow_first += std::abs(sim::angle_difference(ship.heading, sim::angle_of(to_enemy))) < 0.7;
+      }
+    }
+    REQUIRE(withdrawing > 100);
+    return static_cast<double>(bow_first) / withdrawing;
+  };
+  CHECK(bow_first_share(true) > 0.8);
+  CHECK(bow_first_share(false) < 0.5);
 }

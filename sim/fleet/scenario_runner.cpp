@@ -5,11 +5,31 @@
 
 namespace sim {
 
-ScenarioRunner::ScenarioRunner(const Scenario& scenario, Random random, PlayerControl control)
+ScenarioRunner::ScenarioRunner(const Scenario& scenario, Random random, PlayerControl control,
+                               Tactic tactic, std::optional<CommanderRules> enemy_rules)
     : scenario_(scenario), battle_(scenario, random), control_(control) {
   if (!scenario.objective) return;
-  enemy_.emplace(Side::kEnemy, Plan::kGuard);
-  if (control == PlayerControl::kAutomatic) automatic_player_.emplace(Side::kPlayer, Plan::kRaid);
+  Plan enemy_plan = Plan::kGuard;
+  std::optional<Plan> player_plan;  // Empty for raids, which can use any tactic.
+  switch (scenario.objective->kind) {
+    case ObjectiveKind::kDestroy:
+    case ObjectiveKind::kTake:
+      break;
+    case ObjectiveKind::kProtect:
+      enemy_plan = Plan::kRaid;
+      player_plan = Plan::kGuard;
+      break;
+    case ObjectiveKind::kDefeat:
+    case ObjectiveKind::kWound:
+      enemy_plan = Plan::kHunt;
+      player_plan = Plan::kHunt;
+      break;
+  }
+  enemy_.emplace(Side::kEnemy, enemy_plan, enemy_rules);
+  if (control == PlayerControl::kAutomatic) {
+    automatic_player_ = player_plan ? Commander(Side::kPlayer, *player_plan)
+                                    : make_raider(tactic, scenario.rules.commander);
+  }
 }
 
 bool ScenarioRunner::finished() const {

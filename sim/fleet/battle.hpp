@@ -73,7 +73,20 @@ class Battle {
   // From -100 (total defeat) to 100 (total victory), as if the battle ended now.
   double score() const;
 
-  bool objective_taken() const;
+  // Always pending without an objective.
+  ObjectiveStatus objective_status() const;
+  bool objective_met() const { return objective_status() == ObjectiveStatus::kMet; }
+
+  // For objectives that must be taken: whether the target is out of action, how long it has been
+  // held, and whether an enemy nearby is stopping the clock.
+  bool target_taken() const;
+  double held_seconds() const { return held_seconds_; }
+  bool hold_contested() const;
+
+  // Worth of a ship in its present condition.
+  double points(ShipId id) const;
+  // Share of a side's points lost so far, counting damage and ships still to arrive.
+  double points_lost(Side side) const;
 
   // Whether `ship` could send a party to `target` right now.
   CommandResult check_boarding(ShipId ship, ShipId target) const;
@@ -91,7 +104,11 @@ class Battle {
   std::span<const Vec2> outline() const { return outline_; }
   // A point just outside the boundary, by the shortest way out.
   Vec2 nearest_exit(Vec2 position) const;
-  std::optional<ShipId> objective() const { return objective_; }
+  const std::optional<Objective>& objective() const { return objective_; }
+  // The ship or station the objective is about, if any.
+  std::optional<ShipId> objective_target() const {
+    return objective_ ? objective_->target : std::nullopt;
+  }
   std::span<const Ship> ships() const { return ships_; }
   const Ship& ship(ShipId id) const { return ships_[id.index]; }
   std::span<const BoardingParty> boarding_parties() const { return parties_; }
@@ -138,13 +155,18 @@ class Battle {
   std::optional<ShipId> find_carrier(const Swarm& swarm) const;
   void steer_swarm(Swarm& swarm) const;
   void fight_with_swarms();
+  void update_objective();
+  bool any_near_target(Side side) const;
   double value_lost(Side side) const;
   ShipId id_of(const Ship& ship) const;
 
   Rules rules_;
   std::vector<Body> bodies_;
   std::vector<Vec2> outline_;
-  std::optional<ShipId> objective_;
+  std::optional<Objective> objective_;
+  double held_seconds_ = 0.0;
+  // Set once a target was held or protected for long enough.
+  bool secured_ = false;
   Random random_;
   std::uint64_t boarding_seed_;
   std::uint64_t parties_sent_ = 0;

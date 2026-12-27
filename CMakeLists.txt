@@ -33,10 +33,12 @@ add_library(sim
   sim/core/random.cpp
   sim/fleet/battle.cpp
   sim/fleet/battle_fighters.cpp
+  sim/fleet/battle_objective.cpp
   sim/fleet/command.cpp
   sim/fleet/commander.cpp
   sim/fleet/flight.cpp
   sim/fleet/gunnery.cpp
+  sim/fleet/points.cpp
   sim/fleet/scenario.cpp
   sim/fleet/scenario_runner.cpp
   sim/physics/boundary.cpp
@@ -69,6 +71,7 @@ if(BUILD_TESTING)
     tests/boundary_test.cpp
     tests/core_test.cpp
     tests/fighter_test.cpp
+    tests/objective_test.cpp
     tests/orbit_test.cpp
     tests/regression_test.cpp
     tests/scenario_test.cpp
@@ -82,12 +85,15 @@ if(BUILD_TESTING)
     find_program(GODOT_EXECUTABLE NAMES godot godot4 HINTS ${CMAKE_CURRENT_SOURCE_DIR}/.tools)
     if(GODOT_EXECUTABLE)
       set(run_godot ${GODOT_EXECUTABLE} --headless --path ${CMAKE_CURRENT_SOURCE_DIR}/client)
-      add_test(NAME client_import COMMAND ${run_godot} --import)
+      add_test(NAME client_import COMMAND ${CMAKE_COMMAND} -DGODOT=${GODOT_EXECUTABLE}
+        -DPROJECT=${CMAKE_CURRENT_SOURCE_DIR}/client
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/client/tests/import_project.cmake)
       add_test(NAME client_tests COMMAND ${run_godot} --script res://tests/run_tests.gd)
       # Godot carries on after a script error, so look for one in the output as well.
       set_tests_properties(client_import client_tests PROPERTIES
         TIMEOUT 60 FAIL_REGULAR_EXPRESSION "ERROR:;FAIL:")
-      set_tests_properties(client_import PROPERTIES FIXTURES_SETUP client)
+      # The first import of a fresh checkout may have to run twice.
+      set_tests_properties(client_import PROPERTIES FIXTURES_SETUP client TIMEOUT 180)
       set_tests_properties(client_tests PROPERTIES FIXTURES_REQUIRED client)
     else()
       message(WARNING "Godot was not found, so the interface will not be tested. "

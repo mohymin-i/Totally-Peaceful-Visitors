@@ -20,7 +20,12 @@ class BattleSim : public godot::RefCounted {
  public:
   // Returns an empty string, or an error message if the data could not be loaded. Every other
   // method requires a successful start.
-  godot::String start(const godot::String& data_dir, const godot::String& scenario, int64_t seed);
+  godot::String start(const godot::String& data_dir, const godot::String& scenario, int64_t seed,
+                      const godot::String& difficulty);
+
+  // Every difficulty from easiest to hardest, or nothing if the data could not be loaded, which
+  // start() then explains.
+  godot::Array list_difficulties(const godot::String& data_dir) const;
 
   // Runs the ticks due after `seconds` of play and returns what happened.
   godot::Array advance(double seconds);

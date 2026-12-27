@@ -119,6 +119,55 @@ TEST_CASE("data errors name the file and the problem") {
              ContainsSubstring("Kind Regards may start outside the boundary"));
   CHECK_THAT(error_after("rules.json", "\"objective\": 50", "\"objective\": 60"),
              ContainsSubstring("score weights must add up to 100"));
+  const auto objective_error = [](const std::string& from, const std::string& to) {
+    const TemporaryData data;
+    data.replace("scenarios/supply_station.json", from, to);
+    try {
+      sim::load_scenario(data.path(), "supply_station");
+    } catch (const std::runtime_error& error) {
+      return std::string(error.what());
+    }
+    return std::string("no error");
+  };
+  CHECK_THAT(objective_error("\"take\"", "\"borrow\""),
+             ContainsSubstring("unknown objective type: borrow"));
+  CHECK_THAT(
+      objective_error("\"target\": \"Provisional Depot Nine\"", "\"target\": \"Kind Regards\""),
+      ContainsSubstring("on the wrong side"));
   CHECK_THROWS_WITH(sim::load_scenario(TPV_DATA_DIR, "missing"),
                     ContainsSubstring("missing.json: cannot open"));
+}
+
+TEST_CASE("difficulties change only what they list") {
+  const auto levels = sim::load_difficulties(TPV_DATA_DIR);
+  REQUIRE(levels.size() == 5);
+  CHECK(levels.front().id == "easy");
+  CHECK(levels.back().id == "almost_impossible");
+  const sim::CommanderRules base =
+      sim::load_scenario(TPV_DATA_DIR, "supply_station").rules.commander;
+  // The normal level is the commander that the scenarios were tuned with.
+  CHECK(levels[2].id == "normal");
+  CHECK(levels[2].commander.engage_range_share == base.engage_range_share);
+  CHECK(levels[0].commander.engage_range_share != base.engage_range_share);
+  CHECK(levels[0].commander.prize_distance == base.prize_distance);
+}
+
+TEST_CASE("mistakes in difficulties are reported") {
+  const auto message = [](const char* from, const char* to) {
+    const TemporaryData data;
+    data.replace("difficulties.json", from, to);
+    try {
+      sim::load_difficulties(data.path());
+    } catch (const std::runtime_error& error) {
+      return std::string(error.what());
+    }
+    return std::string("no error");
+  };
+  CHECK_THAT(message("\"decision_seconds\"", "\"decision_second\""),
+             ContainsSubstring("unknown commander value: decision_second"));
+  CHECK_THAT(message("\"relaxed\"", "\"easy\""), ContainsSubstring("duplicate difficulty: easy"));
+  CHECK_THAT(message("\"withdraw_power\": 0.05", "\"withdraw_power\": 0.9"),
+             ContainsSubstring("withdraw_power is above return_power"));
+  CHECK_THAT(message("\"withdraw_power\": 0.05", "\"withdraw_power\": 9"),
+             ContainsSubstring("difficulties.json"));
 }

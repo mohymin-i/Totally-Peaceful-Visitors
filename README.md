@@ -21,9 +21,9 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | Tests | What they check |
 |---|---|
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
-| `battle`, `fighter`, `scenario` | Each battle rule, and errors in data files |
+| `battle`, `fighter`, `objective`, `scenario` | Each battle rule, and errors in data files |
 | `regression` | Bugs that were fixed and must not return |
-| `soak` | Whole battles, checked on every tick for impossible states, plus rough balance |
+| `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
 
 `client_tests` runs only when the client is built (see Play) and Godot is on your path or at `.tools/godot`.
@@ -40,6 +40,30 @@ Add a number to run that many battles with the AI on both sides and see a summar
 ./build/run_scenario data supply_station 1 300
 ```
 
+Add a tactic to change how the player's side fights: `standard`, `no_rotation`, `brawl` or `rush`. Comparing them shows whether good tactics beat brute force:
+
+```sh
+./build/run_scenario data supply_station 1 300 brawl
+```
+
+Add a difficulty from `data/difficulties.json` to change how the enemy fights:
+
+```sh
+./build/run_scenario data supply_station 1 300 standard hard
+```
+
+With the AI on both sides, the player's side won this many of 100 battles at each level:
+
+| Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
+|---|---|---|---|---|---|
+| `supply_station` | 98 | 78 | 56 | 8 | 0 |
+| `demolition` | 95 | 74 | 57 | 6 | 0 |
+| `house_guests` | 100 | 88 | 59 | 48 | 5 |
+| `scheduling_conflict` | 98 | 77 | 26 | 5 | 2 |
+| `stern_letter` | 78 | 60 | 42 | 14 | 1 |
+
+People will do better or worse than the AI, so treat these as a comparison between levels.
+
 ## Play
 
 You need Godot 4.5 or newer. Build the extension that connects it to the simulation, import the project once, then start it:
@@ -51,7 +75,22 @@ godot --headless --path client --import
 godot --path client
 ```
 
-The briefing explains the controls. Balance lives in `data/`, and changes there need no rebuild.
+The first import can crash on exit because of [a Godot bug](https://github.com/godotengine/godot/issues/111645). If it does, run it again.
+
+The briefing explains the controls and lets you choose one of five difficulties. Balance lives in `data/`, and changes there need no rebuild.
+
+## Accessibility
+
+Press Escape for the settings, which are saved and apply at once:
+
+- Text from 80% to 200%, and a high-contrast mode
+- Reduced motion, and gunfire shown without flashing
+- Any key or mouse button for any action, and selection without holding Shift
+- An automatic pause when something important happens
+
+The whole game can be played by keyboard, at speeds down to a quarter, and paused at any time. `T` opens a written report of the battle. Your ships are orange and the enemy's are blue, which stay distinct with common kinds of color blindness, and enemies also carry a ◆.
+
+**Known gaps:** controls have names for screen readers, but no one has tried the game with one yet, and the map itself is only described by the report. There is no controller support. No disabled players have tested the game yet.
 
 ## Layout
 

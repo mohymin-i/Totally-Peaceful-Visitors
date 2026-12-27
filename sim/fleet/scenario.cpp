@@ -7,6 +7,8 @@
 #include <numbers>
 #include <stdexcept>
 
+#include "sim/fleet/points.hpp"
+
 namespace sim {
 namespace {
 
@@ -63,6 +65,32 @@ auto read_file(const std::filesystem::path& path, Read read) {
   } catch (const std::exception& error) {
     throw std::runtime_error(path.string() + ": " + error.what());
   }
+}
+
+CommanderRules read_commander(const Json& json) {
+  CommanderRules rules;
+  rules.decision_seconds = positive(json, "decision_seconds");
+  rules.guard_radius = positive(json, "guard_radius");
+  rules.prize_distance = positive(json, "prize_distance");
+  rules.engage_range_share = share(json, "engage_range_share");
+  rules.siege_range_share = share(json, "siege_range_share");
+  rules.rush_range_share = share(json, "rush_range_share");
+  rules.lure_reach = not_negative(json, "lure_reach");
+  rules.withdraw_power = share(json, "withdraw_power");
+  rules.return_power = share(json, "return_power");
+  rules.withdraw_distance = positive(json, "withdraw_distance");
+  rules.strike_share = share(json, "strike_share");
+  rules.strike_distance = positive(json, "strike_distance");
+  rules.intercept_distance = positive(json, "intercept_distance");
+  rules.leave_hull = share(json, "leave_hull");
+  rules.leave_seconds = positive(json, "leave_seconds");
+  rules.give_up_seconds = positive(json, "give_up_seconds");
+  rules.focus_fire = not_negative(json, "focus_fire");
+  rules.fight_shield_share = share(json, "fight_shield_share");
+  rules.withdraw_shield_share = share(json, "withdraw_shield_share");
+  rules.guard_stern = json.at("guard_stern").get<bool>();
+  require(rules.withdraw_power <= rules.return_power, "withdraw_power is above return_power");
+  return rules;
 }
 
 Rules read_rules(const Json& json) {
@@ -139,19 +167,17 @@ Rules read_rules(const Json& json) {
                    100.0) < 1e-9,
           "score weights must add up to 100");
 
-  const Json& commander = json.at("commander");
-  rules.commander.decision_seconds = positive(commander, "decision_seconds");
-  rules.commander.guard_radius = positive(commander, "guard_radius");
-  rules.commander.prize_distance = positive(commander, "prize_distance");
-  rules.commander.engage_range_share = share(commander, "engage_range_share");
-  rules.commander.withdraw_power = share(commander, "withdraw_power");
-  rules.commander.return_power = share(commander, "return_power");
-  rules.commander.withdraw_distance = positive(commander, "withdraw_distance");
-  rules.commander.strike_share = share(commander, "strike_share");
-  rules.commander.strike_distance = positive(commander, "strike_distance");
-  rules.commander.intercept_distance = positive(commander, "intercept_distance");
-  rules.commander.leave_hull = share(commander, "leave_hull");
-  rules.commander.leave_seconds = positive(commander, "leave_seconds");
+  const Json& points = json.at("points");
+  rules.points.hull = not_negative(points, "per_hull");
+  rules.points.shields = not_negative(points, "per_shield");
+  rules.points.firepower = not_negative(points, "per_firepower");
+  rules.points.anti_aircraft = not_negative(points, "per_anti_aircraft");
+  rules.points.fighter = not_negative(points, "per_fighter");
+  rules.points.boarding_craft = not_negative(points, "per_boarding_craft");
+  rules.points.acceleration = not_negative(points, "per_acceleration");
+  rules.points.population = not_negative(points, "per_million_people") / 1e6;
+
+  rules.commander = read_commander(json.at("commander"));
   return rules;
 }
 
@@ -185,7 +211,8 @@ Arc read_arc(const std::string& name) {
   return Arc::kAll;
 }
 
-std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Weapon>& weapons) {
+std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Weapon>& weapons,
+                                         const PointsRules& points) {
   std::vector<ShipClass> classes;
   for (const auto& [id, entry] : json.items()) {
     ShipClass ship_class;
@@ -202,12 +229,13 @@ std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Wea
     ship_class.boarding_defense = share(entry, "boarding_defense");
     ship_class.fighters = not_negative(entry, "fighters");
     ship_class.anti_aircraft = not_negative(entry, "anti_aircraft");
-    ship_class.score_value = positive(entry, "score_value");
+    ship_class.population = not_negative(entry, "population");
     for (const Json& battery : entry.at("batteries")) {
       ship_class.batteries.push_back(
           {find_by_id(weapons, battery.at("weapon").get<std::string>(), "weapon"),
            read_arc(battery.at("arc").get<std::string>()), count(battery, "guns")});
     }
+    require(full_points(ship_class, points) > 0.0, id + " is worth no points");
     classes.push_back(ship_class);
   }
   return classes;
@@ -232,6 +260,37 @@ Command read_command(const Json& json, const std::vector<ShipSetup>& ships) {
   require(kind == "hold_range", "unknown command: " + kind);
   return HoldRange{ship, find_ship(ships, json.at("target").get<std::string>()),
                    positive(json, "range")};
+}
+
+Objective read_objective(const Json& json, const std::vector<ShipSetup>& ships) {
+  const auto type = json.at("type").get<std::string>();
+  Objective objective;
+  const auto read_target = [&](Side side) {
+    objective.target = find_ship(ships, json.at("target").get<std::string>());
+    require(ships[objective.target->index].side == side,
+            "the target of this objective is on the wrong side");
+  };
+  if (type == "destroy") {
+    objective.kind = ObjectiveKind::kDestroy;
+    read_target(Side::kEnemy);
+  } else if (type == "protect") {
+    objective.kind = ObjectiveKind::kProtect;
+    read_target(Side::kPlayer);
+    objective.until_seconds = positive(json, "until_seconds");
+  } else if (type == "defeat") {
+    objective.kind = ObjectiveKind::kDefeat;
+  } else if (type == "wound") {
+    objective.kind = ObjectiveKind::kWound;
+    objective.share = share(json, "share");
+    require(objective.share > 0.0, "share must be positive");
+  } else {
+    require(type == "take", "unknown objective type: " + type);
+    objective.kind = ObjectiveKind::kTake;
+    read_target(Side::kEnemy);
+    objective.hold_seconds = positive(json, "hold_seconds");
+    objective.hold_radius = positive(json, "hold_radius");
+  }
+  return objective;
 }
 
 Side read_side(const std::string& name) {
@@ -297,7 +356,7 @@ Scenario read_scenario(const Json& json, const Rules& rules,
     scenario.ships.push_back(setup);
   }
   if (json.contains("objective")) {
-    scenario.objective = find_ship(scenario.ships, json.at("objective").get<std::string>());
+    scenario.objective = read_objective(json.at("objective"), scenario.ships);
   }
   for (const Json& entry : json.at("script")) {
     scenario.script.push_back(
@@ -308,13 +367,38 @@ Scenario read_scenario(const Json& json, const Rules& rules,
   return scenario;
 }
 
+// Each level lists only what differs from the commander in rules.json.
+std::vector<Difficulty> read_difficulties(const Json& json, const Json& base) {
+  std::vector<Difficulty> levels;
+  for (const Json& entry : json) {
+    Json commander = base;
+    for (const auto& [key, value] : entry.at("commander").items()) {
+      require(base.contains(key), "unknown commander value: " + key);
+      commander[key] = value;
+    }
+    levels.push_back({entry.at("id").get<std::string>(), entry.at("name").get<std::string>(),
+                      entry.at("description").get<std::string>(), read_commander(commander)});
+    require(std::ranges::count(levels, levels.back().id, &Difficulty::id) == 1,
+            "duplicate difficulty: " + levels.back().id);
+  }
+  require(!levels.empty(), "there must be at least one difficulty");
+  return levels;
+}
+
 }  // namespace
+
+std::vector<Difficulty> load_difficulties(const std::filesystem::path& data_dir) {
+  const Json base = read_file(data_dir / "rules.json",
+                              [](const Json& json) { return Json(json.at("commander")); });
+  return read_file(data_dir / "difficulties.json",
+                   [&](const Json& json) { return read_difficulties(json, base); });
+}
 
 Scenario load_scenario(const std::filesystem::path& data_dir, const std::string& name) {
   const Rules rules = read_file(data_dir / "rules.json", read_rules);
   const auto weapons = read_file(data_dir / "weapons.json", read_weapons);
   const auto classes = read_file(data_dir / "ship_classes.json", [&](const Json& json) {
-    return read_ship_classes(json, weapons);
+    return read_ship_classes(json, weapons, rules.points);
   });
   return read_file(data_dir / "scenarios" / (name + ".json"),
                    [&](const Json& json) { return read_scenario(json, rules, classes); });

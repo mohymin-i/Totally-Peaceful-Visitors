@@ -3,7 +3,10 @@ extends Node
 ## Runs the battle and turns input into orders. It holds no game rules: orders go to the
 ## simulation, which accepts or refuses them.
 
-const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
+const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
+const ZOOM_STEP := 1.15
+## Events that pause the battle if the player asks for that.
+const PAUSE_EVENTS: Array[String] = ["arrived", "disabled", "destroyed", "party_won", "party_lost"]
 const PREDICTION_SECONDS := 300.0
 const PREDICTION_INTERVAL := 0.25
 ## Shorter right-drags count as a click.
@@ -11,8 +14,12 @@ const DRAG_PIXELS := 12.0
 const WAYPOINT_PIXELS := 40.0
 const PICK_PIXELS := 22.0
 
+var settings := Settings.new()
 var sim: BattleSim
 var setup: Dictionary
+## Every difficulty from easiest to hardest, and the one this battle uses.
+var difficulties: Array
+var difficulty: Dictionary
 var state: Dictionary
 var ships: Array
 ## The player's ships that receive orders.
@@ -33,6 +40,8 @@ var _drawing := false
 var _draw_start := Vector2.ZERO
 var _prediction_age := 0.0
 var _seed := 0
+## File name of the current battle in data/scenarios, without the extension.
+var scenario := "supply_station"
 
 ## During development the data folder sits beside the client folder. Tests replace it.
 var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").simplify_path()
@@ -41,16 +50,37 @@ var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").si
 @onready var hud: Hud = $Layer/Hud
 
 
+## Runs before the map and the panels start, and they need both of these.
+func _enter_tree() -> void:
+	settings.load_saved()
+	$Map.battle = self
+	$Layer/Hud.battle = self
+
+
 func _ready() -> void:
-	map.battle = self
-	hud.battle = self
 	new_battle(int(Time.get_unix_time_from_system()))
+
+
+func _find_difficulty() -> Dictionary:
+	for wanted: String in [settings.difficulty, Settings.DEFAULT_DIFFICULTY]:
+		for entry: Dictionary in difficulties:
+			if entry.id == wanted:
+				return entry
+	return {} if difficulties.is_empty() else difficulties[0]
+
+
+## Starts the same battle again at another difficulty.
+func choose_difficulty(id: String) -> void:
+	settings.change(&"difficulty", id)
+	new_battle(_seed)
 
 
 func new_battle(battle_seed: int) -> void:
 	_seed = battle_seed
 	sim = BattleSim.new()
-	var error := sim.start(data_dir, "supply_station", battle_seed)
+	difficulties = sim.list_difficulties(data_dir)
+	difficulty = _find_difficulty()
+	var error := sim.start(data_dir, scenario, battle_seed, difficulty.get("id", ""))
 	if error != "":
 		push_error(error)
 		hud.show_error(error)
@@ -72,6 +102,24 @@ func replay() -> void:
 	new_battle(_seed)
 
 
+## Every playable battle, as [file name, title]. Those without an objective are only for tests.
+func list_battles() -> Array:
+	var result: Array = []
+	var folder := data_dir.path_join("scenarios")
+	for file in DirAccess.get_files_at(folder):
+		if file.get_extension() != "json":
+			continue
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(file)))
+		if data is Dictionary and data.has("objective"):
+			result.append([file.get_basename(), data.title])
+	return result
+
+
+func choose_battle(file: String) -> void:
+	scenario = file
+	new_battle(int(Time.get_unix_time_from_system()))
+
+
 func _process(delta: float) -> void:
 	if not paused and not state.finished:
 		var events := sim.advance(delta * speed)
@@ -79,6 +127,8 @@ func _process(delta: float) -> void:
 		for event: Dictionary in events:
 			map.show_event(event)
 			hud.log_event(event)
+			if settings.pause_on_events and event.kind in PAUSE_EVENTS:
+				paused = true
 		if state.finished:
 			hud.show_result()
 	_prediction_age += delta
@@ -104,7 +154,8 @@ func update_predictions() -> void:
 func _player_ships() -> Array[int]:
 	var result: Array[int] = []
 	for i in ships.size():
-		if not ships[i].enemy:
+		# Stations take part but cannot be sent anywhere, so they are only selected by clicking.
+		if not ships[i].enemy and ships[i].can_maneuver:
 			result.append(i)
 	return result
 
@@ -171,39 +222,127 @@ func _unhandled_input(event: InputEvent) -> void:
 	if hud.is_blocking():
 		_cancel_drawing()
 		return
-	if event is InputEventMouseButton:
-		_on_mouse_button(event)
-	elif event is InputEventMouseMotion:
-		if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+	if event is InputEventMouseMotion:
+		map.hide_pointer()
+		if settings.is_held("map_pan") and not _drawing:
 			map.pan(event.relative)
 		elif _drawing:
 			_extend_path(event.position)
-	elif event is InputEventKey and event.pressed and not event.echo:
-		_on_key(event)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if event.pressed:
+			map.zoom_at(event.position, ZOOM_STEP)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if event.pressed:
+			map.zoom_at(event.position, 1.0 / ZOOM_STEP)
+	elif (event is InputEventMouseButton or event is InputEventKey) and not event.is_echo():
+		_on_action(settings.action_for(event), event)
 
 
-func _on_mouse_button(event: InputEventMouseButton) -> void:
-	match event.button_index:
-		MOUSE_BUTTON_WHEEL_UP:
-			if event.pressed:
-				map.zoom_at(event.position, 1.15)
-		MOUSE_BUTTON_WHEEL_DOWN:
-			if event.pressed:
-				map.zoom_at(event.position, 1.0 / 1.15)
-		MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				var hit := ship_at(event.position)
-				if hit < 0:
-					focus = -1
-				elif ships[hit].enemy:
-					focus = hit
-				else:
-					select([hit], event.shift_pressed)
-		MOUSE_BUTTON_RIGHT:
-			if event.pressed:
-				_begin_right_click(event.position)
-			elif _drawing:
-				_finish_path(event.position)
+## Does what the player bound to an input. Every action works from any key or mouse button.
+func _on_action(action: String, event: InputEvent) -> void:
+	if action == "map_order":
+		if event.is_pressed():
+			_begin_order(pointer(event))
+		elif _drawing:
+			_finish_path(pointer(event))
+		return
+	if not event.is_pressed():
+		return
+	match action:
+		"map_select", "pointer_select":
+			_select_at(pointer(event), event.shift_pressed or settings.click_adds)
+		"pause":
+			toggle_pause()
+		"slower":
+			change_speed(-1)
+		"faster":
+			change_speed(1)
+		"report":
+			hud.show_report()
+		"hide_panels":
+			hud.toggle_panels()
+		"next_target":
+			cycle_target(1)
+		"previous_target":
+			cycle_target(-1)
+		"engage":
+			if focus >= 0:
+				engage(focus)
+		"close_in":
+			if focus >= 0:
+				close_in()
+		"board":
+			hud.send_party()
+		"orbit":
+			order_orbit()
+		"face":
+			face_pointer(pointer(event))
+		"free_guns":
+			order(func(ship: int) -> String: return sim.set_facing(ship, null))
+		"clear":
+			order(func(ship: int) -> String: return sim.clear_order(ship))
+		"leave":
+			leave()
+		"launch":
+			launch(focus)
+		"recall":
+			order(func(ship: int) -> String: return sim.recall_fighters(ship))
+		"set_course":
+			var hit := ship_at(pointer(event))
+			if hit >= 0 and ships[hit].enemy:
+				engage(hit)
+			elif not selected.is_empty():
+				drawn_path.append(map.to_world(pointer(event)))
+				_give_course(drawn_path.duplicate(), null)
+		"add_waypoint":
+			if not selected.is_empty():
+				drawn_path.append(map.to_world(pointer(event)))
+		"reset_view":
+			map.reset()
+		"zoom_in":
+			map.zoom_at(pointer(event), ZOOM_STEP)
+		"zoom_out":
+			map.zoom_at(pointer(event), 1.0 / ZOOM_STEP)
+		"fleet":
+			select(_player_ships())
+		_:
+			if action.begins_with("ship_"):
+				var number := int(action.trim_prefix("ship_")) - 1
+				var own := _player_ships()
+				if number < own.size():
+					select([own[number]], event.shift_pressed or settings.click_adds)
+
+
+## Where an order points: at the mouse event, or else at the keyboard pointer or the mouse.
+func pointer(event: InputEvent = null) -> Vector2:
+	return event.position if event is InputEventMouseButton else map.pointer()
+
+
+func change_speed(steps: int) -> void:
+	speed = SPEEDS[clampi(SPEEDS.find(speed) + steps, 0, SPEEDS.size() - 1)]
+
+
+## Shows the next enemy that can be seen, so targets can be chosen without pointing.
+func cycle_target(direction: int) -> void:
+	var enemies: Array[int] = []
+	for i in ships.size():
+		if ships[i].enemy and ships[i].status not in ["destroyed", "departed", "not_arrived"]:
+			enemies.append(i)
+	if enemies.is_empty():
+		return
+	var at := enemies.find(focus)
+	focus = enemies[0 if at < 0 else posmod(at + direction, enemies.size())]
+	hud.announce("Target: %s" % hud.describe_ship(focus))
+
+
+func _select_at(screen: Vector2, add: bool) -> void:
+	var hit := ship_at(screen)
+	if hit < 0:
+		focus = -1
+	elif ships[hit].enemy:
+		focus = hit
+	else:
+		select([hit], add)
 
 
 func _cancel_drawing() -> void:
@@ -211,7 +350,14 @@ func _cancel_drawing() -> void:
 	drawn_path = PackedVector2Array()
 
 
-func _begin_right_click(screen: Vector2) -> void:
+## Stops a course being drawn. Returns whether there was one.
+func cancel_course() -> bool:
+	var had_course := not drawn_path.is_empty()
+	_cancel_drawing()
+	return had_course
+
+
+func _begin_order(screen: Vector2) -> void:
 	if selected.is_empty():
 		return
 	var hit := ship_at(screen)
@@ -230,7 +376,6 @@ func _extend_path(screen: Vector2) -> void:
 
 
 func _finish_path(screen: Vector2) -> void:
-	_drawing = false
 	var end := map.to_world(screen)
 	var path := PackedVector2Array([end])
 	var heading: Variant = null
@@ -241,7 +386,11 @@ func _finish_path(screen: Vector2) -> void:
 		# The end of the stroke sets the final facing.
 		if path.size() > 1:
 			heading = (path[-1] - path[-2]).angle()
-	drawn_path = PackedVector2Array()
+	_give_course(path, heading)
+
+
+func _give_course(path: PackedVector2Array, heading: Variant) -> void:
+	_cancel_drawing()
 	# Keep ships in formation instead of stacking them on one point.
 	var center := Vector2.ZERO
 	for ship in selected:
@@ -256,39 +405,19 @@ func _finish_path(screen: Vector2) -> void:
 		return sim.set_course(ship, own_path, heading))
 
 
-func _on_key(event: InputEventKey) -> void:
-	match event.physical_keycode:
-		KEY_SPACE:
-			toggle_pause()
-		KEY_O:
-			order_orbit()
-		KEY_F:
-			face_cursor()
-		KEY_G:
-			order(func(ship: int) -> String: return sim.set_facing(ship, null))
-		KEY_X:
-			order(func(ship: int) -> String: return sim.clear_order(ship))
-		KEY_L:
-			launch(focus)
-		KEY_R:
-			order(func(ship: int) -> String: return sim.recall_fighters(ship))
-		KEY_HOME:
-			map.reset()
-		KEY_QUOTELEFT:
-			select(_player_ships())
-		_:
-			var number := event.physical_keycode - KEY_1
-			var own := _player_ships()
-			if number >= 0 and number < own.size():
-				select([own[number]], event.shift_pressed)
-
-
 func order_orbit() -> void:
 	order(func(ship: int) -> String:
 		return sim.hold_orbit(ship))
 
 
-func face_cursor() -> void:
-	var cursor := map.to_world(map.get_viewport().get_mouse_position())
+func close_in() -> void:
+	var target := focus
 	order(func(ship: int) -> String:
-		return sim.set_facing(ship, (cursor - ships[ship].position).angle()))
+		sim.set_target(ship, -1)
+		return sim.hold_range(ship, target, setup.boarding_range / 2.0))
+
+
+func face_pointer(screen: Vector2) -> void:
+	var goal := map.to_world(screen)
+	order(func(ship: int) -> String:
+		return sim.set_facing(ship, (goal - ships[ship].position).angle()))

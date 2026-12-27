@@ -300,6 +300,8 @@ TEST_CASE("the score runs from -100 to 100 and starts below zero") {
     boarding.duration_seconds = 0.01;
     boarding.max_active_parties = 10;
     for (sim::ShipSetup& ship : scenario.ships) ship.ship_class.boarding_craft = 10;
+    scenario.objective->hold_seconds = 0.01;
+    scenario.objective->hold_radius = 1000.0;
     sim::Battle battle(scenario, sim::Random(1));
     const ShipId from = winner == Side::kPlayer ? kCruiser : kEnemyCruiser;
     for (std::size_t i = 0; i < battle.ships().size(); ++i) {
@@ -323,18 +325,23 @@ TEST_CASE("predicted paths match the course actually flown") {
   CHECK(length(path.back() - battle.ship(kFrigate).motion.position) < 1.0);
 }
 
-TEST_CASE("automated battles reach a conclusion within 20 minutes") {
+TEST_CASE("automated battles take 15 to 20 minutes, and never much longer") {
   const sim::Scenario scenario = station_scenario();
+  constexpr int kBattles = 60;
   double longest = 0.0;
+  double total = 0.0;
   int departed_enemies = 0;
-  for (std::uint64_t seed = 1; seed <= 60; ++seed) {
+  for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
     sim::ScenarioRunner runner(scenario, sim::Random(seed));
     while (!runner.finished()) runner.step();
     longest = std::max(longest, runner.battle().seconds());
+    total += runner.battle().seconds();
     for (const sim::Ship& ship : runner.battle().ships()) {
       if (ship.side == Side::kEnemy && ship.status == ShipStatus::kDeparted) ++departed_enemies;
     }
   }
-  CHECK(longest <= 1200.0);
+  CHECK(total / kBattles >= 900.0);
+  CHECK(total / kBattles <= 1200.0);
+  CHECK(longest <= 1500.0);
   CHECK(departed_enemies == 0);
 }

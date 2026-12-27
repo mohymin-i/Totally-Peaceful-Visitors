@@ -1,0 +1,25 @@
+{
+  "title": "Scheduling Conflict",
+  "briefing": "Two squadrons have booked the same planet. Put every enemy ship out of action.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 },
+    { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
+    { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
+  ],
+  "objective": { "type": "defeat" },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
+      "position": [-190, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate",
+      "position": [-190, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate",
+      "position": [-190, -40], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Rightful Owner", "side": "enemy", "class": "heavy_cruiser",
+      "position": [190, 10], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate",
+      "position": [190, 40], "velocity": [-0.3, 0], "heading_degrees": 180 }
+  ],
+  "script": []
+}
