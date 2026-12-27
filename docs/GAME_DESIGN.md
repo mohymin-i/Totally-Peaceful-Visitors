@@ -30,6 +30,15 @@ All numbers are starting values for tuning, not requirements. Keep them in data 
 
 The central question of every battle is: **"Which ship do I commit, and what do I risk by doing it?"** Boarding is one of the strongest answers: it can win what guns cannot, but it ties up a ship while its boarding parties are at work. Prefer features that make this decision more interesting, and delay or cut features that do not.
 
+### Main menu [Decided]
+
+- **Tutorial:** teaches the player how to play.
+- **Campaign:** the story mode, added in a later milestone. Until then it is shown but cannot be chosen.
+- **Challenges:** separate battles with no story behind them, playable in any order.
+- **Settings:** the same settings as during a battle.
+
+**[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped.
+
 ### Scope [Decided]
 
 - Video game with a single-player story. Multiplayer comes after the story is fleshed out.
@@ -86,6 +95,15 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 The game is entirely muted for now. Do not add sound effects, music, voice, placeholder audio or an audio system. Sound will be designed much later in development.
 
 Because of this, every alert and event must be readable visually. **[Proposed]**
+
+### Accessibility [Proposed]
+
+- No information depends on color alone. Side colors must also stay distinct with common kinds of color blindness, and text must keep a contrast of at least 4.5 to 1.
+- Every action works by keyboard alone, or with one mouse button through buttons on screen, and can be moved to another key or mouse button. No action needs two inputs at once, quick reactions or repeated presses.
+- Text scales from 80% to 200% without being cut off.
+- Decorative motion and flashing can be turned off completely.
+- Controls and messages carry names that screen readers can read. The game itself stays silent.
+- The game never claims to be fully accessible. Tests catch mistakes, but only disabled players can say what works.
 
 ### Visual guidance
 
@@ -183,9 +201,50 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - Objectives count for 50 points, enemy losses for 30 and keeping your own ships for 20. The enemy is scored by the same rules, and the battle score is the difference.
 - A seized ship counts as fully lost, a destroyed one as about half and a disabled one as about a third.
 - A score of 0 is a stalemate.
-- If the objective is taken but every ship is lost, the result depends on how weakened the enemy is, because nobody is left to hold it.
+- If an objective that must be taken is held, but every ship is then lost, the result depends on how weakened the enemy is, because nobody is left to hold it.
 
-**[Proposed]** In that case the objective counts from -50 points against an unhurt enemy fleet to 50 points against one with nothing left working. In between, it follows the hull and value of the enemy ships that still work. Reinforcements count only once they have arrived.
+**[Proposed]** The target must have been held for its full time first, so that dying early never beats getting home. The objective then counts from -50 points against an unhurt enemy fleet to 50 points against one with nothing left working. In between, it follows the hull and value of the enemy ships that still work. Reinforcements count only once they have arrived.
+
+### Objective types
+
+**[Decided]** What counts as meeting the objective depends on its type:
+
+| Type | Met when | Survivors needed |
+|---|---|---|
+| Destroy | The target is destroyed | No |
+| Protect | The target still works when the time is up | No |
+| Defeat | Every enemy ship is out of action | No |
+| Wound | The enemy has lost a set share of its points | No |
+| Take | The target is taken and held | At least one ship |
+
+**[Proposed]**
+
+- Seizing a target also counts as destroying it.
+- A target is taken once it is disabled or seized. It is held by keeping a ship near it for a set time. The clock stops while an enemy ship is near or no friendly ship is.
+- Destroying a target that must be taken fails the objective.
+- Losing every ship after holding a target also fails it, but the score still counts it by how weakened the enemy is. See "Battle score".
+
+### Points
+
+**[Decided]** Points measure the value of a ship. They take into account its health, armament, crew and other qualities.
+
+**[Proposed]**
+
+- Points add up hull, shields, firepower, anti-aircraft batteries, fighters, boarding craft, engines and population, each with its own weight.
+- A ship's points fall as it loses hull, people, fighters and boarding craft. A ship out of action has none.
+- The battle score weighs each ship by its points when undamaged.
+- Population counts for little, so that people aboard stay background.
+
+### Difficulty
+
+**[Decided]** There are five levels, from easy to almost impossible.
+
+**[Proposed]**
+
+- The levels are Easy, Relaxed, Normal, Hard and Almost impossible. Normal is the level that battles are tuned for.
+- Only the enemy commander changes: how fast it thinks, the range it fights at, how it splits power, when it rests ships and how it uses fighters. Ships, numbers and rules stay the same at every level, and both sides follow the same rules, so a loss is never the result of a hidden bonus. The alternative, stronger enemy ships, is easier to tune but would make points and visible stats misleading.
+- Each level says in plain words how the enemy will behave.
+- The player picks a level before a battle and can change it for the next one.
 
 ### Ship populations
 
@@ -784,9 +843,11 @@ Build system, tests, fixed-step loop, command handling, seeded randomness and da
 ### Milestone 1: One fleet battle
 Two or three ships per side, two ship classes, momentum, facing, power, shields, fighter swarms, one planet with distant moons and orbital movement, and basic enemy AI. Include a clear objective and a way to leave. Boarding is a placeholder: send a party, wait, and get a result based on odds. Use placeholder art.
 
-**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Disable the station, then leave with at least one ship. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 4.
+**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Take the station, hold it, then leave with at least one ship. Four more battles cover the other objective types. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 4.
 
-**The battle ends** when every player ship has left, been disabled or been destroyed. The battle score decides the result, so leaving without disabling the station is not automatically a defeat.
+**The battle ends** when every player ship has left, been disabled or been destroyed. The battle score decides the result, so leaving without meeting the objective is not automatically a defeat.
+
+**Tuning [Proposed]:** the station's guns are strong but short-ranged, so raiders do best by luring its guards out and then shelling it from beyond its reach. Absorbing damage drains power faster than a reactor under fire replaces it, so worn ships must rotate out. Automated battles compare these tactics with brute force.
 
 **Done when:** testers want to replay it, and winning takes positioning and rotation rather than just more firepower. If not, fix this before building anything else.
 

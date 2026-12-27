@@ -1,0 +1,29 @@
+{
+  "title": "House Guests",
+  "briefing": "Raiders are on their way to your depot. Keep it working for 12 minutes, then leave whenever you like.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 },
+    { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
+    { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
+  ],
+  "objective": { "type": "protect", "target": "Modest Estate", "until_seconds": 720 },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
+      "position": [-50, 20], "velocity": [0, -0.2], "heading_degrees": 270 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate",
+      "position": [-35, -40], "velocity": [0.17, -0.17], "heading_degrees": 315 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate",
+      "position": [-60, -10], "velocity": [0, -0.2], "heading_degrees": 270 },
+    { "name": "Modest Estate", "side": "player", "class": "supply_station",
+      "position": [-40, 0], "velocity": [0, -0.2738613], "heading_degrees": 270 },
+    { "name": "Rightful Owner", "side": "enemy", "class": "heavy_cruiser",
+      "position": [190, 10], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate",
+      "position": [190, 40], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Late Fee", "side": "enemy", "class": "light_frigate",
+      "position": [190, -20], "velocity": [-0.3, 0], "heading_degrees": 180 }
+  ],
+  "script": []
+}

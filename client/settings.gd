@@ -1,0 +1,235 @@
+class_name Settings
+extends RefCounted
+## Everything a player can adjust, in one place: how the game looks, and which input does what.
+## Applied at once and saved separately from battles. Nothing here changes the rules.
+
+signal changed
+
+## Fixed, so that nobody can lock themselves out of the menus.
+const RESERVED: Array[String] = ["key:%d" % KEY_ESCAPE, "key:%d" % KEY_TAB]
+const DEFAULT_DIFFICULTY := "normal"
+const MIN_TEXT := 0.8
+const MAX_TEXT := 2.0
+## Bigger files are not ours.
+const MAX_FILE_BYTES := 100000
+
+## Orange and blue stay apart with every common kind of color blindness, which red and green do not.
+## The interface tests check that, and the contrast.
+const COLORS: Dictionary = {
+	normal = {player = Color("d08a62"), enemy = Color("5f8fc0"), warning = Color("e8cf6a"),
+			text = Color("e3e2d5"), dim = Color("a3aaa8"), panel = Color("1e2427"),
+			button = Color("2b3236"), hover = Color("333b41"), pressed = Color("6d4542"),
+			edge = Color("7f8a91"), track = Color("2b3033"), space = Color("13171a")},
+	high_contrast = {player = Color("ff9d5c"), enemy = Color("6fb7ff"), warning = Color("ffe45c"),
+			text = Color("ffffff"), dim = Color("e0e0e0"), panel = Color("000000"),
+			button = Color("101010"), hover = Color("303030"), pressed = Color("503000"),
+			edge = Color("ffffff"), track = Color("202020"), space = Color("000000")},
+}
+
+## Every action: what players see, and its default input.
+const ACTIONS: Dictionary = {
+	pause = ["Pause or resume", "key:%d" % KEY_SPACE],
+	slower = ["Slower", "key:%d" % KEY_MINUS],
+	faster = ["Faster", "key:%d" % KEY_EQUAL],
+	report = ["Written report", "key:%d" % KEY_T],
+	help = ["Help and briefing", "key:%d" % KEY_F1],
+	messages = ["Old messages", "key:%d" % KEY_J],
+	hide_panels = ["Hide or show panels", "key:%d" % KEY_H],
+	ship_1 = ["Select ship 1", "key:%d" % KEY_1],
+	ship_2 = ["Select ship 2", "key:%d" % KEY_2],
+	ship_3 = ["Select ship 3", "key:%d" % KEY_3],
+	ship_4 = ["Select ship 4", "key:%d" % KEY_4],
+	ship_5 = ["Select ship 5", "key:%d" % KEY_5],
+	ship_6 = ["Select ship 6", "key:%d" % KEY_6],
+	fleet = ["Select every ship", "key:%d" % KEY_QUOTELEFT],
+	next_target = ["Next enemy", "key:%d" % KEY_E],
+	previous_target = ["Previous enemy", "key:%d" % KEY_Q],
+	engage = ["Engage the enemy shown", "key:%d" % KEY_C],
+	close_in = ["Close in to board", "key:%d" % KEY_V],
+	board = ["Send boarding party", "key:%d" % KEY_B],
+	launch = ["Launch fighters", "key:%d" % KEY_L],
+	recall = ["Recall fighters", "key:%d" % KEY_R],
+	orbit = ["Hold orbit", "key:%d" % KEY_O],
+	face = ["Face the pointer", "key:%d" % KEY_F],
+	free_guns = ["Let the crew aim the ship", "key:%d" % KEY_G],
+	clear = ["Clear orders", "key:%d" % KEY_X],
+	leave = ["Leave battle", "key:%d" % KEY_K],
+	set_course = ["Set course to the pointer", "key:%d" % KEY_M],
+	add_waypoint = ["Add a waypoint at the pointer", "key:%d" % KEY_N],
+	pointer_select = ["Select at the pointer", "key:%d" % KEY_ENTER],
+	pointer_up = ["Pointer up", "key:%d" % KEY_UP],
+	pointer_down = ["Pointer down", "key:%d" % KEY_DOWN],
+	pointer_left = ["Pointer left", "key:%d" % KEY_LEFT],
+	pointer_right = ["Pointer right", "key:%d" % KEY_RIGHT],
+	pan_up = ["Move view up", "key:%d" % KEY_W],
+	pan_down = ["Move view down", "key:%d" % KEY_S],
+	pan_left = ["Move view left", "key:%d" % KEY_A],
+	pan_right = ["Move view right", "key:%d" % KEY_D],
+	zoom_in = ["Zoom in", "key:%d" % KEY_PAGEUP],
+	zoom_out = ["Zoom out", "key:%d" % KEY_PAGEDOWN],
+	reset_view = ["Show the whole battle", "key:%d" % KEY_HOME],
+	map_select = ["Select on the map", "mouse:%d" % MOUSE_BUTTON_LEFT],
+	map_order = ["Order on the map, or drag a course", "mouse:%d" % MOUSE_BUTTON_RIGHT],
+	map_pan = ["Drag the view", "mouse:%d" % MOUSE_BUTTON_MIDDLE],
+}
+
+## Where to save. Tests replace it, so that they never touch a player's settings.
+var path := "user://settings.cfg"
+var text_scale := 1.0
+var high_contrast := false
+var reduce_motion := false
+var reduce_flashing := false
+## Clicking ships adds them to the selection, so Shift never has to be held.
+var click_adds := false
+var pause_on_events := false
+## How well the enemy plays, from data/difficulties.json. Applies from the next battle.
+var difficulty := DEFAULT_DIFFICULTY
+var bindings: Dictionary = {}
+
+
+func _init() -> void:
+	reset_bindings()
+
+
+func color(name: StringName) -> Color:
+	return COLORS["high_contrast" if high_contrast else "normal"][name]
+
+
+## Changes one setting, applies it and saves.
+func change(setting: StringName, value: Variant) -> void:
+	set(setting, value)
+	text_scale = clampf(text_scale, MIN_TEXT, MAX_TEXT)
+	save()
+	changed.emit()
+
+
+# --- Input ---
+
+func reset_bindings() -> void:
+	for action: String in ACTIONS:
+		bindings[action] = ACTIONS[action][1]
+
+
+## Name of an input for storage, such as "key:32", or "" if it cannot be bound. Keys are stored by
+## position, so other keyboard layouts keep the same arrangement.
+static func code_of(event: InputEvent) -> String:
+	if event is InputEventKey:
+		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		return "key:%d" % key if key != KEY_NONE else ""
+	# The wheel always zooms, and moving the pointer is never an input to bind.
+	if event is InputEventMouseButton and event.button_index not in [MOUSE_BUTTON_WHEEL_UP,
+			MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+		return "mouse:%d" % event.button_index
+	return ""
+
+
+func action_for(event: InputEvent) -> String:
+	var code := code_of(event)
+	var action: Variant = bindings.find_key(code) if code != "" else null
+	return action if action != null else ""
+
+
+func is_held(action: String) -> bool:
+	var parts: PackedStringArray = bindings[action].split(":")
+	if parts[0] == "mouse":
+		return Input.is_mouse_button_pressed(int(parts[1]) as MouseButton)
+	return Input.is_physical_key_pressed(int(parts[1]) as Key)
+
+
+## Binds an action. If another action used that input, the two swap, so nothing is ever left
+## without one. Returns the other action, "" if there was none, or "reserved" if refused.
+func rebind(action: String, code: String) -> String:
+	if code == "" or code in RESERVED:
+		return "reserved"
+	var other: Variant = bindings.find_key(code)
+	if other == action:
+		return ""
+	if other != null:
+		bindings[other] = bindings[action]
+	bindings[action] = code
+	save()
+	changed.emit()
+	return other if other != null else ""
+
+
+## What to call the input of an action, using the names on the player's own keyboard.
+func input_name(action: String) -> String:
+	var parts: PackedStringArray = bindings[action].split(":")
+	if parts[0] == "mouse":
+		var names: Dictionary = {MOUSE_BUTTON_LEFT: "Left mouse button",
+				MOUSE_BUTTON_RIGHT: "Right mouse button", MOUSE_BUTTON_MIDDLE: "Middle mouse button"}
+		return names.get(int(parts[1]), "Mouse button %s" % parts[1])
+	var key := int(parts[1]) as Key
+	# Arrows, F1 and the like print nothing, so only their own names make sense.
+	if DisplayServer.get_name() != "headless" and key & KEY_SPECIAL == 0:
+		var printed := DisplayServer.keyboard_get_label_from_physical(key)
+		if printed != KEY_NONE:
+			key = printed
+	return "` (left of 1)" if key == KEY_QUOTELEFT else OS.get_keycode_string(key)
+
+
+# --- Storage ---
+
+func save() -> void:
+	var file := ConfigFile.new()
+	file.set_value("file", "version", 1)
+	for setting: String in ["text_scale", "high_contrast", "reduce_motion", "reduce_flashing",
+			"click_adds", "pause_on_events", "difficulty"]:
+		file.set_value("settings", setting, get(setting))
+	for action: String in bindings:
+		file.set_value("bindings", action, bindings[action])
+	var error := file.save(path)
+	if error != OK:
+		push_warning("Settings could not be saved: %s" % error_string(error))
+
+
+## Reads saved settings. Anything missing or damaged keeps its default. On the first run, follows
+## what the player has already told their computer.
+func load_saved() -> void:
+	var size := FileAccess.get_file_as_bytes(path).size() if FileAccess.file_exists(path) else 0
+	var file := ConfigFile.new()
+	if size == 0 or size > MAX_FILE_BYTES or file.load(path) != OK:
+		# 1 means yes; 0 and -1 mean no and unknown.
+		reduce_motion = DisplayServer.accessibility_should_reduce_animation() == 1
+		reduce_flashing = reduce_motion
+		high_contrast = DisplayServer.accessibility_should_increase_contrast() == 1
+		return
+	for setting: String in ["high_contrast", "reduce_motion", "reduce_flashing", "click_adds",
+			"pause_on_events"]:
+		var value: Variant = file.get_value("settings", setting, get(setting))
+		if value is bool:
+			set(setting, value)
+	# An unknown one is replaced when a battle starts.
+	var saved_difficulty: Variant = file.get_value("settings", "difficulty", difficulty)
+	if saved_difficulty is String:
+		difficulty = saved_difficulty
+	var saved_scale: Variant = file.get_value("settings", "text_scale", 1.0)
+	if saved_scale is float and is_finite(saved_scale):
+		text_scale = clampf(saved_scale, MIN_TEXT, MAX_TEXT)
+	_load_bindings(file)
+
+
+## Takes the saved inputs only if they work as a whole: one valid, unshared input for each action.
+func _load_bindings(file: ConfigFile) -> void:
+	var valid := RegEx.create_from_string("^(key|mouse):[0-9]{1,8}$")
+	var loaded: Dictionary = {}
+	for action: String in ACTIONS:
+		if not file.has_section_key("bindings", action):
+			continue
+		var code: Variant = file.get_value("bindings", action)
+		if code is not String or valid.search(code) == null or code in RESERVED \
+				or loaded.find_key(code) != null:
+			return
+		loaded[action] = code
+	# Actions added since the file was saved. The player may already use their default input, and
+	# that must not cost them the rest of their controls.
+	for action: String in ACTIONS:
+		if action in loaded:
+			continue
+		var code: String = ACTIONS[action][1]
+		var spare: int = KEY_F1
+		while loaded.find_key(code) != null:
+			code = "key:%d" % spare
+			spare += 1
+		loaded[action] = code
+	bindings = loaded

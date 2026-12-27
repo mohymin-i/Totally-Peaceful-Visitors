@@ -1,10 +1,12 @@
 #include "client/extension/battle_sim.hpp"
 
+#include <algorithm>
 #include <array>
 #include <exception>
 #include <godot_cpp/core/class_db.hpp>
 
 #include "sim/fleet/gunnery.hpp"
+#include "sim/fleet/points.hpp"
 
 namespace client {
 namespace {
@@ -50,17 +52,38 @@ String order_name(const sim::Order& order) {
 
 }  // namespace
 
-String BattleSim::start(const String& data_dir, const String& scenario, int64_t seed) {
+String BattleSim::start(const String& data_dir, const String& scenario, int64_t seed,
+                        const String& difficulty) {
   try {
     scenario_ = sim::load_scenario(data_dir.utf8().get_data(), scenario.utf8().get_data());
+    const auto levels = sim::load_difficulties(data_dir.utf8().get_data());
+    const auto level =
+        std::ranges::find(levels, std::string(difficulty.utf8().get_data()), &sim::Difficulty::id);
+    if (level == levels.end()) return "unknown difficulty: " + difficulty;
     runner_.emplace(*scenario_, sim::Random(static_cast<std::uint64_t>(seed)),
-                    sim::PlayerControl::kHuman);
+                    sim::PlayerControl::kHuman, sim::Tactic::kStandard, level->commander);
     constexpr int kMaxTicksPerFrame = 40;
     clock_.emplace(scenario_->rules.tick_seconds, kMaxTicksPerFrame);
   } catch (const std::exception& error) {
     return error.what();
   }
   return "";
+}
+
+Array BattleSim::list_difficulties(const String& data_dir) const {
+  Array result;
+  try {
+    for (const sim::Difficulty& level : sim::load_difficulties(data_dir.utf8().get_data())) {
+      Dictionary entry;
+      entry["id"] = String::utf8(level.id.c_str());
+      entry["name"] = String::utf8(level.name.c_str());
+      entry["description"] = String::utf8(level.description.c_str());
+      result.push_back(entry);
+    }
+  } catch (const std::exception&) {
+    return {};
+  }
+  return result;
 }
 
 Array BattleSim::advance(double seconds) {
@@ -99,11 +122,23 @@ Dictionary BattleSim::get_setup() const {
   }
   setup["bodies"] = bodies;
   setup["anti_aircraft_range"] = rules.fighters.anti_aircraft_range;
-  setup["objective"] =
-      battle.objective() ? static_cast<int64_t>(battle.objective()->index) : int64_t{-1};
+  Dictionary objective;
+  if (battle.objective()) {
+    constexpr std::array kTypes{"destroy", "protect", "defeat", "wound", "take"};
+    objective["type"] = kTypes[static_cast<std::size_t>(battle.objective()->kind)];
+    objective["target"] = battle.objective_target()
+                              ? static_cast<int64_t>(battle.objective_target()->index)
+                              : int64_t{-1};
+    objective["until_seconds"] = battle.objective()->until_seconds;
+    objective["share"] = battle.objective()->share;
+    objective["hold_seconds"] = battle.objective()->hold_seconds;
+    objective["hold_radius"] = battle.objective()->hold_radius;
+  }
+  setup["objective"] = objective;
   setup["boarding_range"] = rules.boarding.range;
   setup["boarding_leash"] = rules.boarding.leash;
   setup["broadside_arc"] = rules.gunnery.broadside_arc;
+  setup["rest_delay_seconds"] = rules.power.rest_delay_seconds;
   setup["bow_arc"] = rules.gunnery.bow_arc;
   return setup;
 }
@@ -114,9 +149,14 @@ Dictionary BattleSim::get_state() const {
   state["seconds"] = battle.seconds();
   state["finished"] = battle.finished();
   state["score"] = battle.score();
-  state["objective_taken"] = battle.objective_taken();
-  state["fleet_lost"] = battle.fleet_lost();
+  constexpr std::array kStatuses{"pending", "met", "failed"};
+  state["objective_status"] = kStatuses[static_cast<std::size_t>(battle.objective_status())];
+  state["target_taken"] = battle.target_taken();
+  state["held_seconds"] = battle.held_seconds();
+  state["contested"] = battle.hold_contested();
+  state["held_without_survivors"] = battle.held_without_survivors();
   state["enemy_weakness"] = battle.enemy_weakness();
+  state["enemy_points_lost"] = battle.points_lost(sim::Side::kEnemy);
   Array parties;
   for (const sim::BoardingParty& party : battle.boarding_parties()) {
     Dictionary entry;
@@ -145,12 +185,17 @@ Dictionary BattleSim::get_state() const {
 }
 
 Array BattleSim::get_ships() const {
+  const sim::Battle& battle = runner_->battle();
   Array ships;
-  for (const sim::Ship& ship : runner_->battle().ships()) {
+  for (std::size_t i = 0; i < battle.ships().size(); ++i) {
+    const sim::Ship& ship = battle.ships()[i];
     Dictionary entry;
     entry["name"] = String::utf8(ship.name.c_str());
     entry["class"] = String::utf8(ship.ship_class.id.c_str());
     entry["length"] = ship.ship_class.length;
+    entry["points"] = battle.points({i});
+    entry["max_points"] = sim::full_points(ship.ship_class, battle.rules().points);
+    entry["population"] = ship.ship_class.population;
     entry["enemy"] = ship.side == sim::Side::kEnemy;
     entry["status"] = status_name(ship.status);
     entry["can_maneuver"] = ship.can_maneuver();
@@ -165,6 +210,8 @@ Array BattleSim::get_ships() const {
     entry["order"] = order_name(ship.order);
     entry["target"] = ship.target ? static_cast<int64_t>(ship.target->index) : int64_t{-1};
     entry["fixed_facing"] = ship.ordered_heading.has_value();
+    const auto* course = std::get_if<sim::CourseOrder>(&ship.order);
+    entry["planned_facing"] = course != nullptr && course->final_heading.has_value();
     entry["boarding_craft"] = ship.boarding_craft;
     entry["fighters"] = ship.fighters;
     entry["max_fighters"] = ship.ship_class.fighters;
@@ -289,7 +336,9 @@ void BattleSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("launch_fighters", "ship", "target", "share"),
                        &BattleSim::launch_fighters);
   ClassDB::bind_method(D_METHOD("recall_fighters", "ship"), &BattleSim::recall_fighters);
-  ClassDB::bind_method(D_METHOD("start", "data_dir", "scenario", "seed"), &BattleSim::start);
+  ClassDB::bind_method(D_METHOD("start", "data_dir", "scenario", "seed", "difficulty"),
+                       &BattleSim::start);
+  ClassDB::bind_method(D_METHOD("list_difficulties", "data_dir"), &BattleSim::list_difficulties);
   ClassDB::bind_method(D_METHOD("advance", "seconds"), &BattleSim::advance);
   ClassDB::bind_method(D_METHOD("get_setup"), &BattleSim::get_setup);
   ClassDB::bind_method(D_METHOD("get_state"), &BattleSim::get_state);

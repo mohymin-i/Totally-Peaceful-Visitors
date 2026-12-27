@@ -6,28 +6,24 @@ Both questions are open. Ask the designer before building either one.
 
 ## 1. Should the first mission be an even fight?
 
-**Suggestion:** add a second enemy frigate from the start in `data/scenarios/supply_station.json`, then rebalance the mission.
+**Suggestion:** probably not needed any more. Decide after playtesting.
 
-**Why:** rotation must matter (Decided), and Milestone 1 is not done until winning takes it. It matters in even fights, but not yet in this mission. The player starts with three ships against two, so pressing the attack is as good as resting or better.
+**Why it was asked:** rotation must matter (Decided), and it did not matter in this mission while the player had three ships against two. It does now. The AI may rest a ship whenever another with working shields holds the line, and shields drain faster.
 
-| Situation | Result |
+| Tactic in the first mission, computer playing both sides | Player wins, of 100 battles |
 |---|---|
-| Three cruisers each, only one side rests worn ships | The resting side won 73% of 300 battles |
-| One cruiser and two frigates each, only one side rests | The resting side won 57% of 300 battles |
-| First mission, computer playing both sides, attacking head-on | The player won 61% of 150 battles |
-| First mission, with the player's frigates getting behind the enemy | The player won over 90% of 150 battles |
+| Lure the guards out and rotate worn ships | 73 |
+| The same, without rotating | 34 |
+| Fight under the station's guns | 5 |
+| Rush the station | 14 |
 
-**Watch out for:**
-
-- `Commander::can_rest` lets the AI rest a ship only if two others hold the line and its side does not have more ships. With three ships, the enemy would start to rotate too.
-- Battles must still end within 20 minutes. The longest is already 19.8.
-- `tests/soak_test.cpp` checks the balance of this mission. Tests refer to ships by their position in the scenario file, so add the new frigate at the end of the list or update them.
+**If it is still too easy:** add a second enemy frigate from the start in `data/scenarios/supply_station.json`. Tests refer to ships by their position in that file, so add it at the end or update them.
 
 ## 2. Should the enemy protect its stern?
 
-**Suggestion:** yes, together with the first change.
+**Suggestion:** yes, at Normal and above.
 
-**Why:** flanking wins almost every time because the enemy does not react to it. The AI never gives a facing order. Ships turn a broadside to their target and ignore anyone behind them.
+**Why:** the enemy does not react to being flanked. Ships turn a broadside to their target and ignore anyone behind them. Only Almost impossible turns its bow to the enemy, and only while pulling back. In `scheduling_conflict`, sending the frigates behind the enemy raised the player's wins from 33 to 51 of 100.
 
 **Watch out for:** positioning must still matter (Decided). The test "getting behind the enemy beats meeting it head-on" must keep passing, though its margin may need to change.
 

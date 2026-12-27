@@ -11,11 +11,14 @@ namespace sim {
 
 enum class PlayerControl { kHuman, kAutomatic };
 
-// Runs a battle together with its scripted commands and AI commanders.
+// Runs a battle together with its scripted commands and AI commanders. `enemy_rules` sets how well
+// the enemy plays; without them it uses the scenario's.
 class ScenarioRunner {
  public:
   ScenarioRunner(const Scenario& scenario, Random random,
-                 PlayerControl control = PlayerControl::kAutomatic);
+                 PlayerControl control = PlayerControl::kAutomatic,
+                 Tactic tactic = Tactic::kStandard,
+                 std::optional<CommanderRules> enemy_rules = std::nullopt);
 
   // True when the battle is over, or when a run without a player reaches its time limit.
   bool finished() const;

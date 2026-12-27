@@ -218,30 +218,28 @@ TEST_CASE("a fleet that rests worn ships beats an equal fleet that does not") {
 }
 
 TEST_CASE("getting behind the enemy beats meeting it head-on") {
-  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
+  // In the open, because around a station the frigates would have to give up luring to flank.
+  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "scheduling_conflict");
+  constexpr int kBattles = 100;
   const auto victories = [&](bool flank) {
     int count = 0;
-    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
-      sim::Battle battle(scenario, sim::Random(seed));
-      const sim::CommanderRules& rules = scenario.rules.commander;
-      sim::Commander raiders(sim::Side::kPlayer, sim::Plan::kRaid, rules);
-      sim::Commander guards(sim::Side::kEnemy, sim::Plan::kGuard, rules);
-      while (!battle.finished()) {
-        raiders.update(battle);
-        guards.update(battle);
+    for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
+      sim::ScenarioRunner runner(scenario, sim::Random(seed));
+      sim::Battle& battle = runner.battle();
+      while (!runner.finished()) {
+        runner.step();
         // The frigates circle behind whatever they were told to fight, at the same range.
         for (const ShipId id : {ShipId{1}, ShipId{2}}) {
           const sim::Ship& ship = battle.ship(id);
-          if (!flank || battle.tick() % 40 != 0 || !ship.active() || !ship.target) continue;
+          if (!flank || battle.tick() % 40 != 1 || !ship.active() || !ship.target) continue;
           const sim::Ship& prey = battle.ship(*ship.target);
-          if (!prey.can_maneuver() || !std::holds_alternative<sim::RangeOrder>(ship.order)) {
+          const auto* order = std::get_if<sim::RangeOrder>(&ship.order);
+          if (!prey.active() || !prey.can_maneuver() || !order || order->target != *ship.target) {
             continue;
           }
-          const double range = ship.ship_class.longest_range() * rules.engage_range_share;
           const sim::Vec2 behind{-std::cos(prey.heading), -std::sin(prey.heading)};
-          battle.submit(sim::SetCourse{id, {prey.motion.position + behind * range}, {}});
+          battle.submit(sim::SetCourse{id, {prey.motion.position + behind * order->range}, {}});
         }
-        battle.step();
       }
       if (battle.score() > 0.0) ++count;
     }
@@ -250,7 +248,37 @@ TEST_CASE("getting behind the enemy beats meeting it head-on") {
   const int head_on = victories(false);
   const int flanking = victories(true);
   CAPTURE(head_on, flanking);
-  CHECK(flanking >= head_on + 6);
+  CHECK(flanking >= head_on + 10);
+}
+
+namespace {
+
+// Average score of automated battles in which the player's side uses `tactic`.
+double mean_score(sim::Tactic tactic) {
+  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
+  constexpr int kBattles = 100;
+  double total = 0.0;
+  for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
+    sim::ScenarioRunner runner(scenario, sim::Random(seed), sim::PlayerControl::kAutomatic, tactic);
+    while (!runner.finished()) runner.step();
+    total += runner.battle().score();
+  }
+  return total / kBattles;
+}
+
+}  // namespace
+
+// Milestone 1 asks that winning takes positioning and rotation. These guard the tuning.
+TEST_CASE("luring guards away beats fighting under the station's guns") {
+  CHECK(mean_score(sim::Tactic::kStandard) > mean_score(sim::Tactic::kBrawl) + 15.0);
+}
+
+TEST_CASE("rushing a station that must be held does not pay") {
+  CHECK(mean_score(sim::Tactic::kRush) < 0.0);
+}
+
+TEST_CASE("rotating worn ships beats fighting on") {
+  CHECK(mean_score(sim::Tactic::kStandard) > mean_score(sim::Tactic::kNoRotation));
 }
 
 TEST_CASE("the first scenario stays winnable but not certain") {
@@ -266,3 +294,45 @@ TEST_CASE("the first scenario stays winnable but not certain") {
   CHECK(victories > 40);
   CHECK(victories < 90);
 }
+
+namespace {
+
+// The enemy keeps its ships and rules at every level, so only better play can make it harder.
+void check_difficulties(const char* scenario_name) {
+  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, scenario_name);
+  constexpr int kBattles = 30;
+  std::vector<double> scores;
+  int victories = 0;  // At the last level.
+  for (const sim::Difficulty& level : sim::load_difficulties(TPV_DATA_DIR)) {
+    double total = 0.0;
+    victories = 0;
+    for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
+      sim::ScenarioRunner runner(scenario, sim::Random(seed), sim::PlayerControl::kAutomatic,
+                                 sim::Tactic::kStandard, level.commander);
+      while (!runner.finished()) runner.step();
+      total += runner.battle().score();
+      victories += runner.battle().score() > 0.0 ? 1 : 0;
+    }
+    scores.push_back(total / kBattles);
+  }
+  CAPTURE(scores, victories);
+  REQUIRE(scores.size() == 5);
+  // Neighboring levels may be close in some battles. Chance decides the rest of this margin.
+  constexpr double kMargin = 8.0;
+  for (std::size_t i = 1; i < scores.size(); ++i) CHECK(scores[i] < scores[i - 1] + kMargin);
+  CHECK(scores.front() > scores[2]);
+  CHECK(scores[2] > scores.back());
+  CHECK(scores.front() > scores.back() + 40.0);
+  CHECK(victories <= kBattles / 5);
+}
+
+}  // namespace
+
+// Separate cases, so that they run in parallel.
+TEST_CASE("difficulties are in order in supply_station") { check_difficulties("supply_station"); }
+TEST_CASE("difficulties are in order in demolition") { check_difficulties("demolition"); }
+TEST_CASE("difficulties are in order in house_guests") { check_difficulties("house_guests"); }
+TEST_CASE("difficulties are in order in scheduling_conflict") {
+  check_difficulties("scheduling_conflict");
+}
+TEST_CASE("difficulties are in order in stern_letter") { check_difficulties("stern_letter"); }

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "sim/fleet/gunnery.hpp"
+#include "sim/fleet/points.hpp"
 
 namespace sim {
 namespace {
@@ -214,6 +215,7 @@ void Battle::step() {
   fire_guns();
   update_fighters();
   update_boarding();
+  update_objective();
   ++tick_;
 }
 
@@ -376,6 +378,12 @@ double Battle::wanted_heading(const Ship& ship) const {
   }
   if (target) {
     const Vec2 to_target = ships_[target->index].motion.position - ship.motion.position;
+    const auto reaches = [&](Arc arc) {
+      return std::ranges::any_of(ship.ship_class.batteries, [&](const Battery& battery) {
+        return battery.arc == arc && length(to_target) <= battery.weapon.range;
+      });
+    };
+    if (!reaches(Arc::kBroadside) && reaches(Arc::kBow)) return angle_of(to_target);
     if (length(to_target) <= ship.ship_class.longest_range()) {
       // Whichever broadside needs the smaller turn.
       const double left = angle_of(to_target) - std::numbers::pi / 2.0;
@@ -567,19 +575,18 @@ void Battle::update_boarding() {
 // --- Results ---
 
 bool Battle::finished() const {
-  return std::ranges::none_of(
-      ships_, [](const Ship& ship) { return ship.side == Side::kPlayer && ship.active(); });
+  return std::ranges::none_of(ships_, [](const Ship& ship) {
+    return ship.side == Side::kPlayer && ship.active() && ship.can_maneuver();
+  });
 }
-
-bool Battle::objective_taken() const { return objective_ && !ships_[objective_->index].active(); }
 
 double Battle::value_lost(Side side) const {
   double total = 0.0;
   double lost = 0.0;
   for (const Ship& ship : ships_) {
-    const bool is_objective = objective_ && id_of(ship) == *objective_;
+    const bool is_objective = objective_target() == id_of(ship);
     if (ship.side != side || is_objective || ship.status == ShipStatus::kNotArrived) continue;
-    const double value = ship.ship_class.score_value;
+    const double value = full_points(ship.ship_class, rules_.points);
     total += value;
     if (ship.status == ShipStatus::kSeized) lost += value * rules_.score.seized;
     if (ship.status == ShipStatus::kDestroyed) lost += value * rules_.score.destroyed;
@@ -590,7 +597,8 @@ double Battle::value_lost(Side side) const {
 
 bool Battle::fleet_lost() const {
   return std::ranges::none_of(ships_, [](const Ship& ship) {
-    return ship.side == Side::kPlayer && (ship.active() || ship.status == ShipStatus::kDeparted);
+    return ship.side == Side::kPlayer && ship.can_maneuver() &&
+           (ship.active() || ship.status == ShipStatus::kDeparted);
   });
 }
 
@@ -598,21 +606,22 @@ double Battle::enemy_weakness() const {
   double total = 0.0;
   double strength = 0.0;
   for (const Ship& ship : ships_) {
-    const bool is_objective = objective_ && id_of(ship) == *objective_;
+    const bool is_objective = objective_target() == id_of(ship);
     if (ship.side != Side::kEnemy || is_objective || ship.status == ShipStatus::kNotArrived) {
       continue;
     }
-    total += ship.ship_class.score_value;
-    if (ship.active()) strength += ship.ship_class.score_value * ship.hull_fraction();
+    const double value = full_points(ship.ship_class, rules_.points);
+    total += value;
+    if (ship.active()) strength += value * ship.hull_fraction();
   }
   return total > 0.0 ? 1.0 - strength / total : 1.0;
 }
 
 double Battle::score() const {
   // Who holds the objective: 1 for the player, -1 for the enemy.
-  double held = objective_taken() ? 1.0 : -1.0;
+  double held = objective_met() ? 1.0 : -1.0;
   // With nobody left to hold it, the enemy's remaining strength decides.
-  if (objective_taken() && fleet_lost()) held = 2.0 * enemy_weakness() - 1.0;
+  if (held_without_survivors()) held = 2.0 * enemy_weakness() - 1.0;
   // Both sides gain from enemy losses and from keeping their own ships. The score is the player's
   // points minus the enemy's, so each loss counts with both weights.
   return rules_.score.objective * held + (rules_.score.enemy_losses + rules_.score.own_losses) *
@@ -673,6 +682,8 @@ std::uint64_t Battle::state_hash() const {
     }
   };
   add(static_cast<std::uint64_t>(tick_));
+  add_number(held_seconds_);
+  add(secured_ ? 1 : 0);
   add(Random(random_).next());
   for (const Ship& ship : ships_) {
     add_vec2(ship.motion.position);

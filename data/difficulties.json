@@ -1,0 +1,63 @@
+[
+  {
+    "id": "easy",
+    "name": "Easy",
+    "description": "They think slowly, crowd in too close, rarely use fighters and almost never rest tired ships.",
+    "commander": {
+      "decision_seconds": 8,
+      "engage_range_share": 0.35,
+      "strike_share": 0.25,
+      "strike_distance": 60,
+      "withdraw_power": 0.05,
+      "fight_shield_share": 0.65
+    }
+  },
+  {
+    "id": "relaxed",
+    "name": "Relaxed",
+    "description": "They fight a little too close and wait too long before resting tired ships.",
+    "commander": {
+      "decision_seconds": 4,
+      "engage_range_share": 0.4,
+      "strike_share": 0.35,
+      "withdraw_power": 0.15
+    }
+  },
+  {
+    "id": "normal",
+    "name": "Normal",
+    "description": "They keep a sensible distance, rest tired ships and hold some fighters back.",
+    "commander": {}
+  },
+  {
+    "id": "hard",
+    "name": "Hard",
+    "description": "They fight from farther out, put more power into their guns and send more fighters.",
+    "commander": {
+      "engage_range_share": 0.65,
+      "strike_share": 0.6,
+      "fight_shield_share": 0.37
+    }
+  },
+  {
+    "id": "almost_impossible",
+    "name": "Almost impossible",
+    "description": "They shoot from as far as their railguns reach, send every fighter, retreat bow first and do not give up.",
+    "commander": {
+      "engage_range_share": 0.95,
+      "siege_range_share": 0.95,
+      "strike_share": 1,
+      "strike_distance": 170,
+      "fight_shield_share": 0.2,
+      "withdraw_shield_share": 1,
+      "guard_stern": true,
+      "withdraw_power": 0.35,
+      "return_power": 0.95,
+      "guard_radius": 130,
+      "lure_reach": 1.15,
+      "leave_hull": 0,
+      "leave_seconds": 1500,
+      "give_up_seconds": 1710
+    }
+  }
+]

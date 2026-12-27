@@ -1,6 +1,6 @@
 {
   "title": "A Courtesy Call",
-  "briefing": "An enemy squadron guards a supply station in orbit. Disable or seize the station, then cross the outer boundary with at least one ship. Their reinforcements arrive after 15 minutes.",
+  "briefing": "An enemy squadron guards a supply station in orbit. Disable or seize the station, keep a ship near it for a minute with no enemy close by, and get at least one ship home. Their reinforcements arrive after 15 minutes.",
   "duration_seconds": 1800,
   "start_scatter": 4,
   "bodies": [
@@ -8,7 +8,7 @@
     { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
     { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
   ],
-  "objective": "Provisional Depot Nine",
+  "objective": { "type": "take", "target": "Provisional Depot Nine", "hold_seconds": 60, "hold_radius": 60 },
   "ships": [
     { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
       "position": [-190, -10], "velocity": [0.3, 0], "heading_degrees": 0 },

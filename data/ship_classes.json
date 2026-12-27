@@ -12,7 +12,7 @@
     "boarding_defense": 0.15,
     "fighters": 48,
     "anti_aircraft": 0.12,
-    "score_value": 3,
+    "population": 2000000,
     "batteries": [
       { "weapon": "railgun", "arc": "broadside", "guns": 4 },
       { "weapon": "railgun", "arc": "bow", "guns": 1 },
@@ -32,7 +32,7 @@
     "boarding_defense": 0,
     "fighters": 12,
     "anti_aircraft": 0.08,
-    "score_value": 1,
+    "population": 300000,
     "batteries": [
       { "weapon": "railgun", "arc": "bow", "guns": 1 },
       { "weapon": "autocannon", "arc": "broadside", "guns": 5 }
@@ -43,17 +43,35 @@
     "max_acceleration": 0,
     "cruise_speed": 0,
     "turn_degrees_per_second": 0,
-    "hull": 600,
-    "power_capacity": 600,
+    "hull": 450,
+    "power_capacity": 250,
     "reactor_output": 1,
-    "shield_rating": 0.95,
+    "shield_rating": 0.8,
     "boarding_craft": 0,
     "boarding_defense": 0.1,
     "fighters": 12,
     "anti_aircraft": 0.15,
-    "score_value": 1,
+    "population": 500000,
     "batteries": [
-      { "weapon": "autocannon", "arc": "all", "guns": 4 }
+      { "weapon": "autocannon", "arc": "all", "guns": 12 }
+    ]
+  },
+  "practice_station": {
+    "length": 6,
+    "max_acceleration": 0,
+    "cruise_speed": 0,
+    "turn_degrees_per_second": 0,
+    "hull": 700,
+    "power_capacity": 300,
+    "reactor_output": 1,
+    "shield_rating": 0.6,
+    "boarding_craft": 0,
+    "boarding_defense": 0,
+    "fighters": 0,
+    "anti_aircraft": 0.03,
+    "population": 40,
+    "batteries": [
+      { "weapon": "autocannon", "arc": "all", "guns": 3 }
     ]
   }
 }

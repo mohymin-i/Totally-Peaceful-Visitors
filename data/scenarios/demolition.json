@@ -1,0 +1,31 @@
+{
+  "title": "Notice of Demolition",
+  "briefing": "An enemy depot has outlived its welcome. Destroy or seize it. Disabling it is not enough. It counts even if nobody comes home, though going home is encouraged. Enemy reinforcements arrive after 15 minutes.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 },
+    { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
+    { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
+  ],
+  "objective": { "type": "destroy", "target": "Interim Depot Four" },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
+      "position": [-190, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate",
+      "position": [-190, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate",
+      "position": [-190, -40], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Interim Depot Four", "side": "enemy", "class": "supply_station",
+      "position": [40, 0], "velocity": [0, 0.2738613], "heading_degrees": 90 },
+    { "name": "Rightful Owner", "side": "enemy", "class": "heavy_cruiser",
+      "position": [55, 15], "velocity": [0, 0.23], "heading_degrees": 90 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate",
+      "position": [35, -35], "velocity": [0.17, 0.17], "heading_degrees": 45 },
+    { "name": "Final Notice", "side": "enemy", "class": "heavy_cruiser",
+      "position": [215, 170], "velocity": [-0.3, -0.2], "heading_degrees": 215, "arrives_at_seconds": 900 },
+    { "name": "Penalty Clause", "side": "enemy", "class": "light_frigate",
+      "position": [225, 145], "velocity": [-0.3, -0.2], "heading_degrees": 215, "arrives_at_seconds": 900 }
+  ],
+  "script": []
+}
