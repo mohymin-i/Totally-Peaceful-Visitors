@@ -37,6 +37,10 @@ var _orders_scroll: ScrollContainer
 ## Every label with its size at normal text scale, and every button that explains its key.
 var _labels: Array[Array] = []
 var _tips: Array[Array] = []
+var _lesson: PanelContainer
+var _lesson_title: Label
+var _lesson_text: Label
+var _lesson_button: Button
 ## The action waiting for a new input on the controls screen, or "".
 var _capturing := ""
 var _used_mouse := false
@@ -88,6 +92,7 @@ func _ready() -> void:
 	theme = _make_theme()
 	_build_layout()
 	_build_top_bar()
+	_build_lesson()
 	_build_fleet_and_log()
 	_build_orders()
 	_build_target()
@@ -132,7 +137,8 @@ func _lay_out() -> void:
 	var orders := minf(680.0 * text, view.x * 0.66)
 	_log_box.custom_minimum_size.x = minf(400.0 * text, view.x - orders - 40.0)
 	_fit(_orders_scroll, orders, view.y * 0.4)
-	var room := view.y - _top.size.y - maxf(_orders_scroll.custom_minimum_size.y,
+	var lesson := _lesson.size.y + 8.0 if _lesson.visible else 0.0
+	var room := view.y - _top.size.y - lesson - maxf(_orders_scroll.custom_minimum_size.y,
 			_log_box.get_combined_minimum_size().y) - 48.0
 	_fit(_left_scroll, side, room)
 	_fit(_right_scroll, side, room)
@@ -206,16 +212,54 @@ func is_blocking() -> bool:
 
 # --- Messages ---
 
+## The first screen.
+func show_menu() -> void:
+	battle.close_battle()
+	_panels.hide()
+	if battle.difficulties.is_empty():
+		show_error("The files in %s are missing or damaged." % battle.data_dir)
+		return
+	_show_overlay("Totally Peaceful Visitors", "We come in peace. Please disregard the railguns.",
+			[["Quit", func() -> void: get_tree().quit()]])
+	for entry: Array in [
+			["Tutorial", "Learn to play, one step at a time.", battle.start_tutorial],
+			["Campaign", "The story. Not ready yet.", Callable()],
+			["Challenges", "Separate battles with no story, in any order.", show_battles],
+			["Settings", "Text size, contrast, motion, controls and more.",
+				show_settings.bind(show_menu)]]:
+		var button := _add_choice(entry[0], entry[2])
+		button.accessibility_description = entry[1]
+		button.disabled = not entry[2].is_valid()
+		if button.disabled:
+			button.focus_mode = Control.FOCUS_NONE
+		var help := _add_label(_overlay_content, 14)
+		help.text = entry[1]
+		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_overlay_content.get_child(0).grab_focus()
+
+
+## Asks first, because a battle cannot be continued later.
+func show_abandon() -> void:
+	_show_overlay("Leave for the main menu?", "This battle ends here and is not saved.",
+			[["Main menu", show_menu], ["Back", show_settings]])
+
+
 func show_briefing() -> void:
+	_panels.show()
+	_refresh_lesson()
 	_log_lines.clear()
 	_log.text = ""
 	_latest.text = ""
 	_rebuild_fleet()
-	_show_overlay(battle.setup.title, "%s\n\n%s" % [battle.setup.briefing, _how_to_play()],
-			[["Begin", func() -> void: battle.paused = false],
-			["Difficulty: %s" % battle.difficulty.name, show_difficulties],
+	var buttons: Array = [["Begin", func() -> void: battle.paused = false],
 			["Settings", show_settings.bind(show_briefing)],
-			["Other battles", show_battles]])
+			["Main menu", show_menu]]
+	var text: String = battle.setup.briefing
+	if battle.tutorial == null:
+		text += "\n\n" + _how_to_play()
+		buttons.insert(1, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
+		buttons.insert(3, ["Challenges", show_battles])
+	_show_overlay(battle.setup.title, text, buttons)
 
 
 func _how_to_play() -> String:
@@ -260,8 +304,10 @@ func show_messages() -> void:
 func show_settings(back := Callable()) -> void:
 	battle.paused = true
 	var close := back if back.is_valid() else func() -> void: pass
-	var buttons: Array = [["Controls", show_controls.bind(back)],
-			["Back" if back.is_valid() else "Close", close]]
+	var buttons: Array = [["Controls", show_controls.bind(back)]]
+	if not back.is_valid():
+		buttons.append(["Main menu", show_abandon])
+	buttons.append(["Back" if back.is_valid() else "Close", close])
 	_show_overlay("Settings", "Changes apply at once and are saved.", buttons)
 	var settings := battle.settings
 	var row := HFlowContainer.new()
@@ -405,16 +451,28 @@ func show_difficulties() -> void:
 		lines.append("%s%s: %s" % [entry.name, " (chosen now)" if entry.id == battle.difficulty.id
 				else "", entry.description])
 		buttons.append([entry.name, func() -> void: battle.choose_difficulty(entry.id)])
-	buttons.append(["Back", show_briefing])
+	buttons.append(["Back", show_battles if battle.setup.is_empty() else show_briefing])
 	_show_overlay("Difficulty", "\n\n".join(lines), buttons)
 
 
+## Separate battles, chosen from the menu.
 func show_battles() -> void:
-	var buttons: Array = []
+	battle.close_battle()
+	_panels.hide()
+	_show_overlay("Challenges", "Play them in any order. Each explains itself before it begins.", [
+			["Difficulty: %s" % battle.difficulty.name, show_difficulties], ["Back", show_menu]])
 	for entry: Array in battle.list_battles():
-		buttons.append([entry[1], func() -> void: battle.choose_battle(entry[0])])
-	buttons.append(["Back", show_briefing])
-	_show_overlay("Choose a battle", "", buttons)
+		_add_choice(entry[1], func() -> void: battle.choose_battle(entry[0]))
+	_overlay_content.get_child(0).grab_focus()
+
+
+## A large button inside a window. Choosing it closes the window.
+func _add_choice(text: String, action: Callable) -> Button:
+	var button := _button(text, func() -> void:
+		_overlay.hide()
+		action.call())
+	_overlay_content.add_child(button)
+	return button
 
 
 func show_result() -> void:
@@ -431,10 +489,21 @@ func show_result() -> void:
 		if ship.status != "not_arrived":
 			lines.append("%s%s: %s, %d of %d points left" % ["◆ " if ship.enemy else "", ship.name,
 					ship.status, roundi(ship.points), roundi(ship.max_points)])
+	if battle.tutorial != null:
+		var is_met: bool = battle.state.objective_status == "met"
+		_show_overlay("Orientation complete" if is_met else "Orientation is over",
+				"That is everything you need. Challenges are the place to practice, and Easy is a "
+				+ "fair place to start." if is_met else "Your ships are gone or home, but the "
+				+ "station was not taken. Try again whenever you like.", [
+			["Challenges", show_battles],
+			["Repeat the tutorial", battle.start_tutorial],
+			["Main menu", show_menu]])
+		return
 	_show_overlay("%s: %+d" % [title, roundi(score)], "\n".join(lines), [
 		["New battle", func() -> void: battle.new_battle(int(Time.get_unix_time_from_system()))],
 		["Replay this one", func() -> void: battle.replay()],
-		["Other battles", show_battles],
+		["Challenges", show_battles],
+		["Main menu", show_menu],
 	])
 
 
@@ -488,7 +557,9 @@ func log_event(event: Dictionary) -> void:
 
 func refresh() -> void:
 	if battle.state.is_empty():
+		_lay_out()
 		return
+	_refresh_lesson()
 	_clock.text = _time(battle.state.seconds)
 	_pause.text = "Resume" if battle.paused else "Pause"
 	for i in _speeds.size():
@@ -582,6 +653,25 @@ func _refresh_fighters() -> void:
 			roundi(aboard), "" if rearming <= 0.0 else ", rearming %ds" % ceili(rearming)]
 	_launch.text = "Launch to stand guard" if battle.focus < 0 \
 			else "Launch at %s" % battle.ships[battle.focus].name
+
+
+func _refresh_lesson() -> void:
+	var tutorial := battle.tutorial
+	_lesson.visible = tutorial != null and not tutorial.is_over()
+	if not _lesson.visible:
+		return
+	var title := tutorial.title()
+	var text := tutorial.text()
+	if tutorial.is_stuck():
+		title = "The station is lost"
+		text = "It was destroyed, so it cannot be taken any more. No harm done. It was insured."
+		_lesson_button.text = "Start again"
+	else:
+		_lesson_button.text = "Next" if tutorial.already_done else "Skip"
+	# Only changes, or screen readers would keep repeating it.
+	if _lesson_title.text != title or _lesson_text.text != text:
+		_lesson_title.text = title
+		_lesson_text.text = text
 
 
 func _refresh_map_panel() -> void:
@@ -686,6 +776,30 @@ func _build_top_bar() -> void:
 	var settings := _button("Settings", func() -> void: show_settings(),
 			"Escape: text size, contrast, motion, controls and more.")
 	row.add_child(settings)
+
+
+## Lessons span the window, so that they stay short even with large text.
+func _build_lesson() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	_lesson = _panel(row, _panels)
+	_panels.move_child(_lesson, 1)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	_lesson_title = _add_label(words, 18)
+	_lesson_text = _add_label(words, 16)
+	for label: Label in [_lesson_title, _lesson_text]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.accessibility_live = DisplayServer.LIVE_POLITE
+	_lesson_button = _button("Skip", func() -> void:
+		if battle.tutorial.is_stuck():
+			battle.start_tutorial()
+		else:
+			battle.tutorial.advance())
+	_lesson_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_lesson_button)
+	_lesson.hide()
 
 
 func _build_fleet_and_log() -> void:

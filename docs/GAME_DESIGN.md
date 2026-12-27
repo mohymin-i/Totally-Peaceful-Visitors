@@ -30,6 +30,15 @@ All numbers are starting values for tuning, not requirements. Keep them in data 
 
 The central question of every battle is: **"Which ship do I commit, and what do I risk by doing it?"** Boarding is one of the strongest answers: it can win what guns cannot, but it ties up a ship while its boarding parties are at work. Prefer features that make this decision more interesting, and delay or cut features that do not.
 
+### Main menu [Decided]
+
+- **Tutorial:** teaches the player how to play.
+- **Campaign:** the story mode, added in a later milestone. Until then it is shown but cannot be chosen.
+- **Challenges:** separate battles with no story behind them, playable in any order.
+- **Settings:** the same settings as during a battle.
+
+**[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped.
+
 ### Scope [Decided]
 
 - Video game with a single-player story. Multiplayer comes after the story is fleshed out.

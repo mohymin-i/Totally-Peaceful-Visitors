@@ -1,0 +1,53 @@
+{
+  "title": "Orientation",
+  "briefing": "A practice station has agreed to be attacked. It shoots back, but not very well. Lessons appear below the top bar and wait for you, so take all the time you need. You can skip any of them.",
+  "duration_seconds": 7200,
+  "start_scatter": 0,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 }
+  ],
+  "objective": { "type": "take", "target": "Consenting Party", "hold_seconds": 30, "hold_radius": 60 },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
+      "position": [-115, -10], "velocity": [0.1, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate",
+      "position": [-115, 25], "velocity": [0.1, 0], "heading_degrees": 0 },
+    { "name": "Consenting Party", "side": "enemy", "class": "practice_station",
+      "position": [60, 0], "velocity": [0, 0.2236068], "heading_degrees": 90 }
+  ],
+  "script": [],
+  "tutorial": [
+    { "title": "Look around", "done": "view",
+      "text": "Orange ships are yours. Blue ones marked ◆ are not. Zoom with the mouse wheel, or {zoom_in} and {zoom_out}. Move the view with {pan_up}, {pan_left}, {pan_down} and {pan_right}. {reset_view} shows everything again. The Map panel on the right has buttons for all of this." },
+    { "title": "Stop time", "done": "paused",
+      "text": "Press {pause} or the Pause button. You can look around and give orders while time is stopped." },
+    { "title": "Start time again", "done": "running",
+      "text": "Press {pause} again, or Resume." },
+    { "title": "Select a ship", "done": "selected", "ship": "Mild Concern",
+      "text": "Select Mild Concern, the smaller ship. Click it on the map, click its card on the left, or press {ship_2}. The shaded areas around a selected ship show where its guns can fire." },
+    { "title": "Set a course", "done": "course",
+      "text": "{map_order} on empty space sends the ship there. Try it somewhere nearby. By keyboard, move the pointer with {pointer_up}, {pointer_down}, {pointer_left} and {pointer_right}, and press {set_course}. With one mouse button, choose Order in the Map panel, then click. Ships are heavy, so they take time to speed up and to stop." },
+    { "title": "Choose where to face", "done": "facing",
+      "text": "Hold {map_order} and drag to draw a path. The end of the stroke sets the direction the ship will face. Or put the pointer somewhere and press {face}, or choose Turn in the Map panel. Most guns fire to the sides, so facing matters." },
+    { "title": "Select everyone", "done": "fleet",
+      "text": "Press {fleet}, or All ships in the Map panel. To add one ship at a time, hold Shift while selecting." },
+    { "title": "Speed up", "done": "fast",
+      "text": "Space is large. Press {faster} or choose 2x or 4x at the top. {slower} slows down again, and pausing always works." },
+    { "title": "Attack", "done": "worn",
+      "text": "Keep both ships selected. {map_order} on the station attacks it. Or press {next_target} to pick it and {engage} to attack. Your ships close in, hold their range and fire. Shields and railguns drain the same power, so watch the Power bars. This lesson ends when one falls below 85%." },
+    { "title": "Rest", "done": "resting",
+      "text": "Power returns {rest_multiplier} times as fast when no enemy can shoot at a ship. Move both ships away from the station until neither card says \"under threat\". In real battles, take turns: one ship rests while another fights." },
+    { "title": "Send fighters", "done": "fighters",
+      "text": "Pick the station with {next_target}, or click it. Then press {launch}, or the Launch button at the bottom. Fighters do steady damage, but they also protect the ship they come from, so sending them away leaves it weaker. {recall} brings them back." },
+    { "title": "Disable the station", "done": "taken",
+      "text": "Attack again until the station's hull reaches zero. Your crews then stop firing. Do not order another attack after that: it would destroy the station, and this mission needs it whole." },
+    { "title": "Come alongside", "done": "alongside",
+      "text": "Select Kind Regards, pick the station, and press {close_in} or Close in to board. The ship moves close and matches speed. Boarding works on ships that are disabled or almost out of power." },
+    { "title": "Send a boarding party", "done": "party",
+      "text": "Press {board}, or the boarding button on the right, which also shows the odds. Stay close until the party reports back. If it fails, you can try again while you have boarding craft." },
+    { "title": "Hold the objective", "done": "met",
+      "text": "The mission is always shown at the top. This one needs a ship to stay near the station for 30 seconds, with no enemy close by." },
+    { "title": "Go home", "done": "left",
+      "text": "A battle ends when all your ships are gone, and those that leave are safe. Select everyone and press {leave}, or Leave battle. They fly out across the dashed boundary. Speeding up time helps." }
+  ]
+}

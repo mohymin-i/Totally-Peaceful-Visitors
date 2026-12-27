@@ -88,13 +88,18 @@ if(BUILD_TESTING)
       add_test(NAME client_import COMMAND ${CMAKE_COMMAND} -DGODOT=${GODOT_EXECUTABLE}
         -DPROJECT=${CMAKE_CURRENT_SOURCE_DIR}/client
         -P ${CMAKE_CURRENT_SOURCE_DIR}/client/tests/import_project.cmake)
-      add_test(NAME client_tests COMMAND ${run_godot} --script res://tests/run_tests.gd)
+      # In parts, so that they can run at the same time.
+      foreach(part 1 2 3)
+        add_test(NAME client_tests_${part} COMMAND ${run_godot}
+          --script res://tests/run_tests.gd -- ${part}/3)
+        list(APPEND client_tests client_tests_${part})
+      endforeach()
       # Godot carries on after a script error, so look for one in the output as well.
-      set_tests_properties(client_import client_tests PROPERTIES
+      set_tests_properties(client_import ${client_tests} PROPERTIES
         TIMEOUT 60 FAIL_REGULAR_EXPRESSION "ERROR:;FAIL:")
       # The first import of a fresh checkout may have to run twice.
       set_tests_properties(client_import PROPERTIES FIXTURES_SETUP client TIMEOUT 180)
-      set_tests_properties(client_tests PROPERTIES FIXTURES_REQUIRED client)
+      set_tests_properties(${client_tests} PROPERTIES FIXTURES_REQUIRED client)
     else()
       message(WARNING "Godot was not found, so the interface will not be tested. "
                       "Set GODOT_EXECUTABLE to its path.")

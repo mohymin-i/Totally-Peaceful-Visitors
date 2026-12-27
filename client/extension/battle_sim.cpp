@@ -206,6 +206,8 @@ Array BattleSim::get_ships() const {
     entry["order"] = order_name(ship.order);
     entry["target"] = ship.target ? static_cast<int64_t>(ship.target->index) : int64_t{-1};
     entry["fixed_facing"] = ship.ordered_heading.has_value();
+    const auto* course = std::get_if<sim::CourseOrder>(&ship.order);
+    entry["planned_facing"] = course != nullptr && course->final_heading.has_value();
     entry["boarding_craft"] = ship.boarding_craft;
     entry["fighters"] = ship.fighters;
     entry["max_fighters"] = ship.ship_class.fighters;

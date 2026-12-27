@@ -44,6 +44,8 @@ func _ready() -> void:
 
 func reset() -> void:
 	_tracers.clear()
+	if battle.setup.is_empty():
+		return
 	var area := Rect2(battle.setup.outline[0], Vector2.ZERO)
 	for point: Vector2 in battle.setup.outline:
 		area = area.expand(point)
@@ -62,6 +64,11 @@ func to_screen(world: Vector2) -> Vector2:
 func to_world(screen: Vector2) -> Vector2:
 	var offset := (screen - get_viewport_rect().size / 2.0) / _zoom
 	return _center + Vector2(offset.x, -offset.y)
+
+
+## Changes whenever the player looks somewhere else.
+func view() -> Array:
+	return [_center, _zoom]
 
 
 func pan(pixels: Vector2) -> void:
@@ -147,9 +154,12 @@ func _color(name: StringName) -> Color:
 
 
 func _draw() -> void:
-	if battle == null or battle.setup.is_empty():
+	if battle == null:
 		return
-	_draw_background()
+	_draw_stars()
+	if battle.setup.is_empty():
+		return
+	_draw_bodies()
 	for ship in battle.selected:
 		_draw_gun_arcs(battle.ships[ship])
 		_draw_prediction(ship)
@@ -180,11 +190,14 @@ func _draw_pointer() -> void:
 		draw_line(_pointer + direction * 6.0, _pointer + direction * 20.0, _color(&"text"), 3.0)
 
 
-func _draw_background() -> void:
+func _draw_stars() -> void:
 	var view := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, view), _color(&"space"))
 	for i in _stars.size():
 		draw_rect(Rect2(_stars[i] * view, Vector2.ONE * (1.0 + i % 2)), Color(_color(&"text"), 0.12 + 0.05 * (i % 4)))
+
+
+func _draw_bodies() -> void:
 	var outline: PackedVector2Array = battle.setup.outline
 	for i in range(0, outline.size(), 2):
 		draw_line(to_screen(outline[i]), to_screen(outline[(i + 1) % outline.size()]),

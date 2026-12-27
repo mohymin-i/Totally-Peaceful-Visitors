@@ -5,6 +5,8 @@ extends Node
 
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0]
 const ZOOM_STEP := 1.15
+## The scenario that teaches the game.
+const TUTORIAL := "tutorial"
 ## Events that pause the battle if the player asks for that.
 const PAUSE_EVENTS: Array[String] = ["arrived", "disabled", "destroyed", "party_won", "party_lost"]
 const PREDICTION_SECONDS := 300.0
@@ -40,6 +42,9 @@ var drawn_path := PackedVector2Array()
 ## "waypoint" or "face".
 var click_mode := "select"
 
+## Lessons for the player, or null outside the tutorial.
+var tutorial: Tutorial
+
 var _drawing := false
 var _draw_start := Vector2.ZERO
 var _prediction_age := 0.0
@@ -62,7 +67,26 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	new_battle(int(Time.get_unix_time_from_system()))
+	hud.show_menu()
+
+
+## Puts the battle away, so that menus have an empty map behind them.
+func close_battle() -> void:
+	paused = true
+	setup = {}
+	state = {}
+	ships = []
+	paths = []
+	selected.clear()
+	focus = -1
+	tutorial = null
+	set_click_mode("select")
+	difficulties = BattleSim.new().list_difficulties(data_dir)
+	difficulty = _find_difficulty()
+
+
+func start_tutorial() -> void:
+	choose_battle(TUTORIAL)
 
 
 func _find_difficulty() -> Dictionary:
@@ -73,10 +97,13 @@ func _find_difficulty() -> Dictionary:
 	return {} if difficulties.is_empty() else difficulties[0]
 
 
-## Starts the same battle again at another difficulty.
+## Starts the same battle again at another difficulty, or from a menu, uses it for the next one.
 func choose_difficulty(id: String) -> void:
 	settings.change(&"difficulty", id)
-	new_battle(_seed)
+	if setup.is_empty():
+		hud.show_battles()
+	else:
+		new_battle(_seed)
 
 
 func new_battle(battle_seed: int) -> void:
@@ -84,6 +111,8 @@ func new_battle(battle_seed: int) -> void:
 	sim = BattleSim.new()
 	difficulties = sim.list_difficulties(data_dir)
 	difficulty = _find_difficulty()
+	if scenario == TUTORIAL and not difficulties.is_empty():
+		difficulty = difficulties[0]  # Lessons should not depend on the player's usual level.
 	var error := sim.start(data_dir, scenario, battle_seed, difficulty.get("id", ""))
 	if error != "":
 		push_error(error)
@@ -99,6 +128,10 @@ func new_battle(battle_seed: int) -> void:
 	_refresh()
 	select([_player_ships()[0]])
 	map.reset()
+	var lessons: Array = _read_scenario(scenario).get("tutorial", [])
+	tutorial = null if lessons.is_empty() else Tutorial.new(self, lessons)
+	if tutorial != null:
+		tutorial.begin()
 	hud.show_briefing()
 
 
@@ -106,15 +139,20 @@ func replay() -> void:
 	new_battle(_seed)
 
 
-## Every playable battle, as [file name, title]. Those without an objective are only for tests.
+func _read_scenario(file: String) -> Dictionary:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(
+			data_dir.path_join("scenarios").path_join(file + ".json")))
+	return data if data is Dictionary else {}
+
+
+## Every challenge, as [file name, title]. Battles without an objective are only for tests.
 func list_battles() -> Array:
 	var result: Array = []
-	var folder := data_dir.path_join("scenarios")
-	for file in DirAccess.get_files_at(folder):
+	for file in DirAccess.get_files_at(data_dir.path_join("scenarios")):
 		if file.get_extension() != "json":
 			continue
-		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(file)))
-		if data is Dictionary and data.has("objective"):
+		var data := _read_scenario(file.get_basename())
+		if data.has("objective") and not data.has("tutorial"):
 			result.append([file.get_basename(), data.title])
 	return result
 
@@ -125,6 +163,10 @@ func choose_battle(file: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if setup.is_empty():
+		map.queue_redraw()
+		hud.refresh()
+		return
 	if not paused and not state.finished:
 		var events := sim.advance(delta * speed)
 		_refresh()
@@ -135,6 +177,8 @@ func _process(delta: float) -> void:
 				paused = true
 		if state.finished:
 			hud.show_result()
+	if tutorial != null:
+		tutorial.update()
 	_prediction_age += delta
 	if _prediction_age > PREDICTION_INTERVAL:
 		update_predictions()

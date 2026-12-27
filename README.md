@@ -77,11 +77,18 @@ godot --path client
 
 The first import can crash on exit because of [a Godot bug](https://github.com/godotengine/godot/issues/111645). If it does, run it again.
 
-The briefing explains the controls and lets you choose one of five difficulties. Balance lives in `data/`, and changes there need no rebuild.
+The game opens on a menu:
+
+- **Tutorial** teaches the game in 16 short lessons, in a real battle against a practice station. Lessons wait for the player and can be skipped.
+- **Campaign** is the story. It is not ready yet.
+- **Challenges** are separate battles with no story, at any of five difficulties.
+- **Settings** covers text size, contrast, motion and controls.
+
+To add a challenge, add a file with an objective to `data/scenarios/`. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
 
 ## Accessibility
 
-Press Escape for the settings, which are saved and apply at once:
+Open the settings from the menu, or press Escape during a battle. They are saved and apply at once:
 
 - Text from 80% to 200%, and a high-contrast mode
 - Reduced motion, and gunfire shown without flashing

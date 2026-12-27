@@ -55,5 +55,23 @@
     "batteries": [
       { "weapon": "autocannon", "arc": "all", "guns": 12 }
     ]
+  },
+  "practice_station": {
+    "length": 6,
+    "max_acceleration": 0,
+    "cruise_speed": 0,
+    "turn_degrees_per_second": 0,
+    "hull": 700,
+    "power_capacity": 300,
+    "reactor_output": 1,
+    "shield_rating": 0.6,
+    "boarding_craft": 0,
+    "boarding_defense": 0,
+    "fighters": 0,
+    "anti_aircraft": 0.03,
+    "population": 40,
+    "batteries": [
+      { "weapon": "autocannon", "arc": "all", "guns": 3 }
+    ]
   }
 }
