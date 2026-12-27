@@ -19,12 +19,15 @@ func _initialize() -> void:
 	create_timer(WATCHDOG_SECONDS).timeout.connect(func() -> void:
 		print("FAIL: tests did not finish in time")
 		quit(1))
-	root.size = Vector2i(1600, 900)
 	battle = (load("res://battle.tscn") as PackedScene).instantiate()
 	battle.settings.path = SETTINGS_PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
 	root.add_child(battle)
 	await process_frame
+	# Without a window, Godot starts with a tiny square one and undoes any earlier change.
+	root.size = Vector2i(1600, 900)
+	await process_frame
+	check(battle.hud.get_viewport_rect().size == Vector2(1600, 900), "tests use a normal window")
 
 	for test: Callable in [test_briefing_and_pause, test_selection, test_drawn_course,
 			test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
@@ -34,7 +37,10 @@ func _initialize() -> void:
 			test_colors_are_distinct, test_contrast, test_text_sizes_fit, test_bindings_are_complete,
 			test_rebinding, test_settings_survive, test_damaged_settings, test_playing_by_keyboard,
 			test_keyboard_focus, test_controls_have_names, test_report, test_calm_effects,
-			test_slow_speed_and_event_pause, test_click_adds, test_difficulties]:
+			test_slow_speed_and_event_pause, test_click_adds, test_difficulties,
+			test_steady_fire, test_map_shapes, test_labels, test_card_numbers, test_messages,
+			test_mouse_only, test_help, test_new_actions_keep_bindings,
+			test_large_text_leaves_room]:
 		print(test.get_method())
 		var started := Time.get_ticks_msec()
 		start_battle()
@@ -131,6 +137,18 @@ func changed_data(changes: Dictionary) -> String:
 	return target
 
 
+func messages() -> String:
+	return "\n".join(battle.hud._log_lines)
+
+
+func press_button(text: String) -> void:
+	for button: Button in battle.hud._panels.find_children("*", "Button", true, false):
+		if button.text == text and button.is_visible_in_tree() and not button.disabled:
+			button.pressed.emit()
+			return
+	check(false, "there is a button called " + text)
+
+
 # --- Tests ---
 
 func test_briefing_and_pause() -> void:
@@ -216,14 +234,14 @@ func test_fighters() -> void:
 	check(battle.state.swarms.size() == 1, "L launches a swarm")
 	check(battle.ships[CRUISER].fighters == 36.0, "a quarter of the fighters left")
 	run_battle(5)
-	check("launches fighters to stand guard" in battle.hud._log.text, "the launch is reported")
+	check("launches fighters to stand guard" in messages(), "the launch is reported")
 	press_key(KEY_R)
 	check(battle.state.swarms[0].returning, "R recalls the swarm")
 	run_battle(30)
 	check(battle.state.swarms.is_empty() and battle.ships[CRUISER].fighters == 48.0,
 			"the fighters land again")
 	press_key(KEY_L)
-	check("rearming" in battle.hud._log.text, "refused orders are explained")
+	check("rearming" in messages(), "refused orders are explained")
 
 
 func test_ship_settings() -> void:
@@ -257,7 +275,7 @@ func test_boarding() -> void:
 	# The enemy may board too, so look for this ship's own party.
 	check(battle.state.parties.any(func(party: Dictionary) -> bool: return party.ship == CRUISER),
 			"a party is aboard")
-	check("sends its regards" in battle.hud._log.text, "the boarding is reported")
+	check("sends its regards" in messages(), "the boarding is reported")
 	run_battle(62)
 	check(battle.ships[ENEMY_FRIGATE].status == "seized", "the ship is seized")
 
@@ -473,7 +491,7 @@ func test_text_sizes_fit() -> void:
 				check(not panels[i].get_global_rect().intersects(panels[j].get_global_rect()),
 						"panels %d and %d do not overlap at %d%%" % [i, j, 100 * scale])
 		for open: Callable in [hud.show_briefing, hud.show_settings, hud.show_controls, hud.show_battles, hud.show_difficulties,
-				hud.show_report, hud.show_result]:
+				hud.show_report, hud.show_result, hud.show_help, hud.show_messages]:
 			open.call()
 			await settle()
 			check(find_clipped(hud._overlay).is_empty(), "%s fits at %d%%: %s" % [open.get_method(),
@@ -566,7 +584,7 @@ func test_playing_by_keyboard() -> void:
 	press_key(KEY_E)
 	press_key(KEY_Q)
 	check(battle.focus == STATION, "in both directions")
-	check("Provisional Depot Nine" in battle.hud._log.text, "and are described")
+	check("Provisional Depot Nine" in messages(), "and are described")
 	press_key(KEY_C)
 	check(battle.ships[CRUISER].order == "range" and battle.ships[CRUISER].target == STATION,
 			"the enemy shown can be engaged")
@@ -626,7 +644,7 @@ func test_controls_have_names() -> void:
 			check(node.text != "" or node.accessibility_name != "", "every button has a name")
 		elif node is Slider or node is ProgressBar:
 			check(node.accessibility_name != "", "every slider and bar has a name")
-	check(battle.hud._log.accessibility_live == DisplayServer.LIVE_POLITE, "messages are spoken")
+	check(battle.hud._latest.accessibility_live == DisplayServer.LIVE_POLITE, "messages are spoken")
 
 
 func test_report() -> void:
@@ -698,3 +716,154 @@ func test_difficulties() -> void:
 	battle.new_battle(5)
 	check(battle.difficulty.id == "normal", "an unknown difficulty falls back to normal")
 	battle.settings.change(&"difficulty", "normal")
+
+
+func test_steady_fire() -> void:
+	battle.settings.change(&"reduce_flashing", true)
+	for speed: float in BattleView.SPEEDS:
+		battle.speed = speed
+		battle.paused = false
+		battle.map._tracers.clear()
+		battle.map.show_event({kind = "salvo", ship = CRUISER, target = STATION, powered = false, hits = 1})
+		battle.map._process(3.0 / speed)  # Autocannons reload in 3 seconds of battle time.
+		check(battle.map._tracers.size() == 1, "fire stays steady at %sx" % speed)
+		battle.map._process(3.0 / speed)
+		check(battle.map._tracers.is_empty(), "and stops soon after the guns at %sx" % speed)
+	battle.settings.change(&"reduce_flashing", false)
+
+
+func test_map_shapes() -> void:
+	for mode: String in Settings.COLORS:
+		var colors: Dictionary = Settings.COLORS[mode]
+		for line: String in ["text", "warning"]:
+			for opacity: float in [BattleMap.ARC_EDGE, BattleMap.STEADY_FIRE]:
+				check(contrast(colors.space.lerp(colors[line], opacity), colors.space) >= 3.0,
+						"%s: %s lines at %s stand out" % [mode, line, opacity])
+		check(contrast(colors.edge, colors.space) >= 3.0, "%s: planets and bars stand out" % mode)
+		check(contrast(colors.edge, colors.track) >= 3.0, "%s: empty bars have an outline" % mode)
+
+
+func test_labels() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 4
+	for round_number in 50:
+		var wanted: Array[Rect2] = []
+		for i in 14:
+			wanted.append(Rect2(random.randf() * 200.0, random.randf() * 60.0, 90, 20))
+		var placed := BattleMap.separate(wanted)
+		check(placed[0] == wanted[0], "the first label stays put")
+		for i in placed.size():
+			for j in i:
+				if placed[i].grow(-0.1).intersects(placed[j]):
+					check(false, "labels %d and %d overlap" % [i, j])
+	var apart: Array[Rect2] = [Rect2(0, 0, 9, 9), Rect2(20, 0, 9, 9)]
+	check(BattleMap.separate(apart) == apart, "labels with room do not move")
+
+
+func test_card_numbers() -> void:
+	battle.hud.refresh()
+	var card: Dictionary = battle.hud._cards[CRUISER]
+	check(card.hull.get_meta("label").text == "Hull 100%", "hull is shown as a number")
+	check(card.fighters.get_meta("label").text == "Fighters 48", "so are fighters")
+	battle.ships[CRUISER].hull = 0.001
+	battle.hud._refresh_card(CRUISER)
+	check(card.hull.get_meta("label").text == "Hull 1%", "a working ship never shows an empty hull")
+
+
+func test_messages() -> void:
+	for i in 12:
+		battle.hud.log_line("Message %d" % i)
+		if i < 10:
+			await process_frame
+	check(battle.hud._latest.text == "Message 10\nMessage 11", "only new messages are spoken")
+	check(battle.hud._log.text.begins_with("Message 5") and "Message 9" in battle.hud._log.text,
+			"recent ones stay on screen")
+	press_key(KEY_J)
+	check(battle.paused and battle.hud._overlay_text.text.begins_with("Message 11")
+			and "Message 0" in battle.hud._overlay_text.text, "all of them can be read again")
+
+
+## Plays with nothing but the left mouse button.
+func test_mouse_only() -> void:
+	press_button("All ships")
+	check(battle.selected.size() == 3, "every ship can be selected")
+	battle.focus = -1
+	press_button("Next enemy")
+	check(battle.focus == STATION, "enemies can be stepped through")
+	click(MOUSE_BUTTON_LEFT, on_screen(CRUISER))
+	press_button("Order")
+	click(MOUSE_BUTTON_LEFT, on_screen(CRUISER) + Vector2(90, 70))
+	check(battle.ships[CRUISER].order == "course", "clicks can set a course")
+	click(MOUSE_BUTTON_LEFT, on_screen(STATION))
+	check(battle.ships[CRUISER].order == "range" and battle.focus == STATION, "or engage")
+	click(MOUSE_BUTTON_LEFT, on_screen(FRIGATE))
+	check(battle.selected == [FRIGATE] and battle.ships[FRIGATE].order == "none",
+			"clicking a ship of your own still selects it")
+	press_button("Waypoints")
+	for offset: Vector2 in [Vector2(80, 60), Vector2(140, 90)]:
+		click(MOUSE_BUTTON_LEFT, on_screen(FRIGATE) + offset)
+	battle.hud.refresh()
+	press_button("Follow 2 waypoints")
+	check(battle.ships[FRIGATE].order == "course" and battle.drawn_path.is_empty(),
+			"waypoints can be placed and followed")
+	press_button("Turn")
+	click(MOUSE_BUTTON_LEFT, on_screen(FRIGATE) + Vector2(0, 90))
+	check(battle.ships[FRIGATE].order == "course", "turning keeps the course")
+	press_button("Select")
+	click(MOUSE_BUTTON_LEFT, on_screen(CRUISER))
+	check(battle.selected == [CRUISER], "and clicks select again")
+	var before := battle.map.to_world(Vector2(800, 450))
+	press_button("Right")
+	check(battle.map.to_world(Vector2(800, 450)).x > before.x, "buttons move the view")
+	press_button("Zoom in")
+	press_button("Show all")
+	check(battle.map.to_world(Vector2(800, 450)).is_equal_approx(before), "and bring it back")
+	press_button("Hide panels")
+	check(not battle.hud._middle.visible, "panels can be hidden")
+	press_button("Show panels")
+	check(battle.hud._middle.visible, "and shown again")
+
+
+func test_help() -> void:
+	battle.hud.log_line("Before")
+	battle.paused = false
+	press_key(KEY_F1)
+	check(battle.paused and battle.setup.briefing in battle.hud._overlay_text.text,
+			"the briefing can be read again")
+	check("Before" in messages(), "without losing messages")
+	battle.settings.change(&"text_scale", 2.0)
+	await settle()
+	press_key(KEY_PAGEDOWN)
+	check(battle.hud._overlay_scroll.scroll_vertical > 0, "long text scrolls by keyboard")
+	press_key(KEY_PAGEUP)
+	check(battle.hud._overlay_scroll.scroll_vertical == 0, "both ways")
+	battle.settings.change(&"text_scale", 1.0)
+	press_overlay_button("Old messages")
+	press_overlay_button("Help")
+	press_key(KEY_ESCAPE)
+	check(not battle.hud.is_blocking(), "Escape closes it")
+
+
+func test_new_actions_keep_bindings() -> void:
+	var file := ConfigFile.new()
+	file.set_value("bindings", "pause", "key:%d" % KEY_F1)
+	file.save(SETTINGS_PATH)
+	var loaded := Settings.new()
+	loaded.path = SETTINGS_PATH
+	loaded.load_saved()
+	check(loaded.bindings.pause == "key:%d" % KEY_F1, "a player's own key wins over a new default")
+	var inputs: Array = loaded.bindings.values()
+	check(inputs.size() == Settings.ACTIONS.size()
+			and inputs.all(func(code: String) -> bool: return inputs.count(code) == 1),
+			"and the new action still gets a key")
+
+
+func test_large_text_leaves_room() -> void:
+	for i in 9:
+		battle.hud.log_line("5:34  Provisional Depot Nine launches fighters toward Kind Regards")
+		await process_frame
+	battle.settings.change(&"text_scale", 2.0)
+	await settle()
+	check(battle.hud._left_scroll.size.y > 300 and battle.hud._right_scroll.size.y > 300,
+			"messages do not crowd out the panels: %s" % battle.hud._left_scroll.size)
+	battle.settings.change(&"text_scale", 1.0)

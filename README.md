@@ -88,7 +88,9 @@ Press Escape for the settings, which are saved and apply at once:
 - Any key or mouse button for any action, and selection without holding Shift
 - An automatic pause when something important happens
 
-The whole game can be played by keyboard, at speeds down to a quarter, and paused at any time. `T` opens a written report of the battle. Your ships are orange and the enemy's are blue, which stay distinct with common kinds of color blindness, and enemies also carry a ◆.
+`F1` shows the briefing and controls again during a battle, and `J` every message so far.
+
+The whole game can be played by keyboard alone, or with a single mouse button through the Map panel, at speeds down to a quarter, and paused at any time. `T` opens a written report of the battle. Your ships are orange and the enemy's are blue, which stay distinct with common kinds of color blindness, and enemies also carry a ◆.
 
 **Known gaps:** controls have names for screen readers, but no one has tried the game with one yet, and the map itself is only described by the report. There is no controller support. No disabled players have tested the game yet.
 
@@ -97,6 +99,7 @@ The whole game can be played by keyboard, at speeds down to a quarter, and pause
 | Path | Contents |
 |---|---|
 | `docs/GAME_DESIGN.md` | The design. Start here |
+| `docs/IDEAS.md` | Suggestions waiting for review |
 | `docs/concepts/` | Concept art for ships, colors and the boarding view |
 | `sim/` | Simulation library, with no graphics or engine code |
 | `data/` | Tuning values and scenarios |

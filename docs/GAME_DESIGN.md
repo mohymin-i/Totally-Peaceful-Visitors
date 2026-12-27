@@ -90,7 +90,7 @@ Because of this, every alert and event must be readable visually. **[Proposed]**
 ### Accessibility [Proposed]
 
 - No information depends on color alone. Side colors must also stay distinct with common kinds of color blindness, and text must keep a contrast of at least 4.5 to 1.
-- Every action works by keyboard alone and can be moved to another key or mouse button. No action needs two inputs at once, quick reactions or repeated presses.
+- Every action works by keyboard alone, or with one mouse button through buttons on screen, and can be moved to another key or mouse button. No action needs two inputs at once, quick reactions or repeated presses.
 - Text scales from 80% to 200% without being cut off.
 - Decorative motion and flashing can be turned off completely.
 - Controls and messages carry names that screen readers can read. The game itself stays silent.

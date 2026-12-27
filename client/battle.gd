@@ -36,6 +36,10 @@ var paths: Array = []
 ## The course being drawn, in simulation units.
 var drawn_path := PackedVector2Array()
 
+## What the select button does on the map, so that one button is enough to play: "select", "order",
+## "waypoint" or "face".
+var click_mode := "select"
+
 var _drawing := false
 var _draw_start := Vector2.ZERO
 var _prediction_age := 0.0
@@ -91,7 +95,7 @@ func new_battle(battle_seed: int) -> void:
 	paused = true
 	speed = 1.0
 	focus = -1
-	_cancel_drawing()
+	set_click_mode("select")
 	_refresh()
 	select([_player_ships()[0]])
 	map.reset()
@@ -240,14 +244,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Does what the player bound to an input. Every action works from any key or mouse button.
 func _on_action(action: String, event: InputEvent) -> void:
-	if action == "map_order":
-		if event.is_pressed():
+	if action == "map_order" or (action == "map_select" and click_mode == "order"):
+		var hit := ship_at(pointer(event))
+		if event.is_pressed() and action == "map_select" and hit >= 0 and not ships[hit].enemy:
+			_select_at(pointer(event), event.shift_pressed or settings.click_adds)
+		elif event.is_pressed():
 			_begin_order(pointer(event))
 		elif _drawing:
 			_finish_path(pointer(event))
 		return
 	if not event.is_pressed():
 		return
+	if action == "map_select" and click_mode == "waypoint":
+		action = "add_waypoint"
+	elif action == "map_select" and click_mode == "face":
+		action = "face"
 	match action:
 		"map_select", "pointer_select":
 			_select_at(pointer(event), event.shift_pressed or settings.click_adds)
@@ -259,6 +270,10 @@ func _on_action(action: String, event: InputEvent) -> void:
 			change_speed(1)
 		"report":
 			hud.show_report()
+		"help":
+			hud.show_help()
+		"messages":
+			hud.show_messages()
 		"hide_panels":
 			hud.toggle_panels()
 		"next_target":
@@ -293,7 +308,7 @@ func _on_action(action: String, event: InputEvent) -> void:
 				engage(hit)
 			elif not selected.is_empty():
 				drawn_path.append(map.to_world(pointer(event)))
-				_give_course(drawn_path.duplicate(), null)
+				follow_waypoints()
 		"add_waypoint":
 			if not selected.is_empty():
 				drawn_path.append(map.to_world(pointer(event)))
@@ -304,7 +319,7 @@ func _on_action(action: String, event: InputEvent) -> void:
 		"zoom_out":
 			map.zoom_at(pointer(event), 1.0 / ZOOM_STEP)
 		"fleet":
-			select(_player_ships())
+			select_all()
 		_:
 			if action.begins_with("ship_"):
 				var number := int(action.trim_prefix("ship_")) - 1
@@ -343,6 +358,20 @@ func _select_at(screen: Vector2, add: bool) -> void:
 		focus = hit
 	else:
 		select([hit], add)
+
+
+func set_click_mode(mode: String) -> void:
+	click_mode = mode
+	_cancel_drawing()
+
+
+func follow_waypoints() -> void:
+	if not drawn_path.is_empty() and not selected.is_empty():
+		_give_course(drawn_path.duplicate(), null)
+
+
+func select_all() -> void:
+	select(_player_ships())
 
 
 func _cancel_drawing() -> void:

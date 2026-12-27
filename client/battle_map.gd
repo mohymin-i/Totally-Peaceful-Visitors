@@ -7,6 +7,9 @@ const METAL := Color("2b3033")
 const POINTER_SPEED := 420.0
 const TRACER_SECONDS := 0.5
 const PAN_SPEED := 600.0
+## Opacity of lines that carry information. The interface tests check their contrast.
+const ARC_EDGE := 0.45
+const STEADY_FIRE := 0.5
 const MIN_SHIP_PIXELS := 30.0
 ## Hull outline seen from above, as shares of ship length: a chisel bow and stepped sides.
 const HULL: Array[Vector2] = [
@@ -27,6 +30,8 @@ var _pointer_shown := false
 var _center := Vector2.ZERO
 var _zoom := 2.4
 var _tracers: Array[Dictionary] = []
+## Text to draw once everything else is in place: position, text, color and size.
+var _labels: Array[Dictionary] = []
 var _stars := PackedVector2Array()
 
 
@@ -95,7 +100,8 @@ func _process(delta: float) -> void:
 			move_pointer(step * POINTER_SPEED * delta)
 	if not battle.paused:
 		for tracer in _tracers:
-			tracer.age += delta
+			# Steady lines must outlast a reload, and reloads follow the speed of the battle.
+			tracer.age += delta * (battle.speed if battle.settings.reduce_flashing else 1.0)
 		_tracers = _tracers.filter(
 				func(tracer: Dictionary) -> bool: return tracer.age < _tracer_seconds(tracer))
 
@@ -112,7 +118,7 @@ func _held_direction(prefix: String) -> Vector2:
 func _tracer_seconds(tracer: Dictionary) -> float:
 	if not battle.settings.reduce_flashing:
 		return TRACER_SECONDS
-	# Longer than any gun takes to reload, so the line does not blink.
+	# Battle time. Longer than any gun takes to reload, so the line does not blink.
 	return 9.0 if tracer.powered else 4.0
 
 
@@ -158,6 +164,11 @@ func _draw() -> void:
 			_draw_ship(i)
 	for swarm: Dictionary in battle.state.swarms:
 		_draw_swarm(swarm)
+	# On the left side, where the fleet arrives. Last, so it makes way for the names of ships.
+	var outline: PackedVector2Array = battle.setup.outline
+	_label(to_screen(outline[outline.size() / 2]) + Vector2(0, -14), "OUTER BOUNDARY",
+			Color(_color(&"warning"), 0.75), 12)
+	_draw_labels()
 	_draw_pointer()
 
 
@@ -178,9 +189,6 @@ func _draw_background() -> void:
 	for i in range(0, outline.size(), 2):
 		draw_line(to_screen(outline[i]), to_screen(outline[(i + 1) % outline.size()]),
 				Color(_color(&"warning"), 0.55), 1.2, true)
-	# Labelled on the left side, where the fleet arrives.
-	_label(to_screen(outline[outline.size() / 2]) + Vector2(0, -14), "OUTER BOUNDARY",
-			Color(_color(&"warning"), 0.75), 12)
 
 	for body: Dictionary in battle.setup.bodies:
 		var middle := to_screen(body.position)
@@ -188,6 +196,7 @@ func _draw_background() -> void:
 		draw_circle(middle, radius, Color("3a4148"), true, -1.0, true)
 		draw_circle(middle + Vector2(-0.12, -0.12) * radius, radius * 0.85, Color("4a525a"),
 				true, -1.0, true)
+		draw_circle(middle, radius, _color(&"edge"), false, 1.5, true)
 		_dashed_circle(middle, float(body.safe_radius) * _zoom, Color(_color(&"dim"), 0.6), 36)
 
 
@@ -210,7 +219,7 @@ func _wedge(middle: Vector2, reach: float, angle: float, half_width: float, colo
 		points.append(middle + Vector2.from_angle(angle + half_width * (i / 12.0 - 1.0)) * reach)
 	draw_colored_polygon(points, color)
 	points.append(middle)
-	draw_polyline(points, Color(color, 0.22), 1.0, true)
+	draw_polyline(points, Color(color, ARC_EDGE), 1.0, true)
 
 
 func _draw_prediction(ship: int) -> void:
@@ -245,7 +254,7 @@ func _draw_tracer(tracer: Dictionary) -> void:
 	var to := to_screen(battle.ships[tracer.target].position)
 	var progress: float = tracer.age / TRACER_SECONDS
 	if battle.settings.reduce_flashing:
-		draw_line(from, to, Color(_color(&"text" if tracer.powered else &"warning"), 0.35), 1.5, true)
+		draw_line(from, to, Color(_color(&"text" if tracer.powered else &"warning"), STEADY_FIRE), 1.5, true)
 		return
 	if battle.settings.reduce_motion:
 		progress = 0.0
@@ -332,7 +341,7 @@ func _draw_ship(index: int) -> void:
 	var below := middle + Vector2(0, reach + 6)
 	if working:
 		_bar(below, ship.hull, color)
-		_bar(below + Vector2(0, 5), ship.power, _color(&"text"))
+		_bar(below + Vector2(0, 6), ship.power, _color(&"text"))
 		_label(below + Vector2(0, 23), ("◆ " if ship.enemy else "") + ship.name, _color(&"text"), 12)
 	else:
 		_label(below + Vector2(0, 8), "%s: %s" % [ship.name, ship.status.to_upper()], _color(&"dim"), 12)
@@ -340,7 +349,8 @@ func _draw_ship(index: int) -> void:
 
 func _bar(middle: Vector2, share: float, color: Color) -> void:
 	var corner := middle - Vector2(20, 0)
-	draw_rect(Rect2(corner, Vector2(40, 3)), METAL)
+	draw_rect(Rect2(corner, Vector2(40, 3)).grow(1.0), _color(&"edge"))
+	draw_rect(Rect2(corner, Vector2(40, 3)), _color(&"track"))
 	draw_rect(Rect2(corner, Vector2(40.0 * clampf(share, 0.0, 1.0), 3)), color)
 
 
@@ -351,11 +361,50 @@ func _dashed_circle(middle: Vector2, radius: float, color: Color, dashes: int) -
 
 
 func _label(at: Vector2, text: String, color: Color, size: int) -> void:
-	var scaled := maxi(14, size) * battle.settings.text_scale
-	var width := 420.0 * battle.settings.text_scale
-	var corner := at - Vector2(width / 2.0, 0)
-	# A dark edge keeps names readable over ships, planets and gunfire.
-	draw_string_outline(ThemeDB.fallback_font, corner, text, HORIZONTAL_ALIGNMENT_CENTER, width,
-			roundi(scaled), 5, _color(&"space"))
-	draw_string(ThemeDB.fallback_font, corner, text, HORIZONTAL_ALIGNMENT_CENTER, width,
-			roundi(scaled), color)
+	_labels.append({at = at, text = text, color = color,
+			size = roundi(maxi(14, size) * battle.settings.text_scale)})
+
+
+## Draws every label, moving those that would cover another one.
+func _draw_labels() -> void:
+	var font := ThemeDB.fallback_font
+	var wanted: Array[Rect2] = []
+	for label in _labels:
+		var area := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size)
+		wanted.append(Rect2(label.at - Vector2(area.x / 2.0, font.get_ascent(label.size)), area))
+	var placed := separate(wanted)
+	for i in _labels.size():
+		var label := _labels[i]
+		if absf(placed[i].position.y - wanted[i].position.y) > 1.5 * wanted[i].size.y:
+			# Far from what it names, so show where it belongs.
+			draw_line(wanted[i].get_center(), placed[i].get_center(), Color(label.color, 0.6), 1.0, true)
+	for i in _labels.size():
+		var label := _labels[i]
+		var start := placed[i].position + Vector2(0, font.get_ascent(label.size))
+		# A dark edge keeps names readable over ships, planets and gunfire.
+		draw_string_outline(font, start, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size, 5,
+				_color(&"space"))
+		draw_string(font, start, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size, label.color)
+	_labels.clear()
+
+
+## Moves each area down or up, as little as possible, until it covers none before it.
+static func separate(wanted: Array[Rect2]) -> Array[Rect2]:
+	var placed: Array[Rect2] = []
+	for area in wanted:
+		var best := area
+		var best_shift := INF
+		var shifts: Array[float] = [0.0]
+		for other in placed:
+			shifts.append(other.end.y - area.position.y)
+			shifts.append(other.position.y - area.end.y)
+		for shift in shifts:
+			var moved := Rect2(area.position + Vector2(0, shift), area.size)
+			# Slightly smaller, so that areas may touch.
+			var is_free := not placed.any(func(other: Rect2) -> bool:
+				return other.intersects(moved.grow(-0.1)))
+			if is_free and absf(shift) < best_shift:
+				best = moved
+				best_shift = absf(shift)
+		placed.append(best)
+	return placed

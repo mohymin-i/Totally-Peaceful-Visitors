@@ -32,6 +32,8 @@ const ACTIONS: Dictionary = {
 	slower = ["Slower", "key:%d" % KEY_MINUS],
 	faster = ["Faster", "key:%d" % KEY_EQUAL],
 	report = ["Written report", "key:%d" % KEY_T],
+	help = ["Help and briefing", "key:%d" % KEY_F1],
+	messages = ["Old messages", "key:%d" % KEY_J],
 	hide_panels = ["Hide or show panels", "key:%d" % KEY_H],
 	ship_1 = ["Select ship 1", "key:%d" % KEY_1],
 	ship_2 = ["Select ship 2", "key:%d" % KEY_2],
@@ -158,7 +160,8 @@ func input_name(action: String) -> String:
 				MOUSE_BUTTON_RIGHT: "Right mouse button", MOUSE_BUTTON_MIDDLE: "Middle mouse button"}
 		return names.get(int(parts[1]), "Mouse button %s" % parts[1])
 	var key := int(parts[1]) as Key
-	if DisplayServer.get_name() != "headless":
+	# Arrows, F1 and the like print nothing, so only their own names make sense.
+	if DisplayServer.get_name() != "headless" and key & KEY_SPECIAL == 0:
 		var printed := DisplayServer.keyboard_get_label_from_physical(key)
 		if printed != KEY_NONE:
 			key = printed
@@ -211,9 +214,22 @@ func _load_bindings(file: ConfigFile) -> void:
 	var valid := RegEx.create_from_string("^(key|mouse):[0-9]{1,8}$")
 	var loaded: Dictionary = {}
 	for action: String in ACTIONS:
-		var code: Variant = file.get_value("bindings", action, ACTIONS[action][1])
+		if not file.has_section_key("bindings", action):
+			continue
+		var code: Variant = file.get_value("bindings", action)
 		if code is not String or valid.search(code) == null or code in RESERVED \
 				or loaded.find_key(code) != null:
 			return
+		loaded[action] = code
+	# Actions added since the file was saved. The player may already use their default input, and
+	# that must not cost them the rest of their controls.
+	for action: String in ACTIONS:
+		if action in loaded:
+			continue
+		var code: String = ACTIONS[action][1]
+		var spare: int = KEY_F1
+		while loaded.find_key(code) != null:
+			code = "key:%d" % spare
+			spare += 1
 		loaded[action] = code
 	bindings = loaded
