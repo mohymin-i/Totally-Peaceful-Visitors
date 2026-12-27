@@ -26,7 +26,10 @@
     "power_per_damage_absorbed": 1.5,
     "shield_restart_power": 0.5,
     "rest_multiplier": 45,
-    "rest_delay_seconds": 20
+    "rest_delay_seconds": 20,
+    "crossfire_angle_degrees": 60,
+    "crossfire_seconds": 10,
+    "crossfire_loss": 0.75
   },
   "stance": {
     "cautious_range_share": 0.9,

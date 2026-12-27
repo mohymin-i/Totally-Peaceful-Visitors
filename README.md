@@ -56,11 +56,11 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 
 | Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
 |---|---|---|---|---|---|
-| `supply_station` | 97 | 91 | 84 | 35 | 0 |
+| `supply_station` | 97 | 91 | 85 | 35 | 0 |
 | `demolition` | 93 | 81 | 37 | 12 | 0 |
-| `house_guests` | 94 | 94 | 90 | 58 | 16 |
-| `scheduling_conflict` | 100 | 100 | 72 | 59 | 0 |
-| `stern_letter` | 75 | 67 | 34 | 9 | 3 |
+| `house_guests` | 96 | 94 | 89 | 57 | 18 |
+| `scheduling_conflict` | 100 | 99 | 77 | 60 | 0 |
+| `stern_letter` | 76 | 69 | 43 | 8 | 3 |
 
 People will do better or worse than the AI, so treat these as a comparison between levels.
 

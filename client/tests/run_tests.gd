@@ -354,6 +354,12 @@ func test_costly_result() -> void:
 	battle.hud.refresh()
 	check("shields down" in battle.hud._target_info.text
 			and "SHIELDS DOWN" in battle.hud._cards[CRUISER].status.text, "collapsed shields are shown")
+	for index in [ENEMY_FRIGATE, CRUISER]:
+		battle.ships[index].shields_down = false
+		battle.ships[index].in_crossfire = true
+	battle.hud.refresh()
+	check("in crossfire" in battle.hud._target_info.text
+			and "IN CROSSFIRE" in battle.hud._cards[CRUISER].status.text, "crossfire is shown")
 	check("engines ruined" in battle.hud._target_info.text, "the target panel shows ruined engines")
 
 

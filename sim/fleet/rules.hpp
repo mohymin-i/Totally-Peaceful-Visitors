@@ -93,6 +93,11 @@ struct PowerRules {
   // Reactor output multiplier once nobody has shot at the ship for `rest_delay_seconds`.
   double rest_multiplier = 0.0;
   double rest_delay_seconds = 0.0;
+  // A ship is in crossfire while guns have fired on it from directions at least `crossfire_angle`
+  // apart within `crossfire_seconds`. Its shields then absorb this much less.
+  double crossfire_angle = 0.0;
+  double crossfire_seconds = 0.0;
+  double crossfire_loss = 0.0;
 };
 
 struct StanceRules {

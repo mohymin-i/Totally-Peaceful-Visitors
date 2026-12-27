@@ -174,6 +174,43 @@ TEST_CASE("the stern is weakest and the bow is strongest") {
   CHECK(damage_at(0.0) < damage_at(90.0));
 }
 
+TEST_CASE("attackers on two sides cause crossfire, which weakens shields") {
+  sim::Scenario scenario = side_by_side(15.0);
+  scenario.start_scatter = 0.0;
+  scenario.objective.reset();
+  sim::ShipSetup attacker = scenario.ships[kCruiser.index];
+  sim::ShipSetup target = scenario.ships[kEnemyFrigate.index];
+  attacker.ship_class.fighters = 0.0;
+  target.ship_class.fighters = 0.0;
+  target.ship_class.batteries.clear();
+  target.ship_class.hull = 1e6;
+  sim::ShipSetup opposite = attacker;
+  opposite.motion.position = target.motion.position * 2.0 - attacker.motion.position;
+
+  scenario.ships = {attacker, target};
+  sim::Battle alone(scenario, sim::Random(1));
+  run_seconds(alone, 30.0);
+  REQUIRE(alone.ship({1}).under_fire);
+  CHECK_FALSE(alone.ship({1}).in_crossfire);
+
+  scenario.ships = {attacker, target, opposite};
+  sim::Battle battle(scenario, sim::Random(1));
+  run_seconds(battle, 30.0);
+  const sim::PowerRules& rules = battle.rules().power;
+  sim::Ship caught = battle.ship({1});
+  REQUIRE(caught.in_crossfire);
+  caught.shields_down = false;
+  sim::Ship free = caught;
+  free.in_crossfire = false;
+  CHECK(shield_absorption(caught, rules) ==
+        Catch::Approx(shield_absorption(free, rules) * (1.0 - rules.crossfire_loss)));
+
+  // It ends once one of them has moved off.
+  battle.submit(sim::HoldRange{{2}, {1}, 400.0});
+  while (battle.ship({1}).in_crossfire && battle.seconds() < 1000.0) battle.step();
+  CHECK_FALSE(battle.ship({1}).in_crossfire);
+}
+
 TEST_CASE("steady ships shoot better, and ships fighting gravity are easier to hit") {
   const sim::Battle battle(side_by_side(15.0), sim::Random(1));
   const sim::Weapon& gun = battle.ship(kCruiser).ship_class.batteries[2].weapon;

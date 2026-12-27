@@ -219,6 +219,7 @@ Array BattleSim::get_ships() const {
     entry["thrust"] = ship.thrust_used;
     entry["under_fire"] = ship.under_fire;
     entry["shields_down"] = ship.shields_down;
+    entry["in_crossfire"] = ship.active() && ship.in_crossfire;
     entry["arrives_at"] = ship.arrives_at_seconds;
     Array batteries;
     for (const sim::Battery& battery : ship.ship_class.batteries) {

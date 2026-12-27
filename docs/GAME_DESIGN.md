@@ -325,6 +325,7 @@ Intended chain: win local fighter control, land squads, take the objective.
 - Power is generated continuously by the reactor, up to a storage limit. It is a battle resource, not a campaign currency.
 - The player splits power between shields and powered guns. Favoring one weakens the other. Favoring shields also makes the same power last longer.
 - Shields hold at full strength while there is power, then collapse. **[Decided]** They return once the ship has half its power again.
+- **Crossfire:** when guns from two or more ships hit from directions at least 60° apart within 10 seconds, the target's shields stop 75% less. It works against both sides and against stations. Fighters do not cause it. **[Decided]**, with the numbers **[Proposed]**.
 - After 20 seconds without being shot at, a ship recovers its power within seconds.
 - Reactor damage lowers generation, so boarding the reactor also weakens shields and powered guns.
 - Engines do not draw from this pool, so low power never strands a ship.

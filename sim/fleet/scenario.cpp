@@ -125,6 +125,9 @@ Rules read_rules(const Json& json) {
   rules.power.shield_restart_power = share(power, "shield_restart_power");
   rules.power.rest_multiplier = positive(power, "rest_multiplier");
   rules.power.rest_delay_seconds = not_negative(power, "rest_delay_seconds");
+  rules.power.crossfire_angle = radians(power, "crossfire_angle_degrees");
+  rules.power.crossfire_seconds = positive(power, "crossfire_seconds");
+  rules.power.crossfire_loss = share(power, "crossfire_loss");
 
   const Json& stance = json.at("stance");
   rules.stance.cautious_range_share = share(stance, "cautious_range_share");

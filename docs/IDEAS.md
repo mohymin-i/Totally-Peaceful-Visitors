@@ -38,7 +38,7 @@ From the accessibility audit of 2026-12-26 unless noted.
 ## Balance
 
 - **Easy and Relaxed** are close in most battles: the automatic player wins 97 of 100 against 91 in `supply_station`. (2026-12-27, from measurements)
-- **Normal is uneven between battles,** from 34 wins of 100 in `stern_letter` to 90 in `house_guests`. Decide whether that is intended. (2026-12-27, from measurements)
+- **Normal is uneven between battles,** from 37 wins of 100 in `demolition` to 89 in `house_guests`. Decide whether that is intended. (2026-12-27, from measurements)
 - **Quiet time.** The first major event comes after 3 to 4 minutes, and the fleet needs about 6 more to get home in `supply_station`. Fleets could start closer, or a decided battle could end early. (2026-12-27, from measurements)
 - **Almost impossible against experts.** An automatic player that copies the enemy's long-range tactics won about 15% in tuning runs, before shields collapsed. Human playtests will show whether the level deserves its name. (2026-12-26, from measurements)
 

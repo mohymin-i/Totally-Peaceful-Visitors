@@ -356,6 +356,8 @@ func _draw_ship(index: int) -> void:
 		_bar(below, ship.hull, color)
 		_bar(below + Vector2(0, 6), ship.power, _color(&"text"))
 		_label(below + Vector2(0, 23), ("◆ " if ship.enemy else "") + ship.name, _color(&"text"), 12)
+		if ship.in_crossfire:
+			_label(below + Vector2(0, 38), "CROSSFIRE", _color(&"warning"), 12)
 	else:
 		_label(below + Vector2(0, 8), "%s: %s" % [ship.name, ship.status.to_upper()], _color(&"dim"), 12)
 

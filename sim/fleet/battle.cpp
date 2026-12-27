@@ -428,6 +428,11 @@ void Battle::update_power() {
     if (!ship.active()) continue;
     ship.quiet_seconds += rules_.tick_seconds;
     ship.under_fire = ship.quiet_seconds < rules_.power.rest_delay_seconds;
+    for (Attack& attack : ship.attacks) attack.seconds_ago += rules_.tick_seconds;
+    std::erase_if(ship.attacks, [&](const Attack& attack) {
+      return attack.seconds_ago > rules_.power.crossfire_seconds;
+    });
+    ship.in_crossfire = caught_in_crossfire(ship, rules_.power);
     const double rate =
         ship.ship_class.reactor_output * (ship.under_fire ? 1.0 : rules_.power.rest_multiplier);
     ship.power = std::min(ship.ship_class.power_capacity, ship.power + rate * rules_.tick_seconds);
@@ -489,6 +494,10 @@ void Battle::fire_guns() {
 
       Ship& target = ships_[target_id->index];
       target.quiet_seconds = 0.0;
+      const ShipId shooter = id_of(ship);
+      std::erase_if(target.attacks, [&](const Attack& attack) { return attack.from == shooter; });
+      target.attacks.push_back(
+          {shooter, angle_of(ship.motion.position - target.motion.position), 0.0});
       const double chance = hit_chance(weapon, ship, target, rules_.gunnery);
       const double damage = hit_damage(weapon, ship, target, rules_.gunnery);
       int hit_count = 0;
@@ -700,6 +709,11 @@ std::uint64_t Battle::state_hash() const {
     add_number(ship.power);
     add(ship.shields_down ? 1 : 0);
     add_number(ship.quiet_seconds);
+    for (const Attack& attack : ship.attacks) {
+      add(attack.from.index);
+      add_number(attack.bearing);
+      add_number(attack.seconds_ago);
+    }
     add_number(ship.shield_share);
     add_number(ship.thrust_used);
     for (const double reload : ship.reloads) add_number(reload);

@@ -284,7 +284,8 @@ func _how_to_play() -> String:
 			+ "Shields hold until it runs out, then collapse. Pull a worn ship back before that, and "
 			+ "let another take the fire: after %d seconds without being shot at, its power returns "
 					% roundi(battle.setup.rest_delay_seconds)
-			+ "quickly.\n\nFighters aboard protect their own ship from swarms and boarders, "
+			+ "quickly.\n\nA ship shot at from two sides is in crossfire, and its shields stop far less. "
+			+ "Surround your target, above all when outgunned.\n\nFighters aboard protect their own ship from swarms and boarders, "
 			+ "so every one you launch leaves it weaker.")
 
 
@@ -435,7 +436,7 @@ func describe_ship(index: int) -> String:
 	return "%s: hull %d%%, power %d%%, %s%s." % [text, roundi(100.0 * ship.hull),
 			roundi(100.0 * ship.power), _where(ship.position),
 			(", shields down" if ship.shields_down else "")
-			+ (", under fire" if ship.under_fire else "")]
+			+ (", in crossfire" if ship.in_crossfire else ", under fire" if ship.under_fire else "")]
 
 
 ## Distance and direction from the first selected ship, or else from the planet.
@@ -643,6 +644,8 @@ func _refresh_card(index: int) -> void:
 		status = ORDER_NAMES[ship.order]
 		if ship.shields_down:
 			status += ", SHIELDS DOWN"
+		elif ship.in_crossfire:
+			status += ", IN CROSSFIRE"
 		elif ship.under_fire:
 			status += ", under fire"
 		elif ship.power < 0.99:
@@ -713,7 +716,8 @@ func _refresh_target() -> void:
 	_target_title.text = "◆ " + ship.name
 	_target_info.text = "%s\n%s    Hull %d%%    Power %d%%\nFighters aboard %d\nPoints %d of %d    Population %.1f million" % [ship["class"].capitalize(),
 			ship.status.capitalize() + (", engines ruined" if ship.engines_lost else "")
-			+ (", shields down" if ship.shields_down and ship.status == "active" else ""),
+			+ (", shields down" if ship.shields_down and ship.status == "active" else "")
+			+ (", in crossfire" if ship.in_crossfire else ""),
 			roundi(100.0 * ship.hull), roundi(100.0 * ship.power),
 			roundi(ship.fighters), roundi(ship.points), roundi(ship.max_points),
 			ship.population / 1e6]

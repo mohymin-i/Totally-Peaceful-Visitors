@@ -20,8 +20,12 @@ HitSide struck_side(const Ship& target, Vec2 shooter, const GunneryRules& rules)
 double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
                   const GunneryRules& rules);
 
+// Whether recent attacks came from directions far enough apart. One ship alone never causes it,
+// however fast it circles.
+bool caught_in_crossfire(const Ship& ship, const PowerRules& rules);
+
 // Share of incoming damage the ship's shields absorb right now. They hold at full strength for as
-// long as there is power, then collapse.
+// long as there is power, then collapse. Crossfire weakens them.
 double shield_absorption(const Ship& ship, const PowerRules& rules);
 
 // Strength of powered guns relative to full power at an even split.

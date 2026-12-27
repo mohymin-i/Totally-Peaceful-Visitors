@@ -217,31 +217,45 @@ TEST_CASE("a fleet that rests worn ships beats an equal fleet that does not") {
   CHECK(wins >= 58);
 }
 
-// KNOWN GAP: positioning must matter (Decided), but this fails, so it is expected to for now. It
-// only passed while a bug let ships fly far above their top speed. See docs/NEXT_SESSION.md. Once
-// flanking pays off, this reports an error: remove the tag then.
-TEST_CASE("getting behind the enemy beats meeting it head-on", "[!shouldfail]") {
-  // In the open, because around a station the frigates would have to give up luring to flank.
-  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "scheduling_conflict");
+TEST_CASE("catching a stronger fleet in crossfire beats meeting it head-on") {
+  // Positioning must matter. It pays most when outgunned: with more ships, head-on works as well.
+  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "stern_letter");
   constexpr int kBattles = 100;
-  const auto victories = [&](bool flank) {
+  constexpr double kSwingRange = 110.0;
+  const auto victories = [&](bool pincer) {
     int count = 0;
     for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
       sim::ScenarioRunner runner(scenario, sim::Random(seed));
       sim::Battle& battle = runner.battle();
       while (!runner.finished()) {
         runner.step();
-        // The frigates circle behind whatever they were told to fight, at the same range.
+        const sim::Ship& cruiser = battle.ship({0});
+        if (!pincer || battle.tick() % 40 != 1 || !cruiser.active()) continue;
+        // The frigates keep to their own side of whatever they fight, far enough around it from
+        // the cruiser for crossfire. They stay wide until they are nearly there.
         for (const ShipId id : {ShipId{1}, ShipId{2}}) {
           const sim::Ship& ship = battle.ship(id);
-          if (!flank || battle.tick() % 40 != 1 || !ship.active() || !ship.target) continue;
+          if (!ship.active() || !ship.target) continue;
           const sim::Ship& prey = battle.ship(*ship.target);
           const auto* order = std::get_if<sim::RangeOrder>(&ship.order);
-          if (!prey.active() || !prey.can_maneuver() || !order || order->target != *ship.target) {
+          if (!prey.active() || !prey.can_maneuver() || prey.target == id || !order ||
+              order->target != *ship.target) {
             continue;
           }
-          const sim::Vec2 behind{-std::cos(prey.heading), -std::sin(prey.heading)};
-          battle.submit(sim::SetCourse{id, {prey.motion.position + behind * order->range}, {}});
+          const sim::Vec2 offset = ship.motion.position - prey.motion.position;
+          const double bearing = sim::angle_of(offset);
+          const double cruiser_bearing =
+              sim::angle_of(cruiser.motion.position - prey.motion.position);
+          const double apart = sim::angle_difference(cruiser_bearing, bearing);
+          const double wanted =
+              std::max(std::abs(apart), battle.rules().power.crossfire_angle + 0.25);
+          const double left = std::copysign(wanted, apart) - apart;
+          const double range = std::abs(left) > 1.0
+                                   ? std::max(order->range, std::min(length(offset), kSwingRange))
+                                   : order->range;
+          const double next = bearing + std::clamp(left, -0.6, 0.6);
+          const sim::Vec2 direction{std::cos(next), std::sin(next)};
+          battle.submit(sim::SetCourse{id, {prey.motion.position + direction * range}, {}});
         }
       }
       if (battle.score() > 0.0) ++count;
@@ -249,9 +263,9 @@ TEST_CASE("getting behind the enemy beats meeting it head-on", "[!shouldfail]") 
     return count;
   };
   const int head_on = victories(false);
-  const int flanking = victories(true);
-  CAPTURE(head_on, flanking);
-  CHECK(flanking >= head_on + 10);
+  const int surrounding = victories(true);
+  CAPTURE(head_on, surrounding);
+  CHECK(surrounding >= head_on + 10);
 }
 
 namespace {
@@ -304,19 +318,23 @@ namespace {
 void check_difficulties(const char* scenario_name) {
   const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, scenario_name);
   constexpr int kBattles = 30;
+  // More, because a limit on rare wins needs a larger sample than an average score.
+  constexpr int kHardestBattles = 100;
   std::vector<double> scores;
   int victories = 0;  // At the last level.
-  for (const sim::Difficulty& level : sim::load_difficulties(TPV_DATA_DIR)) {
+  const auto levels = sim::load_difficulties(TPV_DATA_DIR);
+  for (const sim::Difficulty& level : levels) {
+    const int battles = &level == &levels.back() ? kHardestBattles : kBattles;
     double total = 0.0;
     victories = 0;
-    for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
+    for (std::uint64_t seed = 1; seed <= static_cast<std::uint64_t>(battles); ++seed) {
       sim::ScenarioRunner runner(scenario, sim::Random(seed), sim::PlayerControl::kAutomatic,
                                  sim::Tactic::kStandard, level.commander);
       while (!runner.finished()) runner.step();
       total += runner.battle().score();
       victories += runner.battle().score() > 0.0 ? 1 : 0;
     }
-    scores.push_back(total / kBattles);
+    scores.push_back(total / battles);
   }
   CAPTURE(scores, victories);
   REQUIRE(scores.size() == 5);
@@ -326,7 +344,7 @@ void check_difficulties(const char* scenario_name) {
   CHECK(scores.front() > scores[2]);
   CHECK(scores[2] > scores.back());
   CHECK(scores.front() > scores.back() + 40.0);
-  CHECK(victories <= kBattles / 5);
+  CHECK(victories <= kHardestBattles / 5);
 }
 
 }  // namespace

@@ -60,10 +60,20 @@ double hit_damage(const Weapon& weapon, const Ship& shooter, const Ship& target,
   return weapon.damage * range_factor * power_factor * facing_factor;
 }
 
+bool caught_in_crossfire(const Ship& ship, const PowerRules& rules) {
+  for (const Attack& a : ship.attacks) {
+    for (const Attack& b : ship.attacks) {
+      if (std::abs(angle_difference(a.bearing, b.bearing)) >= rules.crossfire_angle) return true;
+    }
+  }
+  return false;
+}
+
 double shield_absorption(const Ship& ship, const PowerRules& rules) {
   if (!ship.active() || ship.shields_down) return 0.0;
   const double strength = 2.0 * ship.shield_share;
-  return std::min(rules.max_absorption, ship.ship_class.shield_rating * strength);
+  const double weakening = ship.in_crossfire ? 1.0 - rules.crossfire_loss : 1.0;
+  return weakening * std::min(rules.max_absorption, ship.ship_class.shield_rating * strength);
 }
 
 double powered_gun_strength(const Ship& ship) {

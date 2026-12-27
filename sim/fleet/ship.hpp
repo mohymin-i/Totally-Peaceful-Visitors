@@ -38,6 +38,13 @@ struct CrashOrder {
 // No order means the ship acts on its stance.
 using Order = std::variant<std::monostate, CourseOrder, RangeOrder, OrbitOrder, CrashOrder>;
 
+// The latest shots from one enemy ship.
+struct Attack {
+  ShipId from;
+  double bearing = 0.0;  // From the target toward the shooter.
+  double seconds_ago = 0.0;
+};
+
 struct Ship {
   std::string name;
   Side side = Side::kPlayer;
@@ -78,6 +85,9 @@ struct Ship {
   double quiet_seconds = 1e9;
   // Whether that was too recent for the ship to rest.
   bool under_fire = false;
+  // Who fired guns at the ship lately, and whether that puts it in crossfire.
+  std::vector<Attack> attacks;
+  bool in_crossfire = false;
 
   bool active() const { return status == ShipStatus::kActive; }
   // Whether someone aboard can steer: its own crew, or a prize crew if the engines still work.
