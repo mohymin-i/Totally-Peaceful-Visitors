@@ -85,6 +85,8 @@ var pause_on_events := false
 ## How well the enemy plays, from data/difficulties.json. Applies from the next battle.
 var difficulty := DEFAULT_DIFFICULTY
 var bindings: Dictionary = {}
+## Best score of each challenge at each difficulty, by "scenario/difficulty".
+var best_scores: Dictionary = {}
 
 
 func _init() -> void:
@@ -101,6 +103,18 @@ func change(setting: StringName, value: Variant) -> void:
 	text_scale = clampf(text_scale, MIN_TEXT, MAX_TEXT)
 	save()
 	changed.emit()
+
+
+## The best score so far, or NAN if there is none.
+func best_score(scenario: String, level: String) -> float:
+	return best_scores.get("%s/%s" % [scenario, level], NAN)
+
+
+func record_score(scenario: String, level: String, score: float) -> void:
+	var best := best_score(scenario, level)
+	if is_nan(best) or score > best:
+		best_scores["%s/%s" % [scenario, level]] = score
+		save()
 
 
 # --- Input ---
@@ -178,6 +192,8 @@ func save() -> void:
 		file.set_value("settings", setting, get(setting))
 	for action: String in bindings:
 		file.set_value("bindings", action, bindings[action])
+	for challenge: String in best_scores:
+		file.set_value("best_scores", challenge, best_scores[challenge])
 	var error := file.save(path)
 	if error != OK:
 		push_warning("Settings could not be saved: %s" % error_string(error))
@@ -206,6 +222,11 @@ func load_saved() -> void:
 	var saved_scale: Variant = file.get_value("settings", "text_scale", 1.0)
 	if saved_scale is float and is_finite(saved_scale):
 		text_scale = clampf(saved_scale, MIN_TEXT, MAX_TEXT)
+	if file.has_section("best_scores"):
+		for challenge: String in file.get_section_keys("best_scores"):
+			var score: Variant = file.get_value("best_scores", challenge)
+			if score is float and is_finite(score) and absf(score) <= 100.0:
+				best_scores[challenge] = score
 	_load_bindings(file)
 
 

@@ -2,7 +2,7 @@
   "heavy_cruiser": {
     "length": 5,
     "max_acceleration": 0.018,
-    "cruise_speed": 0.45,
+    "cruise_speed": 0.72,
     "turn_degrees_per_second": 3,
     "hull": 900,
     "power_capacity": 750,
@@ -22,7 +22,7 @@
   "light_frigate": {
     "length": 3,
     "max_acceleration": 0.04,
-    "cruise_speed": 0.7,
+    "cruise_speed": 1.12,
     "turn_degrees_per_second": 8,
     "hull": 350,
     "power_capacity": 330,
@@ -43,10 +43,10 @@
     "max_acceleration": 0,
     "cruise_speed": 0,
     "turn_degrees_per_second": 0,
-    "hull": 450,
-    "power_capacity": 250,
+    "hull": 600,
+    "power_capacity": 450,
     "reactor_output": 1,
-    "shield_rating": 0.8,
+    "shield_rating": 0.9,
     "boarding_craft": 0,
     "boarding_defense": 0.1,
     "fighters": 12,
@@ -61,7 +61,7 @@
     "max_acceleration": 0,
     "cruise_speed": 0,
     "turn_degrees_per_second": 0,
-    "hull": 700,
+    "hull": 1100,
     "power_capacity": 300,
     "reactor_output": 1,
     "shield_rating": 0.6,
@@ -71,7 +71,7 @@
     "anti_aircraft": 0.03,
     "population": 40,
     "batteries": [
-      { "weapon": "autocannon", "arc": "all", "guns": 3 }
+      { "weapon": "autocannon", "arc": "all", "guns": 4 }
     ]
   }
 }

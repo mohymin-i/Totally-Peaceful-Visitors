@@ -181,3 +181,38 @@ TEST_CASE("the hardest enemies keep their bow toward danger while pulling back")
   CHECK(bow_first_share(true) > 0.8);
   CHECK(bow_first_share(false) < 0.5);
 }
+
+TEST_CASE("ships that hold their range from each other never speed up without end or leave") {
+  // As a person might play: every ship is told to engage the same enemy, and left to it.
+  for (const char* name : {"supply_station", "scheduling_conflict", "stern_letter"}) {
+    const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, name);
+    for (std::uint64_t seed = 1; seed <= 15; ++seed) {
+      for (const double range : {30.0, 50.0, 80.0}) {
+        CAPTURE(name, seed, range);
+        sim::ScenarioRunner runner(scenario, sim::Random(seed), sim::PlayerControl::kHuman);
+        sim::Battle& battle = runner.battle();
+        ShipId prey{0};
+        while (battle.ship(prey).side == sim::Side::kPlayer || !battle.ship(prey).can_maneuver()) {
+          ++prey.index;
+        }
+        for (const ShipId id : {ShipId{0}, ShipId{1}, ShipId{2}}) {
+          REQUIRE(battle.submit(sim::HoldRange{id, prey, range}) == CommandResult::kAccepted);
+        }
+        double fastest = 0.0;  // At multiples of the ship's cruise speed.
+        bool left = false;
+        while (!runner.finished() && battle.seconds() < 800.0) {
+          runner.step();
+          left = left || happened(battle, EventKind::kDeparted);
+          for (const sim::Ship& ship : battle.ships()) {
+            if (!ship.active() || !ship.can_maneuver()) continue;
+            fastest =
+                std::max(fastest, length(ship.motion.velocity) / ship.ship_class.cruise_speed);
+          }
+        }
+        CHECK_FALSE(left);
+        // Gravity adds a little, and catching a drifting wreck takes some of its speed as well.
+        CHECK(fastest < 2.0);
+      }
+    }
+  }
+}

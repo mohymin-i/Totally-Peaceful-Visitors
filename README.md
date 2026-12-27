@@ -56,11 +56,11 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 
 | Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
 |---|---|---|---|---|---|
-| `supply_station` | 81 | 78 | 73 | 34 | 1 |
-| `demolition` | 77 | 75 | 61 | 18 | 1 |
-| `house_guests` | 77 | 73 | 55 | 24 | 2 |
-| `scheduling_conflict` | 75 | 71 | 33 | 18 | 18 |
-| `stern_letter` | 75 | 48 | 32 | 2 | 0 |
+| `supply_station` | 97 | 91 | 84 | 35 | 0 |
+| `demolition` | 93 | 81 | 37 | 12 | 0 |
+| `house_guests` | 94 | 94 | 90 | 58 | 16 |
+| `scheduling_conflict` | 100 | 100 | 72 | 59 | 0 |
+| `stern_letter` | 75 | 67 | 34 | 9 | 3 |
 
 People will do better or worse than the AI, so treat these as a comparison between levels.
 
@@ -84,7 +84,7 @@ The game opens on a menu:
 - **Challenges** are separate battles with no story, at any of five difficulties.
 - **Settings** covers text size, contrast, motion and controls.
 
-To add a challenge, add a file with an objective to `data/scenarios/`. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
+To add a challenge, add a file with an objective to `data/scenarios/`. Its `goal` is the line shown in the list, and `menu_order` its place there. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
 
 ## Accessibility
 

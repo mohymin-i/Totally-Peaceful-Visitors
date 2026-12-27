@@ -34,7 +34,7 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 
 - **Tutorial:** teaches the player how to play.
 - **Campaign:** the story mode, added in a later milestone. Until then it is shown but cannot be chosen.
-- **Challenges:** separate battles with no story behind them, playable in any order.
+- **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. **[Proposed]**
 - **Settings:** the same settings as during a battle.
 
 **[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped.
@@ -549,6 +549,7 @@ Unit concepts are **[Decided]**. Roles are **[Proposed]**.
 
 - Simulate movement on a 2D plane. Visuals may be 3D.
 - Ships keep their momentum. There is no drag in open space.
+- Flight computers never aim for more than cruise speed when following a ship that can react, or two ships could speed each other up without end.
 - Heavier ships accelerate and turn more slowly.
 - Gravity affects ships, missiles, projectiles and debris.
 - A flight computer handles routine corrections. The player gives destinations and maneuvers, not individual thruster inputs.

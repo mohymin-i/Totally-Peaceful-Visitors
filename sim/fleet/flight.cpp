@@ -88,7 +88,7 @@ Vec2 safe_goal(Vec2 goal, std::span<const Body> bodies, const FlightRules& rules
 }
 
 Vec2 fly_to(const Flyer& flyer, Vec2 goal, Vec2 goal_velocity, bool brake,
-            std::span<const Body> bodies, const FlightRules& rules) {
+            std::span<const Body> bodies, const FlightRules& rules, double top_speed) {
   const Vec2 position = flyer.motion.position;
   Vec2 wanted_velocity;
   if (const Body* obstacle = find_obstacle(position, goal, bodies, rules)) {
@@ -103,7 +103,7 @@ Vec2 fly_to(const Flyer& flyer, Vec2 goal, Vec2 goal_velocity, bool brake,
       speed =
           std::min({speed, std::sqrt(2.0 * braking * distance), distance / rules.response_seconds});
     }
-    wanted_velocity = goal_velocity + direction(to_goal) * speed;
+    wanted_velocity = limited(goal_velocity + direction(to_goal) * speed, top_speed);
   }
 
   Vec2 gravity;

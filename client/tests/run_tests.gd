@@ -44,7 +44,7 @@ func _initialize() -> void:
 			test_slow_speed_and_event_pause, test_click_adds, test_difficulties,
 			test_steady_fire, test_map_shapes, test_labels, test_card_numbers, test_messages,
 			test_mouse_only, test_help, test_new_actions_keep_bindings,
-			test_large_text_leaves_room, test_menu, test_tutorial, test_tutorial_can_be_skipped,
+			test_large_text_leaves_room, test_menu, test_short_briefing, test_challenge_list, test_tutorial, test_tutorial_can_be_skipped,
 			test_tutorial_recovers, test_tutorial_fits]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
@@ -943,6 +943,55 @@ func test_menu() -> void:
 	check(battle.difficulty.id == "easy" and battle.hud._panels.visible, "challenges use the chosen level")
 	check(battle.tutorial == null and not battle.hud._lesson.visible, "and have no lessons")
 	battle.settings.change(&"difficulty", Settings.DEFAULT_DIFFICULTY)
+
+
+func test_short_briefing() -> void:
+	battle.new_battle(5)
+	var text: String = battle.hud._overlay_text.text
+	check(battle.setup.briefing in text and "Most guns" not in text and text.length() < 400,
+			"the briefing covers the mission alone")
+	press_overlay_button("How to play")
+	check("Most guns" in battle.hud._overlay_text.text, "how to play is one step away")
+	press_overlay_button("Controls")
+	for i in 3:  # Through the settings and how to play.
+		press_overlay_button("Back")
+	check(battle.hud._overlay_title.text == battle.setup.title, "and leads back to the briefing")
+	press_overlay_button("Begin")
+	check(not battle.paused, "which still starts the battle")
+
+
+func test_challenge_list() -> void:
+	var settings := battle.settings
+	settings.best_scores.clear()
+	var battles := battle.list_battles()
+	check(battles[0][0] == "supply_station", "the first mission comes first")
+	for entry: Array in battles:
+		check(entry[2] != "" and battle.best_result(entry[0]) == "", "%s has a goal" % entry[1])
+	settings.record_score("demolition", "easy", -20.0)
+	check(battle.best_result("demolition") == "Best: -20 on Easy, not won yet", "losses are kept")
+	settings.record_score("demolition", "easy", 30.0)
+	settings.record_score("demolition", "easy", 10.0)
+	settings.record_score("demolition", "hard", -40.0)
+	check(battle.best_result("demolition") == "Best: +30 on Easy", "a win counts for more")
+	settings.record_score("demolition", "normal", 5.0)
+	check(battle.best_result("demolition") == "Best: +5 on Normal", "and a harder one for most")
+	var loaded := Settings.new()
+	loaded.path = settings_path
+	loaded.load_saved()
+	check(loaded.best_scores == settings.best_scores, "best scores are saved")
+	battle.hud.show_battles()
+	var labels: Array = battle.hud._overlay_content.find_children("*", "Label", true, false).map(
+			func(label: Label) -> String: return label.text)
+	check(labels.any(func(text: String) -> bool:
+		return "Destroy a supply station." in text and "+5 on Normal" in text), "the list shows both")
+	settings.best_scores.clear()
+	battle.new_battle(5)
+	press_overlay_button("Begin")
+	battle.select_all()
+	battle.leave()
+	run_battle(900)
+	check(battle.state.finished and not is_nan(settings.best_score("supply_station", "normal")),
+			"finishing a battle records it")
 
 
 func begin_tutorial() -> void:

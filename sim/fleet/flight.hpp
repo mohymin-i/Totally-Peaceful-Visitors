@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <limits>
 #include <span>
 
 #include "sim/fleet/rules.hpp"
@@ -22,9 +23,11 @@ Flyer flyer(const Ship& ship);
 // limit set by the engines.
 
 // Fly to `goal`, going around any body in the way, and arrive with `goal_velocity`. With `brake`
-// unset the flyer passes through the goal at cruise speed.
+// unset the flyer passes through the goal at cruise speed. It never aims
+// for more than `top_speed`, whatever the goal's own speed.
 Vec2 fly_to(const Flyer& flyer, Vec2 goal, Vec2 goal_velocity, bool brake,
-            std::span<const Body> bodies, const FlightRules& rules);
+            std::span<const Body> bodies, const FlightRules& rules,
+            double top_speed = std::numeric_limits<double>::infinity());
 
 Vec2 fly_orbit(const Flyer& flyer, const OrbitOrder& orbit, const Body& body,
                const FlightRules& rules);

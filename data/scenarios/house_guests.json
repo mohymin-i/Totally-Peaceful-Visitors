@@ -1,5 +1,7 @@
 {
   "title": "House Guests",
+  "goal": "Protect your station for 12 minutes.",
+  "menu_order": 3,
   "briefing": "Raiders are on their way to your depot. Keep it working for 12 minutes, then leave whenever you like.",
   "duration_seconds": 1800,
   "start_scatter": 4,

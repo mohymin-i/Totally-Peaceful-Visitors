@@ -87,18 +87,18 @@
     "siege_range_share": 0.65,
     "rush_range_share": 0.2,
     "lure_reach": 1.3,
-    "withdraw_power": 0.25,
+    "withdraw_power": 0.35,
     "return_power": 0.8,
     "withdraw_distance": 110,
     "strike_share": 0.5,
     "strike_distance": 130,
     "intercept_distance": 70,
     "leave_hull": 0.25,
-    "leave_seconds": 760,
+    "leave_seconds": 700,
     "give_up_seconds": 850,
     "focus_fire": 0,
     "fight_shield_share": 0.5,
-    "withdraw_shield_share": 0.5,
+    "withdraw_shield_share": 0.9,
     "guard_stern": false
   }
 }

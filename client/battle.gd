@@ -145,7 +145,8 @@ func _read_scenario(file: String) -> Dictionary:
 	return data if data is Dictionary else {}
 
 
-## Every challenge, as [file name, title]. Battles without an objective are only for tests.
+## Every challenge, as [file name, title, goal], in the order the files ask for. Battles without an
+## objective are only for tests.
 func list_battles() -> Array:
 	var result: Array = []
 	for file in DirAccess.get_files_at(data_dir.path_join("scenarios")):
@@ -153,8 +154,25 @@ func list_battles() -> Array:
 			continue
 		var data := _read_scenario(file.get_basename())
 		if data.has("objective") and not data.has("tutorial"):
-			result.append([file.get_basename(), data.title])
+			result.append([file.get_basename(), data.title, data.get("goal", ""),
+					data.get("menu_order", INF)])
+	result.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[3] < b[3] if a[3] != b[3] else a[1] < b[1])
 	return result
+
+
+## The player's best result in a challenge at the hardest level they have won, or at the hardest one
+## they have tried. Empty if there is none.
+func best_result(file: String) -> String:
+	var text := ""
+	var won := false
+	for level: Dictionary in difficulties:  # From easiest to hardest.
+		var score: float = settings.best_score(file, level.id)
+		if is_nan(score) or (won and roundi(score) <= 0):
+			continue
+		won = roundi(score) > 0
+		text = "Best: %+d on %s%s" % [roundi(score), level.name, "" if won else ", not won yet"]
+	return text
 
 
 func choose_battle(file: String) -> void:
@@ -176,6 +194,8 @@ func _process(delta: float) -> void:
 			if settings.pause_on_events and event.kind in PAUSE_EVENTS:
 				paused = true
 		if state.finished:
+			if tutorial == null:
+				settings.record_score(scenario, difficulty.id, state.score)
 			hud.show_result()
 	if tutorial != null:
 		tutorial.update()

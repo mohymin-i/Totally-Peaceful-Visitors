@@ -259,9 +259,12 @@ func show_briefing() -> void:
 			["Main menu", show_menu]]
 	var text: String = battle.setup.briefing
 	if battle.tutorial == null:
-		text += "\n\n" + _how_to_play()
-		buttons.insert(1, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
-		buttons.insert(3, ["Challenges", show_battles])
+		var key := battle.settings.input_name
+		text += "\n\n%s pauses, and orders work while paused. %s shows the controls." \
+				% [key.call("pause"), key.call("help")]
+		buttons.insert(1, ["How to play", show_help.bind(show_briefing)])
+		buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
+		buttons.insert(4, ["Challenges", show_battles])
 	_show_overlay(battle.setup.title, text, buttons)
 
 
@@ -285,14 +288,15 @@ func _how_to_play() -> String:
 			+ "so every one you launch leaves it weaker.")
 
 
-## The briefing and controls again, during a battle.
-func show_help() -> void:
+## The briefing and controls. `back` returns to the window it was opened from.
+func show_help(back := Callable()) -> void:
 	battle.paused = true
+	var close: Array = ["Back", back] if back.is_valid() else ["Close", func() -> void: pass]
 	_show_overlay("Help: %s" % battle.setup.title, "Now: %s.\n\n%s\n\n%s\n\n%s" % [
 			_objective_text(), battle.setup.briefing, _how_to_play(),
 			"Page Up and Page Down scroll windows like this one."],
-			[["Old messages", show_messages], ["Controls", show_controls.bind(show_help)],
-			["Close", func() -> void: pass]])
+			[["Old messages", show_messages], ["Controls", show_controls.bind(show_help.bind(back))],
+			close])
 
 
 ## Every message of this battle, newest first.
@@ -464,10 +468,15 @@ func show_difficulties() -> void:
 func show_battles() -> void:
 	battle.close_battle()
 	_panels.hide()
-	_show_overlay("Challenges", "Play them in any order. Each explains itself before it begins.", [
+	_show_overlay("Challenges", "Play them in any order. The first is a good place to start.", [
 			["Difficulty: %s" % battle.difficulty.name, show_difficulties], ["Back", show_menu]])
 	for entry: Array in battle.list_battles():
-		_add_choice(entry[1], func() -> void: battle.choose_battle(entry[0]))
+		var button := _add_choice(entry[1], func() -> void: battle.choose_battle(entry[0]))
+		var best := battle.best_result(entry[0])
+		var help := _add_label(_overlay_content, 14)
+		help.text = entry[2] + ("  " + best if best != "" else "")
+		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.accessibility_description = help.text
 	_overlay_content.get_child(0).grab_focus()
 
 

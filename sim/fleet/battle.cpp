@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -349,10 +350,14 @@ Vec2 Battle::fly_by_stance(Ship& ship) const {
 Vec2 Battle::hold_range_from(const Ship& ship, const Ship& target, double range) const {
   const Vec2 away = direction(ship.motion.position - target.motion.position);
   const Vec2 goal = target.motion.position + away * range;
+  // Two ships that react to each other would otherwise each add their own speed to the other's, and
+  // race out of the battle together. Wrecks and stations do not react, so matching them is safe.
+  const double top_speed = target.under_control() ? ship.ship_class.cruise_speed
+                                                  : std::numeric_limits<double>::infinity();
   return fly_to(
       flyer(ship),
       pull_inside(bodies_, safe_goal(goal, bodies_, rules_.flight), rules_.flight.boundary_margin),
-      target.motion.velocity, true, bodies_, rules_.flight);
+      target.motion.velocity, true, bodies_, rules_.flight, top_speed);
 }
 
 Vec2 Battle::nearest_exit(Vec2 position) const {

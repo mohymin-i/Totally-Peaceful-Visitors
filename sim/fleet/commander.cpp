@@ -59,6 +59,15 @@ bool party_heading_for(const Battle& battle, ShipId target) {
                              [&](const BoardingParty& party) { return party.target == target; });
 }
 
+// Whether the station the battle is about could shoot at `ship`.
+bool under_station_guns(const Battle& battle, const Ship& ship) {
+  if (!battle.objective_target()) return false;
+  const Ship& station = battle.ship(*battle.objective_target());
+  return station.active() && station.side != Side::kPlayer &&
+         length(ship.motion.position - station.motion.position) <
+             station.ship_class.longest_range();
+}
+
 // Whether a raider should wait outside the station's reach instead of going after `prey`.
 bool should_lure(const Battle& battle, const Ship& ship, std::optional<ShipId> prey,
                  double lure_reach) {
@@ -168,8 +177,10 @@ void Commander::command_ship(Battle& battle, ShipId id) {
   const bool interference =
       nearest && battle.ship(*nearest).can_maneuver() &&
       length(battle.ship(*nearest).motion.position - ship.motion.position) < rules.guard_radius;
-  if (ship.boarding_craft > 0 && !interference) {
-    if (const auto prize = choose_prize(battle, ship, rules.prize_distance)) {
+  // A prize can wait until the target is held, and is not worth sailing under a station's guns for.
+  if (ship.boarding_craft > 0 && !interference && !holding) {
+    const auto prize = choose_prize(battle, ship, rules.prize_distance);
+    if (prize && !(plan_ == Plan::kRaid && under_station_guns(battle, battle.ship(*prize)))) {
       battle.submit(SetTarget{id, std::nullopt});
       battle.submit(HoldRange{id, *prize, battle.rules().boarding.range / 2.0});
       return;

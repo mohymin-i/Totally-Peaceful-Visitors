@@ -32,16 +32,14 @@ From the accessibility audit of 2026-12-26 unless noted.
 
 - **Large text leaves little room.** At 200% the side panels show only a few lines at a time and must be scrolled. Tabs or collapsible panels would help. (2026-12-26, from screenshots)
 - **Ship names can slide under the side panels,** mostly with large text. They now avoid each other, but not the panels. (2026-12-26, from screenshots)
-- **Best results for challenges.** Remember the best score and highest difficulty beaten, and show them in the list. (2026-12-26, from building the menu)
 - **Point new players to the tutorial.** Mark it as finished once completed, and suggest it until then. (2026-12-26, from building the menu)
 - **A second lesson on tactics.** The tutorial covers controls. Luring guards away and taking turns to rest could have a lesson against ships that move. (2026-12-26, from building the tutorial)
 
 ## Balance
 
-- **Easy and Relaxed** are close in most battles: the automatic player wins 81 of 100 against 78 in `supply_station`. Easy mostly runs out of time, not ships. (2026-12-27, from measurements)
-- **Hard in `stern_letter`** is close to Almost impossible, with 2 wins of 100 against 32 at Normal. (2026-12-27, from measurements)
-- **Almost impossible in `scheduling_conflict`** is no harder than Hard: both leave 18 wins of 100. Long range helps the enemy less without a station. (2026-12-27, from measurements)
-- **`scheduling_conflict` at Normal** is harder than most battles at Normal, with 33 wins of 100. Decide whether that is intended. (2026-12-26, from measurements)
+- **Easy and Relaxed** are close in most battles: the automatic player wins 97 of 100 against 91 in `supply_station`. (2026-12-27, from measurements)
+- **Normal is uneven between battles,** from 34 wins of 100 in `stern_letter` to 90 in `house_guests`. Decide whether that is intended. (2026-12-27, from measurements)
+- **Quiet time.** The first major event comes after 3 to 4 minutes, and the fleet needs about 6 more to get home in `supply_station`. Fleets could start closer, or a decided battle could end early. (2026-12-27, from measurements)
 - **Almost impossible against experts.** An automatic player that copies the enemy's long-range tactics won about 15% in tuning runs, before shields collapsed. Human playtests will show whether the level deserves its name. (2026-12-26, from measurements)
 
 ## Turned down

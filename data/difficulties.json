@@ -8,8 +8,7 @@
       "engage_range_share": 0.35,
       "strike_share": 0.25,
       "strike_distance": 60,
-      "withdraw_power": 0.05,
-      "fight_shield_share": 0.65
+      "withdraw_power": 0.05
     }
   },
   {
@@ -54,7 +53,7 @@
       "withdraw_power": 0.35,
       "return_power": 0.95,
       "guard_radius": 130,
-      "lure_reach": 1.15,
+      "lure_reach": 1.4,
       "leave_hull": 0,
       "leave_seconds": 1500,
       "give_up_seconds": 1710
