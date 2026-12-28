@@ -35,6 +35,11 @@ From the accessibility audit of 2026-12-26 unless noted.
 - **Point new players to the tutorial.** Mark it as finished once completed, and suggest it until then. (2026-12-26, from building the menu)
 - **A second lesson on tactics.** The tutorial covers controls. Luring guards away and taking turns to rest could have a lesson against ships that move. (2026-12-26, from building the tutorial)
 
+- **The bars cover part of the map.** "Show all" fits the whole boundary to the window, so its top and bottom lie behind the bars. Fitting it between them would make everything about a quarter smaller. (2026-12-28, from screenshots)
+- **Guard a friendly ship.** Swarms can guard any friendly ship, but the interface only lets them guard their own. (2026-12-28, from a review)
+- **Warn before abandoning a party.** Ordering a ship away while its party is aboard loses the party without a warning. (2026-12-28, from a review)
+- **Explain the score.** It starts at -50 because the objective is not met yet, which can look like losing. (2026-12-28, from screenshots)
+
 ## Balance
 
 - **Easy and Relaxed** are close in most battles: the automatic player wins 97 of 100 against 91 in `supply_station`. (2026-12-27, from measurements)

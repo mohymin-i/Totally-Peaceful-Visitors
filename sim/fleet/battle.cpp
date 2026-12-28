@@ -545,9 +545,7 @@ void Battle::damage(ShipId id, double amount, bool through_stern) {
     ship.hull = 0.0;
     ship.status = ShipStatus::kDisabled;
     // Destroying a helpless ship wastes a prize, so crews stop unless ordered to finish it.
-    for (Ship& other : ships_) {
-      if (other.target == id) other.target.reset();
-    }
+    release_target(id);
     events_.push_back({EventKind::kDisabled, id, id});
   } else if (ship.status == ShipStatus::kDisabled &&
              ship.hull <= -ship.ship_class.hull * rules_.gunnery.wreck_hull_share) {
@@ -556,8 +554,16 @@ void Battle::damage(ShipId id, double amount, bool through_stern) {
   }
 }
 
+void Battle::release_target(ShipId id) {
+  for (Ship& ship : ships_) {
+    if (ship.target == id) ship.target.reset();
+  }
+}
+
 void Battle::seize(Ship& ship) {
   ship.status = ShipStatus::kSeized;
+  // It has changed sides, so nobody should keep turning their guns toward it.
+  release_target(id_of(ship));
   ship.target.reset();
   ship.ordered_heading.reset();
   if (!ship.can_maneuver()) return;

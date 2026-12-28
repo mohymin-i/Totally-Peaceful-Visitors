@@ -57,6 +57,8 @@ var _fleet: VBoxContainer
 var _cards: Dictionary = {}
 var _orders: PanelContainer
 var _orders_title: Label
+## Buttons for orders that only ships with engines can follow.
+var _moves: HFlowContainer
 var _shield: HSlider
 var _shield_label: Label
 var _stances: Array[Button] = []
@@ -138,6 +140,8 @@ func _lay_out() -> void:
 	var text: float = battle.settings.text_scale
 	var side := side_width()
 	var orders := minf(680.0 * text, view.x * 0.66)
+	# As wide as its longer text, so the bar does not shift under the mouse.
+	_pause.custom_minimum_size.x = _scaled(76)
 	_log_box.custom_minimum_size.x = minf(400.0 * text, view.x - orders - 40.0)
 	_fit(_orders_scroll, orders, view.y * 0.4)
 	var lesson := _lesson.size.y + 8.0 if _lesson.visible else 0.0
@@ -208,6 +212,18 @@ func announce(text: String) -> void:
 	log_line(text)
 
 
+## Where the map begins below the bars at the top, in pixels.
+func map_top() -> float:
+	return (_lesson if _lesson.visible else _top).get_global_rect().end.y
+
+
+## The player's ships in the order of their cards, which is also the order of the number keys.
+func card_ships() -> Array[int]:
+	var result: Array[int] = []
+	result.assign(_cards.keys())
+	return result
+
+
 ## True while a window covers the battle, so the map ignores input.
 func is_blocking() -> bool:
 	return _overlay.visible or _crash_dialog.visible
@@ -220,7 +236,7 @@ func show_menu() -> void:
 	battle.close_battle()
 	_panels.hide()
 	if battle.difficulties.is_empty():
-		show_error("The files in %s are missing or damaged." % battle.data_dir)
+		show_error("The files in %s are missing or damaged." % battle.data_dir, false)
 		return
 	_show_overlay("Totally Peaceful Visitors", "We come in peace. Please disregard the railguns.",
 			[["Quit", func() -> void: get_tree().quit()]])
@@ -284,7 +300,8 @@ func _how_to_play() -> String:
 			+ "Shields hold until it runs out, then collapse. Pull a worn ship back before that, and "
 			+ "let another take the fire: after %d seconds without being shot at, its power returns "
 					% roundi(battle.setup.rest_delay_seconds)
-			+ "quickly.\n\nA ship shot at from two sides is in crossfire, and its shields stop far less. "
+			+ "quickly.\n\nThe ring around the enemy you choose shows how far it can shoot. Ships with "
+			+ "longer guns can hit it from outside.\n\nA ship shot at from two sides is in crossfire, and its shields stop far less. "
 			+ "Surround your target, above all when outgunned.\n\nFighters aboard protect their own ship from swarms and boarders, "
 			+ "so every one you launch leaves it weaker.")
 
@@ -296,17 +313,18 @@ func show_help(back := Callable()) -> void:
 	_show_overlay("Help: %s" % battle.setup.title, "Now: %s.\n\n%s\n\n%s\n\n%s" % [
 			_objective_text(), battle.setup.briefing, _how_to_play(),
 			"Page Up and Page Down scroll windows like this one."],
-			[["Old messages", show_messages], ["Controls", show_controls.bind(show_help.bind(back))],
+			[["Old messages", show_messages.bind(back)], ["Controls", show_controls.bind(show_help.bind(back))],
 			close])
 
 
-## Every message of this battle, newest first.
-func show_messages() -> void:
+## Every message of this battle, newest first. `back` returns to the window before the help.
+func show_messages(back := Callable()) -> void:
 	battle.paused = true
 	var lines := _log_lines.duplicate()
 	lines.reverse()
 	_show_overlay("Messages", "\n".join(lines) if not lines.is_empty() else "None yet.",
-			[["Help", show_help], ["Close", func() -> void: pass]])
+			[["Help", show_help.bind(back)],
+			["Back", back] if back.is_valid() else ["Close", func() -> void: pass]])
 
 
 ## Settings open over whatever was there. `back` returns to it.
@@ -336,7 +354,7 @@ func show_settings(back := Callable()) -> void:
 			[&"click_adds", "Select several ships without holding Shift",
 				"Selecting a ship adds it, and selecting it again removes it."],
 			[&"pause_on_events", "Pause when something important happens",
-				"Arrivals, ships put out of action, and boarding results."]]:
+				"Arrivals, ships put out of action, boarding results and changes to the objective."]]:
 		var box := _button("", func() -> void: pass)
 		box.toggle_mode = true
 		box.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -425,6 +443,9 @@ func show_report() -> void:
 	for swarm: Dictionary in battle.state.swarms:
 		lines.append("%s swarm of %d fighters, %s." % ["Enemy" if swarm.enemy else "Your",
 				roundi(swarm.fighters), _where(swarm.position)])
+	for party: Dictionary in battle.state.parties:
+		lines.append("Party from %s aboard %s, %d seconds left." % [_name_of(party.ship),
+				_name_of(party.target), ceili(party.seconds_remaining)])
 	_show_overlay("Report", "\n".join(lines), [["Close", func() -> void: pass]])
 
 
@@ -433,7 +454,7 @@ func describe_ship(index: int) -> String:
 	var text := "%s, %s" % [ship.name, ship["class"].capitalize().to_lower()]
 	if ship.status != "active":
 		return "%s: %s." % [text, ship.status]
-	return "%s: hull %d%%, power %d%%, %s%s." % [text, roundi(100.0 * ship.hull),
+	return "%s: hull %d%%, power %d%%, %s%s." % [text, _hull_percent(ship),
 			roundi(100.0 * ship.power), _where(ship.position),
 			(", shields down" if ship.shields_down else "")
 			+ (", in crossfire" if ship.in_crossfire else ", under fire" if ship.under_fire else "")]
@@ -525,8 +546,10 @@ func show_result() -> void:
 	])
 
 
-func show_error(message: String) -> void:
-	_show_overlay("Cannot start the battle", message, [])
+func show_error(message: String, has_menu := true) -> void:
+	_panels.hide()
+	_show_overlay("Cannot start the battle", message, [["Main menu", show_menu]] if has_menu
+			else [["Quit", func() -> void: get_tree().quit()]])
 
 
 func log_line(line: String) -> void:
@@ -552,8 +575,8 @@ func _show_recent() -> void:
 
 
 func log_event(event: Dictionary) -> void:
-	var ship: String = battle.ships[event.ship].name
-	var target: String = battle.ships[event.target].name
+	var ship := _name_of(event.ship)
+	var target := _name_of(event.target)
 	var text := ""
 	match event.kind:
 		"arrived": text = "%s has arrived" % ship
@@ -572,6 +595,21 @@ func log_event(event: Dictionary) -> void:
 		"fighters_lost": text = "A swarm from %s is gone" % ship
 		_: return
 	log_line("%s  %s" % [_time(battle.state.seconds), text])
+
+
+## Says that the objective has been met or lost, or is open again.
+func log_objective() -> void:
+	log_line("%s  %s" % [_time(battle.state.seconds), _objective_text()])
+
+
+## A ship's name, marked if it is an enemy, as on the map.
+func _name_of(index: int) -> String:
+	return ("◆ " if battle.ships[index].enemy else "") + battle.ships[index].name
+
+
+## Rounded up, so that a ship with any hull left never seems to have none.
+func _hull_percent(ship: Dictionary) -> int:
+	return ceili(100.0 * ship.hull)
 
 
 # --- Every frame ---
@@ -624,10 +662,14 @@ func _objective_text() -> String:
 
 
 func _reinforcement_text() -> String:
+	var next: Dictionary = {}
 	for ship: Dictionary in battle.ships:
-		if ship.status == "not_arrived":
-			return "Reinforcements in %s" % _time(ship.arrives_at - battle.state.seconds)
-	return ""
+		if ship.status == "not_arrived" and (next.is_empty() or ship.arrives_at < next.arrives_at):
+			next = ship
+	if next.is_empty():
+		return ""
+	return "%s reinforcements in %s" % ["Enemy" if next.enemy else "Your",
+			_time(maxf(0.0, next.arrives_at - battle.state.seconds))]
 
 
 func _refresh_card(index: int) -> void:
@@ -635,13 +677,13 @@ func _refresh_card(index: int) -> void:
 	var card: Dictionary = _cards[index]
 	card.button.set_pressed_no_signal(index in battle.selected)
 	card.button.disabled = ship.status != "active"
-	_set_meter(card.hull, ship.hull, "Hull %d%%" % ceili(100.0 * ship.hull))
+	_set_meter(card.hull, ship.hull, "Hull %d%%" % _hull_percent(ship))
 	_set_meter(card.power, ship.power, "Power %d%%" % roundi(100.0 * ship.power))
 	_set_meter(card.fighters, ship.fighters / maxf(1.0, ship.max_fighters),
 			"Fighters %d" % roundi(ship.fighters))
 	var status: String = ship.status.capitalize()
 	if ship.status == "active":
-		status = ORDER_NAMES[ship.order]
+		status = "Leaving the battle" if ship.leaving else ORDER_NAMES[ship.order]
 		if ship.shields_down:
 			status += ", SHIELDS DOWN"
 		elif ship.in_crossfire:
@@ -660,11 +702,14 @@ func _refresh_orders() -> void:
 	var ship: Dictionary = battle.ships[battle.selected[0]]
 	_orders_title.text = ship.name if battle.selected.size() == 1 \
 			else "%d ships" % battle.selected.size()
+	_moves.visible = battle.selected.any(
+			func(i: int) -> bool: return battle.ships[i].can_maneuver)
 	_shield.set_value_no_signal(ship.shield_share)
 	_shield_label.text = "Guns %d%%  /  Shields %d%%" % [
 			roundi(100.0 - 100.0 * ship.shield_share), roundi(100.0 * ship.shield_share)]
 	for i in _stances.size():
 		_stances[i].set_pressed_no_signal(ship.stance == i)
+		_stances[i].visible = _moves.visible  # Stances only decide how a ship moves.
 	_refresh_fighters()
 
 
@@ -714,14 +759,18 @@ func _refresh_target() -> void:
 		return
 	var ship: Dictionary = battle.ships[battle.focus]
 	_target_title.text = "◆ " + ship.name
-	_target_info.text = "%s\n%s    Hull %d%%    Power %d%%\nFighters aboard %d\nPoints %d of %d    Population %.1f million" % [ship["class"].capitalize(),
+	_target_info.text = "%s\n%s    Hull %d%%    Power %d%%\nFighters aboard %d\nPoints %d of %d\nPopulation %s" % [ship["class"].capitalize(),
 			ship.status.capitalize() + (", engines ruined" if ship.engines_lost else "")
 			+ (", shields down" if ship.shields_down and ship.status == "active" else "")
 			+ (", in crossfire" if ship.in_crossfire else ""),
-			roundi(100.0 * ship.hull), roundi(100.0 * ship.power),
+			_hull_percent(ship), roundi(100.0 * ship.power),
 			roundi(ship.fighters), roundi(ship.points), roundi(ship.max_points),
-			ship.population / 1e6]
+			_people(ship.population)]
 	_range_label.text = "Range %d" % roundi(battle.engage_range)
+	if ship.status == "active":
+		var reach := BattleView.reach(ship)
+		_range_label.text += ", %s its reach of %d" % [
+				"within" if battle.engage_range <= reach else "beyond", roundi(reach)]
 	var boarder := _best_boarder()
 	if boarder < 0:
 		_board.disabled = true
@@ -739,6 +788,10 @@ func _best_boarder() -> int:
 		if battle.sim.check_boarding(ship, battle.focus) == "":
 			return ship
 	return -1 if battle.selected.is_empty() else battle.selected[0]
+
+
+func _people(count: float) -> String:
+	return "%.1f million" % (count / 1e6) if count >= 1e5 else str(roundi(count))
 
 
 func _time(seconds: float) -> String:
@@ -881,8 +934,8 @@ func _build_orders() -> void:
 	_orders.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_orders_title = _add_label(box, 16)
 
-	var moves := HFlowContainer.new()
-	box.add_child(moves)
+	_moves = HFlowContainer.new()
+	box.add_child(_moves)
 	for entry: Array in [
 			["Hold orbit", "orbit", func() -> void: battle.order_orbit(),
 				"circle at the current height. Needs almost no thrust, so guns stay accurate."],
@@ -896,8 +949,8 @@ func _build_orders() -> void:
 				"head straight out across the boundary."]]:
 		var button := _button(entry[0], entry[2])
 		_tip(button, entry[1], entry[3])
-		moves.add_child(button)
-	moves.add_child(_button("Crash...", _ask_crash, "Fly into the nearest planet or moon."))
+		_moves.add_child(button)
+	_moves.add_child(_button("Crash...", _ask_crash, "Fly into the nearest planet or moon."))
 
 	var settings := HFlowContainer.new()
 	settings.add_theme_constant_override("h_separation", 10)
@@ -979,6 +1032,7 @@ func _build_target() -> void:
 	for label: Label in [_target_title, _target_info]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_range_label = _add_label(box, 14)
+	_range_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_range = _slider(box, "Range to hold", 5.0, 110.0, 1.0)
 	_range.value = 50
 	_range.value_changed.connect(func(value: float) -> void: battle.engage_range = value)
@@ -1008,6 +1062,7 @@ func _build_overlay() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	_overlay = _panel(box)
+	_overlay.theme_type_variation = &"WindowPanel"
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_overlay.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -1015,8 +1070,13 @@ func _build_overlay() -> void:
 	_overlay_title.set(&"accessibility_live", LIVE_POLITE)
 	_overlay_scroll = _scroll(box)
 	var inside := VBoxContainer.new()
-	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_overlay_scroll.add_child(inside)
+	# Leaves room for the keyboard frame, which the scrolling area would cut off.
+	var edge := MarginContainer.new()
+	edge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "right", "top", "bottom"]:
+		edge.add_theme_constant_override("margin_" + side, 3)
+	edge.add_child(inside)
+	_overlay_scroll.add_child(edge)
 	_overlay_text = _add_label(inside, 16)
 	_overlay_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_overlay_text.set(&"accessibility_live", LIVE_POLITE)
@@ -1089,6 +1149,8 @@ func _slider(parent: Control, title: String, least: float, most: float, step: fl
 	slider.min_value = least
 	slider.max_value = most
 	slider.step = step
+	# The wheel scrolls the panel. Passing over a slider must not change an order.
+	slider.scrollable = false
 	slider.custom_minimum_size = Vector2(150, 28)
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.drag_ended.connect(func(_changed: bool) -> void: slider.release_focus())
@@ -1160,6 +1222,9 @@ func _make_theme() -> Theme:
 	result.default_font_size = _scaled(15)
 	var panel := Color(settings.color(&"panel"), 1.0 if settings.high_contrast else 0.94)
 	result.set_stylebox("panel", "PanelContainer", _box(panel, 10, edge))
+	# Windows hide what is behind them, because the map would show through their text.
+	result.set_type_variation("WindowPanel", "PanelContainer")
+	result.set_stylebox("panel", "WindowPanel", _box(settings.color(&"panel"), 10, edge))
 	result.set_color("font_color", "Label", text)
 	result.set_color("font_outline_color", "Label", settings.color(&"space"))
 	# A thick bright frame shows where the keyboard is, and a double edge what is switched on.

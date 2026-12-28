@@ -29,6 +29,8 @@ var _pointer := Vector2.ZERO
 var _pointer_shown := false
 var _center := Vector2.ZERO
 var _zoom := 2.4
+## The part of space inside the boundary. The view stays centered somewhere in it.
+var _area := Rect2()
 var _tracers: Array[Dictionary] = []
 ## Text to draw once everything else is in place: position, text, color and size.
 var _labels: Array[Dictionary] = []
@@ -49,6 +51,7 @@ func reset() -> void:
 	var area := Rect2(battle.setup.outline[0], Vector2.ZERO)
 	for point: Vector2 in battle.setup.outline:
 		area = area.expand(point)
+	_area = area
 	_center = area.get_center()
 	# Large text widens the panels, so fit the battle between them.
 	var view := get_viewport_rect().size
@@ -72,13 +75,18 @@ func view() -> Array:
 
 
 func pan(pixels: Vector2) -> void:
-	_center -= Vector2(pixels.x, -pixels.y) / _zoom
+	_move_center(_center - Vector2(pixels.x, -pixels.y) / _zoom)
 
 
 func zoom_at(screen: Vector2, factor: float) -> void:
 	var before := to_world(screen)
 	_zoom = clampf(_zoom * factor, 0.8, 24.0)
-	_center += before - to_world(screen)
+	_move_center(_center + before - to_world(screen))
+
+
+## Keeps the battle within reach, since empty space looks the same everywhere.
+func _move_center(center: Vector2) -> void:
+	_center = center.clamp(_area.position, _area.end)
 
 
 func show_event(event: Dictionary) -> void:
@@ -164,7 +172,8 @@ func _draw() -> void:
 		_draw_gun_arcs(battle.ships[ship])
 		_draw_prediction(ship)
 	_draw_drawn_path()
-	_draw_hold_area()
+	_draw_enemy_reach()
+	_draw_hold_area()  # On top, because its color matters more.
 	for tracer in _tracers:
 		_draw_tracer(tracer)
 	for party: Dictionary in battle.state.parties:
@@ -179,6 +188,8 @@ func _draw() -> void:
 	_label(to_screen(outline[outline.size() / 2]) + Vector2(0, -14), "OUTER BOUNDARY",
 			Color(_color(&"warning"), 0.75), 12)
 	_draw_labels()
+	if battle.paused and not battle.hud.is_blocking():
+		_draw_paused()
 	_draw_pointer()
 
 
@@ -188,6 +199,13 @@ func _draw_pointer() -> void:
 	for direction: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		draw_line(_pointer + direction * 6.0, _pointer + direction * 20.0, Color.BLACK, 6.0)
 		draw_line(_pointer + direction * 6.0, _pointer + direction * 20.0, _color(&"text"), 3.0)
+
+
+## A still battle and a quiet one look the same, so this says which it is.
+func _draw_paused() -> void:
+	_label(Vector2(get_viewport_rect().size.x / 2.0, battle.hud.map_top() + 32.0
+			* battle.settings.text_scale), "PAUSED", _color(&"warning"), 22)
+	_draw_labels()
 
 
 func _draw_stars() -> void:
@@ -224,6 +242,9 @@ func _draw_gun_arcs(ship: Dictionary) -> void:
 		elif battery.arc == 1:
 			_wedge(middle, reach, -ship.heading - PI / 2.0, battle.setup.broadside_arc, color)
 			_wedge(middle, reach, -ship.heading + PI / 2.0, battle.setup.broadside_arc, color)
+		else:
+			draw_circle(middle, reach, color, true, -1.0, true)
+			draw_circle(middle, reach, Color(color, ARC_EDGE), false, 1.0, true)
 
 
 func _wedge(middle: Vector2, reach: float, angle: float, half_width: float, color: Color) -> void:
@@ -250,6 +271,15 @@ func _draw_hold_area() -> void:
 	_dashed_circle(to_screen(battle.ships[objective.target].position),
 			float(objective.hold_radius) * _zoom,
 			_color(&"warning") if battle.state.contested else Color(_color(&"text"), 0.5), 48)
+
+
+## How far the enemy in the target panel can shoot, so that ships can be kept out of its reach.
+func _draw_enemy_reach() -> void:
+	if battle.focus < 0 or battle.ships[battle.focus].status != "active":
+		return
+	var ship: Dictionary = battle.ships[battle.focus]
+	draw_circle(to_screen(ship.position), BattleView.reach(ship) * _zoom, _color(&"enemy"), false,
+			1.2, true)
 
 
 func _draw_drawn_path() -> void:

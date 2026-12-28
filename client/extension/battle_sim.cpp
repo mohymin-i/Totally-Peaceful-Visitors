@@ -212,6 +212,8 @@ Array BattleSim::get_ships() const {
     entry["fixed_facing"] = ship.ordered_heading.has_value();
     const auto* course = std::get_if<sim::CourseOrder>(&ship.order);
     entry["planned_facing"] = course != nullptr && course->final_heading.has_value();
+    entry["leaving"] =
+        course != nullptr && sim::boundary_share(battle.bodies(), course->waypoints.back()) > 1.0;
     entry["boarding_craft"] = ship.boarding_craft;
     entry["fighters"] = ship.fighters;
     entry["max_fighters"] = ship.ship_class.fighters;

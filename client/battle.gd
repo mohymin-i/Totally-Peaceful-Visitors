@@ -115,14 +115,15 @@ func new_battle(battle_seed: int) -> void:
 		difficulty = difficulties[0]  # Lessons should not depend on the player's usual level.
 	var error := sim.start(data_dir, scenario, battle_seed, difficulty.get("id", ""))
 	if error != "":
-		push_error(error)
+		printerr(error)
+		close_battle()
 		hud.show_error(error)
-		set_process(false)
-		set_process_unhandled_input(false)
 		return
 	setup = sim.get_setup()
 	paused = true
 	speed = 1.0
+	# Numbers from the last battle mean other ships here, or none.
+	selected.clear()
 	focus = -1
 	set_click_mode("select")
 	_refresh()
@@ -154,7 +155,7 @@ func list_battles() -> Array:
 			continue
 		var data := _read_scenario(file.get_basename())
 		if data.has("objective") and not data.has("tutorial"):
-			result.append([file.get_basename(), data.title, data.get("goal", ""),
+			result.append([file.get_basename(), data.get("title", file.get_basename()), data.get("goal", ""),
 					data.get("menu_order", INF)])
 	result.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[3] < b[3] if a[3] != b[3] else a[1] < b[1])
@@ -186,12 +187,17 @@ func _process(delta: float) -> void:
 		hud.refresh()
 		return
 	if not paused and not state.finished:
+		var objective_before: String = state.objective_status
 		var events := sim.advance(delta * speed)
 		_refresh()
 		for event: Dictionary in events:
 			map.show_event(event)
 			hud.log_event(event)
 			if settings.pause_on_events and event.kind in PAUSE_EVENTS:
+				paused = true
+		if state.objective_status != objective_before and not state.finished:
+			hud.log_objective()
+			if settings.pause_on_events:
 				paused = true
 		if state.finished:
 			if tutorial == null:
@@ -219,16 +225,29 @@ func update_predictions() -> void:
 	paths = sim.predict_paths(PREDICTION_SECONDS)
 
 
+## How far a ship can shoot with its longest guns.
+static func reach(ship: Dictionary) -> float:
+	var longest := 0.0
+	for battery: Dictionary in ship.batteries:
+		longest = maxf(longest, battery.range)
+	return longest
+
+
 func _player_ships() -> Array[int]:
 	var result: Array[int] = []
 	for i in ships.size():
-		# Stations take part but cannot be sent anywhere, so they are only selected by clicking.
+		# Stations take part but cannot be sent anywhere, so they are only selected one at a time.
 		if not ships[i].enemy and ships[i].can_maneuver:
 			result.append(i)
 	return result
 
 
 func select(new_selection: Array[int], add := false) -> void:
+	if new_selection.size() == 1 and ships[new_selection[0]].status != "active":
+		# Keeps the selection, or the next order would silently go to nobody.
+		var ship: Dictionary = ships[new_selection[0]]
+		hud.announce("%s cannot take orders: %s" % [ship.name, ship.status.replace("_", " ")])
+		return
 	if not add:
 		selected.clear()
 	for ship in new_selection:
@@ -241,12 +260,29 @@ func select(new_selection: Array[int], add := false) -> void:
 
 ## Gives the same order to every selected ship and reports any refusal.
 func order(give: Callable) -> void:
+	if not _has_selection():
+		return
 	for ship in selected:
 		var refusal: String = give.call(ship)
 		if refusal != "":
 			hud.log_line("%s: %s" % [ships[ship].name, refusal])
 	_refresh()
 	update_predictions()
+
+
+## Whether there is a ship to give orders to. Says so if not, because nothing else would happen.
+func _has_selection() -> bool:
+	if selected.is_empty():
+		hud.announce("Select one of your ships first")
+	return not selected.is_empty()
+
+
+## The same for orders that need an enemy.
+func _has_focus() -> bool:
+	if focus < 0:
+		hud.announce("Choose an enemy first, with %s or by selecting it on the map"
+				% settings.input_name("next_target"))
+	return focus >= 0
 
 
 func engage(target: int) -> void:
@@ -288,7 +324,8 @@ func ship_at(screen: Vector2) -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if hud.is_blocking():
-		_cancel_drawing()
+		if _drawing:  # Waypoints stay, so that help can be read halfway through placing them.
+			_cancel_drawing()
 		return
 	if event is InputEventMouseMotion:
 		map.hide_pointer()
@@ -345,13 +382,14 @@ func _on_action(action: String, event: InputEvent) -> void:
 		"previous_target":
 			cycle_target(-1)
 		"engage":
-			if focus >= 0:
+			if _has_focus():
 				engage(focus)
 		"close_in":
-			if focus >= 0:
+			if _has_focus():
 				close_in()
 		"board":
-			hud.send_party()
+			if _has_focus() and _has_selection():
+				hud.send_party()
 		"orbit":
 			order_orbit()
 		"face":
@@ -370,11 +408,11 @@ func _on_action(action: String, event: InputEvent) -> void:
 			var hit := ship_at(pointer(event))
 			if hit >= 0 and ships[hit].enemy:
 				engage(hit)
-			elif not selected.is_empty():
+			elif _has_selection():
 				drawn_path.append(map.to_world(pointer(event)))
 				follow_waypoints()
 		"add_waypoint":
-			if not selected.is_empty():
+			if _has_selection():
 				drawn_path.append(map.to_world(pointer(event)))
 		"reset_view":
 			map.reset()
@@ -387,7 +425,7 @@ func _on_action(action: String, event: InputEvent) -> void:
 		_:
 			if action.begins_with("ship_"):
 				var number := int(action.trim_prefix("ship_")) - 1
-				var own := _player_ships()
+				var own := hud.card_ships()
 				if number < own.size():
 					select([own[number]], event.shift_pressed or settings.click_adds)
 
@@ -451,7 +489,7 @@ func cancel_course() -> bool:
 
 
 func _begin_order(screen: Vector2) -> void:
-	if selected.is_empty():
+	if not _has_selection():
 		return
 	var hit := ship_at(screen)
 	if hit >= 0 and ships[hit].enemy:

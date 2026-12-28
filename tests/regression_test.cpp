@@ -216,3 +216,20 @@ TEST_CASE("ships that hold their range from each other never speed up without en
     }
   }
 }
+
+TEST_CASE("crews stop aiming at a ship once their own side has seized it") {
+  sim::Scenario scenario = scenario_without_scatter();
+  sim::BoardingRules& boarding = scenario.rules.boarding;
+  boarding.range = boarding.leash = boarding.max_relative_speed = 1000.0;
+  boarding.max_target_power = boarding.base_odds = boarding.min_odds = boarding.max_odds = 1.0;
+  // Without guns the target is still working when it is seized, so it is never disabled first.
+  for (sim::ShipSetup& ship : scenario.ships) ship.ship_class.batteries.clear();
+
+  sim::Battle battle(scenario, sim::Random(1));
+  REQUIRE(battle.submit(sim::SetTarget{kCruiser, kEnemyFrigate}) == CommandResult::kAccepted);
+  REQUIRE(battle.submit(sim::SendBoardingParty{kCruiser, kEnemyFrigate}) ==
+          CommandResult::kAccepted);
+  while (battle.ship(kEnemyFrigate).active() && battle.seconds() < 120.0) battle.step();
+  REQUIRE(battle.ship(kEnemyFrigate).status == ShipStatus::kSeized);
+  CHECK_FALSE(battle.ship(kCruiser).target);
+}

@@ -45,7 +45,10 @@ func _initialize() -> void:
 			test_steady_fire, test_map_shapes, test_labels, test_card_numbers, test_messages,
 			test_mouse_only, test_help, test_new_actions_keep_bindings,
 			test_large_text_leaves_room, test_menu, test_short_briefing, test_challenge_list, test_tutorial, test_tutorial_can_be_skipped,
-			test_tutorial_recovers, test_tutorial_fits]
+			test_tutorial_recovers, test_tutorial_fits,
+			test_wheel_changes_no_orders, test_station_orders, test_empty_orders_are_explained,
+			test_waypoints_survive_help, test_messages_lead_back, test_view_stays_near,
+			test_broken_battle, test_smaller_battle_next, test_status_texts, test_objective_is_announced]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -1124,3 +1127,131 @@ func test_tutorial_fits() -> void:
 					"lesson %d leaves room at %d%%: %s %s" % [i + 1, 100 * scale, hud._panels.size, hud._left_scroll.size])
 	battle.settings.change(&"text_scale", 1.0)
 	battle.scenario = "supply_station"
+
+
+func test_wheel_changes_no_orders() -> void:
+	battle.select([CRUISER])
+	await settle()
+	for slider: HSlider in [battle.hud._shield, battle.hud._range]:
+		var before := slider.value
+		for i in 3:
+			click(MOUSE_BUTTON_WHEEL_UP, slider.get_global_rect().get_center())
+		check(slider.value == before, "scrolling past %s leaves it alone" % slider.accessibility_name)
+	check(battle.ships[CRUISER].shield_share == 0.5, "and gives no order")
+
+
+func test_station_orders() -> void:
+	const OWN_STATION := 3
+	battle.choose_battle("house_guests")
+	press_overlay_button("Begin")
+	battle.paused = true
+	press_key(KEY_4)
+	check(battle.selected == [OWN_STATION], "number keys match the numbers on the cards")
+	battle.hud.refresh()
+	check(not battle.hud._moves.visible and not battle.hud._stances[0].visible,
+			"a station offers no orders to move")
+	press_key(KEY_1)
+	battle.hud.refresh()
+	check(battle.hud._moves.visible, "ships still do")
+	press_key(KEY_QUOTELEFT)
+	check(OWN_STATION not in battle.selected, "selecting everyone leaves the station out")
+	battle.scenario = "supply_station"
+
+
+func test_empty_orders_are_explained() -> void:
+	battle.ships[FRIGATE].status = "disabled"
+	battle.select([CRUISER])
+	press_key(KEY_2)
+	check(battle.selected == [CRUISER], "choosing a wreck keeps the selection")
+	check("Mild Concern cannot take orders: disabled" in messages(), "and says why")
+	battle.focus = -1
+	press_key(KEY_C)
+	check("Choose an enemy first" in messages(), "attacking nobody is explained")
+	battle.selected.clear()
+	click(MOUSE_BUTTON_RIGHT, Vector2(800, 600))
+	check("Select one of your ships first" in messages(), "so are orders to nobody")
+	check(not battle._drawing, "which draw nothing")
+
+
+func test_waypoints_survive_help() -> void:
+	battle.select([CRUISER])
+	press_key(KEY_N)
+	press_key(KEY_F1)
+	press_key(KEY_A)
+	press_overlay_button("Close")
+	check(battle.drawn_path.size() == 1, "reading the help keeps waypoints")
+
+
+func test_messages_lead_back() -> void:
+	battle.hud.show_briefing()
+	press_overlay_button("How to play")
+	press_overlay_button("Old messages")
+	press_overlay_button("Back")
+	check(battle.hud._overlay_title.text == battle.setup.title, "old messages lead back to the briefing")
+
+
+func test_view_stays_near() -> void:
+	battle.map.pan(Vector2(90000, -90000))
+	var middle := battle.map.to_world(Vector2(800, 450))
+	check(battle.map._area.grow(1.0).has_point(middle), "the battle cannot be lost from view")
+	battle.map.reset()
+
+
+func test_broken_battle() -> void:
+	battle.scenario = "no such battle"
+	battle.new_battle(5)
+	check("cannot open" in battle.hud._overlay_text.text, "a broken battle is explained")
+	await settle()
+	press_overlay_button("Main menu")
+	check(battle.hud._overlay_title.text == "Totally Peaceful Visitors", "and leads to the menu")
+	battle.scenario = "supply_station"
+	start_battle()
+	run_battle(2)
+	check(battle.state.seconds >= 2.0, "where other battles still work")
+
+
+func test_smaller_battle_next() -> void:
+	battle.selected = [5]
+	battle.start_tutorial()
+	check(battle.selected == [CRUISER], "a new battle forgets the old selection")
+	battle.focus = 2
+	battle.hud.refresh()
+	check("Population 40" in battle.hud._target_info.text, "small populations are not rounded away")
+	battle.scenario = "supply_station"
+
+
+func test_status_texts() -> void:
+	battle.select([CRUISER])
+	battle.focus = STATION
+	battle.engage_range = 50.0
+	battle.hud.refresh()
+	check("within its reach of 60" in battle.hud._range_label.text, "the enemy's reach is shown")
+	battle.engage_range = 70.0
+	battle.hud.refresh()
+	check("beyond its reach" in battle.hud._range_label.text, "so is staying out of it")
+	battle.engage_range = 50.0
+	check(battle.hud._reinforcements.text.begins_with("Enemy reinforcements"), "their side is named")
+	battle.leave()
+	battle.hud.refresh()
+	check("Leaving the battle" in battle.hud._cards[CRUISER].status.text, "leaving is not just a course")
+	var outside: Vector2 = battle.setup.outline[90] * 1.1
+	battle.hud.log_event({kind = "shields_down", ship = STATION, target = STATION})
+	check("◆ Provisional Depot Nine has lost" in messages(), "messages mark enemies")
+	battle.order(func(ship: int) -> String:
+		return battle.sim.set_course(ship, PackedVector2Array([Vector2(-100, 0)]), null))
+	check(not battle.ships[CRUISER].leaving, "a course inside the boundary does not leave")
+	battle.order(func(ship: int) -> String:
+		return battle.sim.set_course(ship, PackedVector2Array([outside]), null))
+	check(battle.ships[CRUISER].leaving, "a course across it does")
+	battle.ships[STATION].hull = 0.001
+	check("hull 1%" in battle.hud.describe_ship(STATION), "reports never show an empty hull either")
+
+
+func test_objective_is_announced() -> void:
+	battle.settings.change(&"pause_on_events", true)
+	battle.paused = false
+	battle.state.objective_status = "met"  # As if it had just been lost again.
+	battle._process(0.1)
+	check("Disable or seize" in messages(), "changes to the objective are reported")
+	check(battle.paused, "and pause if asked to")
+	battle.settings.change(&"pause_on_events", false)

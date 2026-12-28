@@ -161,6 +161,8 @@ class Battle {
   void fire_guns();
   std::optional<ShipId> pick_target(const Ship& shooter, const Battery& battery) const;
   void damage(ShipId id, double amount, bool through_stern);
+  // Makes every crew stop aiming at a ship.
+  void release_target(ShipId id);
   void seize(Ship& ship);
   void update_boarding();
   void update_fighters();
