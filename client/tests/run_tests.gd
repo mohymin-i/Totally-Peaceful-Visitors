@@ -49,7 +49,8 @@ func _initialize() -> void:
 			test_wheel_changes_no_orders, test_station_orders, test_empty_orders_are_explained,
 			test_waypoints_survive_help, test_messages_lead_back, test_view_stays_near,
 			test_broken_battle, test_smaller_battle_next, test_status_texts, test_objective_is_announced,
-			test_target_panel_fits, test_steady_layout, test_labels_avoid_panels,
+			test_target_panel_fits, test_target_buttons_stay, test_target_buttons_with_large_text,
+			test_steady_layout, test_labels_avoid_panels,
 			test_small_words]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
@@ -1314,3 +1315,61 @@ func test_small_words() -> void:
 	check("swarm of 1 fighter," in battle.hud._overlay_text.text, "one fighter is not several")
 	check(battle.settings.input_name("faster") == "= (equals)", "symbols are shown as printed")
 	check(battle.settings.input_name("slower") == "- (minus)", "and named")
+
+
+func target_buttons() -> Array:
+	return battle.hud._target.find_children("*", "Button", true, false)
+
+
+## The longest text about a target needs two lines, which must not push its buttons down.
+func test_target_buttons_stay() -> void:
+	for scale: float in [1.0, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", scale)
+		battle.focus = ENEMY_FRIGATE
+		var enemy: Dictionary = battle.ships[ENEMY_FRIGATE]
+		for problem: String in ["engines_lost", "shields_down", "in_crossfire"]:
+			enemy[problem] = false
+		await settle()
+		var places := func() -> Array: return target_buttons().map(
+				func(button: Button) -> Vector2: return button.global_position)
+		var before: Array = places.call()
+		for problem: String in ["engines_lost", "shields_down", "in_crossfire"]:
+			enemy[problem] = true
+		await settle()
+		check(places.call() == before, "a target in trouble keeps its buttons in place at %d%%: %s %s"
+				% [100 * scale, before, places.call()])
+	battle.settings.change(&"text_scale", 1.0)
+
+
+func test_target_buttons_with_large_text() -> void:
+	var hud := battle.hud
+	var all_visible := func() -> bool: return target_buttons().all(func(button: Button) -> bool:
+		return hud._right_scroll.get_global_rect().grow(1.0).encloses(button.get_global_rect()))
+	for scale: float in [1.0, 1.2, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", scale)
+		battle.select([CRUISER])
+		battle.focus = -1
+		await settle()
+		press_key(KEY_E)
+		await settle()
+		check(battle.focus >= 0 and all_visible.call(),
+				"choosing an enemy shows every button for it at %d%%" % [100 * scale])
+	# At this size the panel has to scroll, but never under the mouse.
+	battle.focus = -1
+	await settle()
+	hud._right_scroll.scroll_vertical = 0
+	await settle()
+	var next: Button = hud._right_scroll.find_children("*", "Button", true, false).filter(
+			func(button: Button) -> bool: return button.text == "Next enemy")[0]
+	hud._right_scroll.ensure_control_visible(next)
+	await settle()
+	var at := next.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	root.push_input(motion, true)
+	click(MOUSE_BUTTON_LEFT, at)
+	await settle()
+	check(battle.focus >= 0 and next.get_global_rect().has_point(at),
+			"the button that was clicked stays under the mouse")
+	battle.settings.change(&"text_scale", 1.0)

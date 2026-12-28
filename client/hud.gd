@@ -67,6 +67,8 @@ var _stances: Array[Button] = []
 var _launch: Button
 var _fighters_label: Label
 var _target: PanelContainer
+## The enemy whose buttons were last brought into view, or -1.
+var _revealed := -1
 var _target_title: Label
 var _target_info: Label
 var _range: HSlider
@@ -124,6 +126,7 @@ func apply_settings() -> void:
 		entry[0].tooltip_text = "%s: %s" % [battle.settings.input_name(entry[1]), entry[2]]
 		entry[0].accessibility_description = entry[0].tooltip_text
 	_show_recent()
+	_revealed = -1  # Another text size moves everything.
 	if not battle.ships.is_empty():
 		_rebuild_fleet()
 
@@ -158,6 +161,10 @@ func _lay_out() -> void:
 	var column: Control = _body if beside else _middle
 	if _right_scroll.get_parent() != column:
 		_right_scroll.reparent(column, false)
+	# Where it may have to scroll, it keeps room for the bar. Otherwise the bar would narrow the column
+	# when an enemy is chosen, and move the button under the mouse to another row.
+	_right_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if beside \
+			else ScrollContainer.SCROLL_MODE_RESERVE
 	_fit(_right_scroll, side, view.y - _top.size.y - lesson - 32.0 if beside else room)
 	if _overlay.visible:
 		_fit(_overlay_scroll, minf(680.0 * text, view.x - 60.0),
@@ -777,6 +784,9 @@ func _refresh_map_panel() -> void:
 
 func _refresh_target() -> void:
 	_target.visible = battle.focus >= 0
+	if battle.focus != _revealed:
+		_revealed = battle.focus
+		_reveal_target()
 	if not _target.visible:
 		return
 	var ship: Dictionary = battle.ships[battle.focus]
@@ -802,6 +812,21 @@ func _refresh_target() -> void:
 	_board.disabled = refusal != ""
 	_board.text = refusal if refusal != "" else "Send boarding party (%d%% odds)" % roundi(
 			100.0 * battle.sim.boarding_odds(battle.focus))
+
+
+## Scrolls to the buttons for a newly chosen enemy, in case large text has left them out of view.
+func _reveal_target() -> void:
+	for control: Control in [get_viewport().gui_get_hovered_control(),
+			get_viewport().gui_get_focus_owner()]:
+		# Someone is using the column, for example to step through enemies. It must not move then.
+		if control != null and _right_scroll.is_ancestor_of(control):
+			return
+	# The panel has just appeared, so it gets its place first.
+	for i in 2:
+		await get_tree().process_frame
+	if _target.is_visible_in_tree():
+		_right_scroll.ensure_control_visible(_range_label)
+		_right_scroll.ensure_control_visible(_board)
 
 
 ## The selected ship that can board now, or else any selected ship, to explain why not.
@@ -1060,11 +1085,7 @@ func _build_target() -> void:
 	_target = _panel(box, column)
 	_target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_target_title = _add_label(box, 16)
-	_target_info = _add_label(box, 14)
-	for label: Label in [_target_title, _target_info]:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_range_label = _add_label(box, 14)
-	_range_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_range = _slider(box, "Range to hold", 5.0, 110.0, 1.0)
 	_range.value = 50
 	_range.value_changed.connect(func(value: float) -> void: battle.engage_range = value)
@@ -1079,6 +1100,10 @@ func _build_target() -> void:
 	for button: Button in [engage, close, _board]:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(button)
+	# Below the buttons, because this text grows and shrinks during a battle and would move them.
+	_target_info = _add_label(box, 14)
+	for label: Label in [_target_title, _range_label, _target_info]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func send_party() -> void:
