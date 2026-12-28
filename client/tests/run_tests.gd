@@ -48,7 +48,9 @@ func _initialize() -> void:
 			test_tutorial_recovers, test_tutorial_fits,
 			test_wheel_changes_no_orders, test_station_orders, test_empty_orders_are_explained,
 			test_waypoints_survive_help, test_messages_lead_back, test_view_stays_near,
-			test_broken_battle, test_smaller_battle_next, test_status_texts, test_objective_is_announced]
+			test_broken_battle, test_smaller_battle_next, test_status_texts, test_objective_is_announced,
+			test_target_panel_fits, test_steady_layout, test_labels_avoid_panels,
+			test_small_words]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -417,7 +419,7 @@ func test_hold_progress() -> void:
 	check("then hold it" in battle.hud._objective.text, "the order of steps is explained")
 	await process_frame
 	check("Points" in battle.hud._target_info.text, "the target's points are shown")
-	check("points" in battle.hud._cards[CRUISER].status.text, "so are the player's")
+	check("points" in battle.hud._cards[CRUISER].button.text, "so are the player's")
 	battle.state.target_taken = true
 	battle.state.held_seconds = 12.0
 	battle.state.contested = true
@@ -1255,3 +1257,60 @@ func test_objective_is_announced() -> void:
 	check("Disable or seize" in messages(), "changes to the objective are reported")
 	check(battle.paused, "and pause if asked to")
 	battle.settings.change(&"pause_on_events", false)
+
+
+## Boarding is the main reason to look at a target, so its button must not hide below the fold.
+func test_target_panel_fits() -> void:
+	for i in 9:
+		battle.hud.log_line("5:34  Provisional Depot Nine launches fighters toward Kind Regards")
+	battle.select([CRUISER])
+	battle.focus = ENEMY_FRIGATE
+	await settle()
+	check(battle.hud._right_scroll.get_global_rect().encloses(battle.hud._board.get_global_rect()),
+			"every action on a target shows without scrolling")
+	check(not battle.hud._right_scroll.get_global_rect().intersects(
+			battle.hud._orders_scroll.get_global_rect()), "beside the orders")
+	press_button("Hide panels")
+	check(not battle.hud._right_scroll.is_visible_in_tree(), "it hides with the others")
+	press_button("Show panels")
+	check(battle.hud._right_scroll.is_visible_in_tree(), "and comes back")
+
+
+## Buttons that move while the battle runs are easy to miss.
+func test_steady_layout() -> void:
+	var places := func() -> Array:
+		return ([battle.hud._pause, battle.hud._hide] + battle.hud._speeds + battle.hud._cards.values()
+				.map(func(card: Dictionary) -> Button: return card.button)).map(
+				func(button: Button) -> Vector2: return button.global_position)
+	await settle()
+	var before: Array = places.call()
+	battle.paused = false
+	battle.state.seconds = 754.0
+	battle.state.target_taken = true
+	for ship: int in [CRUISER, FRIGATE]:
+		battle.ships[ship].order = "course"
+		battle.ships[ship].shields_down = true
+	battle.set_process(false)
+	await settle()
+	check(battle.hud._pause.text == "Pause" and places.call() == before,
+			"buttons stay in place: %s %s" % [before, places.call()])
+	battle.set_process(true)
+	battle.paused = true
+
+
+func test_labels_avoid_panels() -> void:
+	var panels: Array[Rect2] = [Rect2(0, 0, 100, 500), Rect2(900, 0, 100, 500)]
+	check(BattleMap.beside(Rect2(80, 50, 90, 20), panels).position == Vector2(100, 50),
+			"a name beside the left panel moves right")
+	check(BattleMap.beside(Rect2(850, 50, 90, 20), panels).end.x == 900.0, "or left at the right one")
+	check(BattleMap.beside(Rect2(20, 50, 60, 20), panels).position == Vector2(20, 50),
+			"but a ship behind a panel keeps its name")
+
+
+func test_small_words() -> void:
+	battle.state.swarms = [{home = ENEMY_FRIGATE, target = CRUISER, enemy = true, fighters = 1.2,
+			position = Vector2.ZERO, velocity = Vector2.RIGHT, returning = false, fighting = false}]
+	battle.hud.show_report()
+	check("swarm of 1 fighter," in battle.hud._overlay_text.text, "one fighter is not several")
+	check(battle.settings.input_name("faster") == "= (equals)", "symbols are shown as printed")
+	check(battle.settings.input_name("slower") == "- (minus)", "and named")

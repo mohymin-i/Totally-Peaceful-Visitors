@@ -73,6 +73,12 @@ const ACTIONS: Dictionary = {
 	map_pan = ["Drag the view", "mouse:%d" % MOUSE_BUTTON_MIDDLE],
 }
 
+## Keys that Godot names in words. Players look for what is printed on them.
+const KEY_SYMBOLS: Dictionary = {KEY_QUOTELEFT: "` (left of 1)", KEY_MINUS: "- (minus)",
+		KEY_EQUAL: "= (equals)", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_SEMICOLON: ";",
+		KEY_APOSTROPHE: "' (apostrophe)", KEY_COMMA: ", (comma)", KEY_PERIOD: ". (period)",
+		KEY_SLASH: "/", KEY_BACKSLASH: "\\", KEY_PAGEUP: "Page Up", KEY_PAGEDOWN: "Page Down"}
+
 ## Where to save. Tests replace it, so that they never touch a player's settings.
 var path := "user://settings.cfg"
 var text_scale := 1.0
@@ -179,7 +185,7 @@ func input_name(action: String) -> String:
 		var printed := DisplayServer.keyboard_get_label_from_physical(key)
 		if printed != KEY_NONE:
 			key = printed
-	return "` (left of 1)" if key == KEY_QUOTELEFT else OS.get_keycode_string(key)
+	return KEY_SYMBOLS.get(key, OS.get_keycode_string(key))
 
 
 # --- Storage ---

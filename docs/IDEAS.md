@@ -31,7 +31,6 @@ From the accessibility audit of 2026-12-26 unless noted.
 ## Interface
 
 - **Large text leaves little room.** At 200% the side panels show only a few lines at a time and must be scrolled. Tabs or collapsible panels would help. (2026-12-26, from screenshots)
-- **Ship names can slide under the side panels,** mostly with large text. They now avoid each other, but not the panels. (2026-12-26, from screenshots)
 - **Point new players to the tutorial.** Mark it as finished once completed, and suggest it until then. (2026-12-26, from building the menu)
 - **A second lesson on tactics.** The tutorial covers controls. Luring guards away and taking turns to rest could have a lesson against ships that move. (2026-12-26, from building the tutorial)
 

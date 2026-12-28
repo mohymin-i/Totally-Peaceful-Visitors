@@ -32,6 +32,8 @@ var battle: BattleView
 
 var _panels: VBoxContainer
 var _top: PanelContainer
+## Everything below the bars at the top, and the part of it to the left of the right column.
+var _body: HBoxContainer
 var _middle: HBoxContainer
 var _bottom: HBoxContainer
 var _left_scroll: ScrollContainer
@@ -131,7 +133,7 @@ func _scaled(size: float) -> int:
 
 
 func side_width() -> float:
-	return minf(270.0 * battle.settings.text_scale, get_viewport_rect().size.x * 0.32)
+	return minf(290.0 * battle.settings.text_scale, get_viewport_rect().size.x * 0.32)
 
 
 ## Fits the panels to the window. They wrap and scroll when large text leaves too little room.
@@ -140,15 +142,23 @@ func _lay_out() -> void:
 	var text: float = battle.settings.text_scale
 	var side := side_width()
 	var orders := minf(680.0 * text, view.x * 0.66)
-	# As wide as its longer text, so the bar does not shift under the mouse.
+	# As wide as their longest texts, so the bar does not shift under the mouse.
+	_clock.custom_minimum_size.x = _scaled(60)
 	_pause.custom_minimum_size.x = _scaled(76)
+	_hide.custom_minimum_size.x = _scaled(110)
 	_log_box.custom_minimum_size.x = minf(400.0 * text, view.x - orders - 40.0)
 	_fit(_orders_scroll, orders, view.y * 0.4)
 	var lesson := _lesson.size.y + 8.0 if _lesson.visible else 0.0
 	var room := view.y - _top.size.y - lesson - maxf(_orders_scroll.custom_minimum_size.y,
 			_log_box.get_combined_minimum_size().y) - 48.0
 	_fit(_left_scroll, side, room)
-	_fit(_right_scroll, side, room)
+	# The right column runs the full height if the orders leave room beside them, so that everything
+	# about a target shows at once. With large text it has to stay above them.
+	var beside := _log_box.custom_minimum_size.x + orders + side + 56.0 <= view.x
+	var column: Control = _body if beside else _middle
+	if _right_scroll.get_parent() != column:
+		_right_scroll.reparent(column, false)
+	_fit(_right_scroll, side, view.y - _top.size.y - lesson - 32.0 if beside else room)
 	if _overlay.visible:
 		_fit(_overlay_scroll, minf(680.0 * text, view.x - 60.0),
 				view.y - _overlay_buttons.size.y - _overlay_title.size.y - 100.0)
@@ -204,6 +214,7 @@ func _on_escape() -> void:
 func toggle_panels() -> void:
 	_middle.visible = not _middle.visible
 	_bottom.visible = _middle.visible
+	_right_scroll.visible = _middle.visible
 	_hide.text = "Hide panels" if _middle.visible else "Show panels"
 
 
@@ -215,6 +226,15 @@ func announce(text: String) -> void:
 ## Where the map begins below the bars at the top, in pixels.
 func map_top() -> float:
 	return (_lesson if _lesson.visible else _top).get_global_rect().end.y
+
+
+## Where the columns on both sides cover the map.
+func side_panels() -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for panel: Control in [_left_scroll, _right_scroll]:
+		if panel.is_visible_in_tree():
+			result.append(panel.get_global_rect())
+	return result
 
 
 ## The player's ships in the order of their cards, which is also the order of the number keys.
@@ -441,8 +461,9 @@ func show_report() -> void:
 			if battle.ships[i].enemy == enemy and battle.ships[i].status != "not_arrived":
 				lines.append(describe_ship(i))
 	for swarm: Dictionary in battle.state.swarms:
-		lines.append("%s swarm of %d fighters, %s." % ["Enemy" if swarm.enemy else "Your",
-				roundi(swarm.fighters), _where(swarm.position)])
+		var count := roundi(swarm.fighters)
+		lines.append("%s swarm of %d fighter%s, %s." % ["Enemy" if swarm.enemy else "Your", count,
+				"" if count == 1 else "s", _where(swarm.position)])
 	for party: Dictionary in battle.state.parties:
 		lines.append("Party from %s aboard %s, %d seconds left." % [_name_of(party.ship),
 				_name_of(party.target), ceili(party.seconds_remaining)])
@@ -677,6 +698,7 @@ func _refresh_card(index: int) -> void:
 	var card: Dictionary = _cards[index]
 	card.button.set_pressed_no_signal(index in battle.selected)
 	card.button.disabled = ship.status != "active"
+	card.button.text = "%s  (%d points)" % [card.title, roundi(ship.points)]
 	_set_meter(card.hull, ship.hull, "Hull %d%%" % _hull_percent(ship))
 	_set_meter(card.power, ship.power, "Power %d%%" % roundi(100.0 * ship.power))
 	_set_meter(card.fighters, ship.fighters / maxf(1.0, ship.max_fighters),
@@ -692,7 +714,7 @@ func _refresh_card(index: int) -> void:
 			status += ", under fire"
 		elif ship.power < 0.99:
 			status += ", recharging fast"
-	card.status.text = "%s     %d points" % [status, roundi(ship.points)]
+	card.status.text = status
 
 
 func _refresh_orders() -> void:
@@ -759,7 +781,7 @@ func _refresh_target() -> void:
 		return
 	var ship: Dictionary = battle.ships[battle.focus]
 	_target_title.text = "◆ " + ship.name
-	_target_info.text = "%s\n%s    Hull %d%%    Power %d%%\nFighters aboard %d\nPoints %d of %d\nPopulation %s" % [ship["class"].capitalize(),
+	_target_info.text = "%s\n%s\nHull %d%%    Power %d%%\nFighters aboard %d\nPoints %d of %d\nPopulation %s" % [ship["class"].capitalize(),
 			ship.status.capitalize() + (", engines ruined" if ship.engines_lost else "")
 			+ (", shields down" if ship.shields_down and ship.status == "active" else "")
 			+ (", in crossfire" if ship.in_crossfire else ""),
@@ -807,10 +829,19 @@ func _build_layout() -> void:
 	_panels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panels.add_theme_constant_override("separation", 8)
 	add_child(_panels)
+	_body = HBoxContainer.new()
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panels.add_child(_body)
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_theme_constant_override("separation", 8)
+	_body.add_child(main)
 	_middle = HBoxContainer.new()
 	_middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panels.add_child(_middle)
+	main.add_child(_middle)
 	_left_scroll = _scroll(_middle)
 	_left_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var gap := Control.new()
@@ -822,12 +853,12 @@ func _build_layout() -> void:
 	_bottom = HBoxContainer.new()
 	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom.add_theme_constant_override("separation", 16)
-	_panels.add_child(_bottom)
+	main.add_child(_bottom)
 
 
+## Buttons come first and texts that change last, so that nothing moves under the mouse.
 func _build_top_bar() -> void:
 	var row := HFlowContainer.new()
-	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("h_separation", 12)
 	_top = _panel(row, _panels)
 	_panels.move_child(_top, 0)
@@ -842,21 +873,21 @@ func _build_top_bar() -> void:
 		button.toggle_mode = true
 		_speeds.append(button)
 		row.add_child(button)
-	_objective = _add_label(row, 15)
-	_score = _add_label(row, 15)
-	_reinforcements = _add_label(row, 15)
 	var report := _button("Report", show_report)
 	_tip(report, "report", "Pause and read the whole situation in words.")
 	row.add_child(report)
 	var help := _button("Help", show_help)
 	_tip(help, "help", "Pause and read the briefing and controls again.")
 	row.add_child(help)
-	_hide = _button("Hide panels", toggle_panels)
-	_tip(_hide, "hide_panels", "Show more of the map, or bring the panels back.")
-	row.add_child(_hide)
 	var settings := _button("Settings", func() -> void: show_settings(),
 			"Escape: text size, contrast, motion, controls and more.")
 	row.add_child(settings)
+	_hide = _button("Hide panels", toggle_panels)
+	_tip(_hide, "hide_panels", "Show more of the map, or bring the panels back.")
+	row.add_child(_hide)
+	_objective = _add_label(row, 15)
+	_score = _add_label(row, 15)
+	_reinforcements = _add_label(row, 15)
 
 
 ## Lessons span the window, so that they stay short even with large text.
@@ -910,7 +941,8 @@ func _rebuild_fleet() -> void:
 		if ship.enemy:
 			continue
 		var box := VBoxContainer.new()
-		var button := _button("%d  %s" % [_cards.size() + 1, ship.name], func() -> void:
+		var title := "%d  %s" % [_cards.size() + 1, ship.name]
+		var button := _button(title, func() -> void:
 			battle.select([i], battle.settings.click_adds or Input.is_key_pressed(KEY_SHIFT)))
 		button.toggle_mode = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -923,7 +955,7 @@ func _rebuild_fleet() -> void:
 		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status.add_theme_color_override("font_color", battle.settings.color(&"dim"))
 		_panel(box, _fleet)
-		_cards[i] = {button = button, hull = hull, power = power, fighters = fighters, status = status}
+		_cards[i] = {title = title, button = button, hull = hull, power = power, fighters = fighters, status = status}
 
 
 func _build_orders() -> void:

@@ -183,9 +183,10 @@ func _draw() -> void:
 			_draw_ship(i)
 	for swarm: Dictionary in battle.state.swarms:
 		_draw_swarm(swarm)
-	# On the left side, where the fleet arrives. Last, so it makes way for the names of ships.
+	# On the left, above where the fleet arrives and below the bars. Last, so it makes way for the names
+	# of ships.
 	var outline: PackedVector2Array = battle.setup.outline
-	_label(to_screen(outline[outline.size() / 2]) + Vector2(0, -14), "OUTER BOUNDARY",
+	_label(to_screen(outline[outline.size() * 4 / 9]) + Vector2(0, -14), "OUTER BOUNDARY",
 			Color(_color(&"warning"), 0.75), 12)
 	_draw_labels()
 	if battle.paused and not battle.hud.is_blocking():
@@ -365,8 +366,10 @@ func _draw_ship(index: int) -> void:
 	var points := placement * outline
 	draw_colored_polygon(points, color)
 	points.append(points[0])
-	draw_polyline(points, METAL.darkened(0.4), 1.5, true)
-	draw_line(placement * Vector2(-0.3, 0.0), placement * Vector2(0.3, 0.0), METAL, size * 0.03, true)
+	# From far away these lines would cover the whole hull, and with it the color of its side.
+	draw_polyline(points, METAL.darkened(0.4), clampf(size * 0.012, 0.4, 1.5), true)
+	if size > 60.0:
+		draw_line(placement * Vector2(-0.3, 0.0), placement * Vector2(0.3, 0.0), METAL, size * 0.03, true)
 
 	# Sides differ by marker shape as well as color: brackets for the player, a diamond for enemies.
 	var reach := maxf(size * 0.62, 18.0)
@@ -416,7 +419,8 @@ func _draw_labels() -> void:
 	var wanted: Array[Rect2] = []
 	for label in _labels:
 		var area := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size)
-		wanted.append(Rect2(label.at - Vector2(area.x / 2.0, font.get_ascent(label.size)), area))
+		wanted.append(beside(Rect2(label.at - Vector2(area.x / 2.0, font.get_ascent(label.size)), area),
+				battle.hud.side_panels()))
 	var placed := separate(wanted)
 	for i in _labels.size():
 		var label := _labels[i]
@@ -453,3 +457,14 @@ static func separate(wanted: Array[Rect2]) -> Array[Rect2]:
 				best_shift = absf(shift)
 		placed.append(best)
 	return placed
+
+
+## Moves a label sideways out from under a panel that covers part of it. The name of a ship that is
+## itself behind the panel stays with the ship.
+static func beside(area: Rect2, panels: Array[Rect2]) -> Rect2:
+	for panel in panels:
+		var middle := area.get_center().x
+		if not area.intersects(panel) or (middle > panel.position.x and middle < panel.end.x):
+			continue
+		area.position.x = panel.end.x if middle >= panel.end.x else panel.position.x - area.size.x
+	return area
