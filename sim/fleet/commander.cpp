@@ -54,9 +54,20 @@ std::optional<ShipId> choose_prize(const Battle& battle, const Ship& ship, doubl
   return best;
 }
 
-// Whether a ship should pull back for repairs, because it can no longer hurt or outlast an enemy.
-bool crippled(const Ship& ship) {
-  return ship.failed[Gauge::kGuns] || ship.failed[Gauge::kReactor] || ship.failed[Gauge::kAir];
+// Whether a ship should pull back, because it can no longer hurt or outlast an enemy, or because
+// its crew is close to breaking.
+bool crippled(const Ship& ship, const CommanderRules& rules) {
+  return ship.failed[Gauge::kGuns] || ship.failed[Gauge::kReactor] || ship.failed[Gauge::kAir] ||
+         ship.gauge_fraction(Gauge::kMorale) < rules.withdraw_morale;
+}
+
+// Whether an enemy that could board is close to a ship with too few defenders.
+bool fears_boarding(const Battle& battle, const Ship& ship, const CommanderRules& rules) {
+  return ship.gauge_fraction(Gauge::kDefenders) < rules.arm_defenders &&
+         std::ranges::any_of(battle.ships(), [&](const Ship& other) {
+           return other.side != ship.side && other.active() && other.boarding_craft > 0 &&
+                  length(other.motion.position - ship.motion.position) < rules.arm_distance;
+         });
 }
 
 bool party_heading_for(const Battle& battle, ShipId target) {
@@ -103,6 +114,7 @@ void Commander::update(Battle& battle) {
     const Ship& ship = battle.ships()[i];
     if (ship.side != side_ || !ship.active()) continue;
     command_fighters(battle, {i});
+    if (fears_boarding(battle, ship, rules_for(battle))) battle.submit(ArmCrew{{i}});
     if (ship.can_maneuver()) command_ship(battle, {i});
   }
 }
@@ -165,7 +177,7 @@ void Commander::command_ship(Battle& battle, ShipId id) {
   }
 
   // Rotate worn ships out one after another. Commanders who never rest do not stop for repairs.
-  const bool needs_repairs = rules.withdraw_power > 0.0 && crippled(ship);
+  const bool needs_repairs = rules.withdraw_power > 0.0 && crippled(ship, rules);
   if ((needs_repairs || ship.power_fraction() < rules.withdraw_power) && can_rest(battle, id)) {
     withdrawing_[id.index] = true;
   }

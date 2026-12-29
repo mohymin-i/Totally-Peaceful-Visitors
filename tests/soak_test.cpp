@@ -67,11 +67,16 @@ class Inspector {
         if (!(left >= 0.0 && left <= ship.ship_class.gauges[gauge])) {
           return problem("gauge out of range");
         }
-        if (ship.failed[gauge] &&
-            ship.gauge_fraction(gauge) >= battle.rules().condition.restart_share) {
+        const double enough = gauge == sim::Gauge::kMorale ? battle.rules().people.rally_share
+                                                           : battle.rules().condition.restart_share;
+        if (ship.failed[gauge] && ship.gauge_fraction(gauge) >= enough) {
           return problem("a repaired gauge does not work");
         }
       }
+      if (ship.active() && ship.gauges[sim::Gauge::kCrew] <= 0.0) {
+        return problem("works without a crew");
+      }
+      if (ship.population < 0.0) return problem("fewer than no people");
       if (ship.active() && ship.air_lost &&
           ship.airless_seconds > battle.rules().condition.vital_crew_seconds) {
         return problem("fights on without anyone alive");
@@ -115,7 +120,7 @@ sim::Command random_command(sim::Random& random) {
   const auto point = [&] {
     return sim::Vec2{random.uniform(-300.0, 300.0), random.uniform(-300.0, 300.0)};
   };
-  switch (pick(13.0)) {
+  switch (pick(14.0)) {
     case 0:
       return sim::SetCourse{ship, {point(), point()}, random.uniform(-4.0, 4.0)};
     case 1:
@@ -138,6 +143,8 @@ sim::Command random_command(sim::Random& random) {
       return sim::RecallFighters{ship};
     case 10:
       return sim::SetRepairs{ship, sim::kGauges[pick(sim::kGauges.size())]};
+    case 11:
+      return sim::ArmCrew{ship};
     default:
       return sim::HoldRange{ship, target, random.uniform(-5.0, 120.0)};
   }

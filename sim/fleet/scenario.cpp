@@ -5,6 +5,7 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 
 #include "sim/fleet/points.hpp"
@@ -48,11 +49,12 @@ double radians(const Json& json, const char* key) {
   return json.at(key).get<double>() * std::numbers::pi / 180.0;
 }
 
-PerGauge<double> gauges(const Json& json, const char* key) {
+// One value for each of `kinds`, and none for anything else.
+PerGauge<double> gauges(const Json& json, const char* key, std::span<const Gauge> kinds) {
   const Json& entry = json.at(key);
   PerGauge<double> values;
-  for (const Gauge gauge : kGauges) values[gauge] = not_negative(entry, name(gauge));
-  require(entry.size() == kGauges.size(), std::string(key) + " lists something unknown");
+  for (const Gauge gauge : kinds) values[gauge] = not_negative(entry, name(gauge));
+  require(entry.size() == kinds.size(), std::string(key) + " lists something unknown");
   return values;
 }
 
@@ -86,6 +88,9 @@ CommanderRules read_commander(const Json& json) {
   rules.lure_reach = not_negative(json, "lure_reach");
   rules.withdraw_power = share(json, "withdraw_power");
   rules.return_power = share(json, "return_power");
+  rules.withdraw_morale = share(json, "withdraw_morale");
+  rules.arm_defenders = share(json, "arm_defenders");
+  rules.arm_distance = positive(json, "arm_distance");
   rules.withdraw_distance = positive(json, "withdraw_distance");
   rules.strike_share = share(json, "strike_share");
   rules.strike_distance = positive(json, "strike_distance");
@@ -129,8 +134,9 @@ Rules read_rules(const Json& json) {
   const Json& condition = json.at("condition");
   rules.condition.untouched = positive(condition, "untouched");
   const Json& exposure = condition.at("exposure");
-  rules.condition.exposure = {gauges(exposure, "bow"), gauges(exposure, "flank"),
-                              gauges(exposure, "stern")};
+  rules.condition.exposure = {gauges(exposure, "bow", kHittable),
+                              gauges(exposure, "flank", kHittable),
+                              gauges(exposure, "stern", kHittable)};
   rules.condition.restart_share = share(condition, "restart_share");
   rules.condition.repair_seconds = positive(condition, "repair_seconds");
   rules.condition.repair_rest_multiplier = positive(condition, "repair_rest_multiplier");
@@ -144,6 +150,30 @@ Rules read_rules(const Json& json) {
   rules.condition.vital_crew_seconds = positive(condition, "vital_crew_seconds");
   require(rules.condition.restart_share < rules.condition.repair_limit,
           "restart_share must be below repair_limit");
+
+  const Json& people = json.at("people");
+  rules.people.short_handed_reload = not_negative(people, "short_handed_reload");
+  rules.people.short_handed_repairs = share(people, "short_handed_repairs");
+  rules.people.recruit_seconds = positive(people, "recruit_seconds");
+  rules.people.vital_crew_share = share(people, "vital_crew_share");
+  rules.people.defender_floor = share(people, "defender_floor");
+  rules.people.arm_share = share(people, "arm_share");
+  rules.people.arm_worth = share(people, "arm_worth");
+  rules.people.arm_crew_left = share(people, "arm_crew_left");
+  rules.people.weak_aim = share(people, "weak_aim");
+  const Json& morale = people.at("morale");
+  rules.people.casualties = not_negative(morale, "casualties");
+  rules.people.shields_down = not_negative(morale, "shields_down");
+  rules.people.crossfire_per_second = not_negative(morale, "crossfire_per_second");
+  rules.people.friend_lost = not_negative(morale, "friend_lost");
+  rules.people.enemy_beaten = not_negative(morale, "enemy_beaten");
+  rules.people.news_distance = positive(morale, "news_distance");
+  rules.people.rest_per_second = not_negative(morale, "rest_per_second");
+  rules.people.company_bonus = positive(morale, "company_bonus");
+  rules.people.company_distance = positive(morale, "company_distance");
+  rules.people.rally_share = share(morale, "rally_share");
+  require(rules.people.vital_crew_share > 0.0, "vital_crew_share must be positive");
+  require(rules.people.arm_crew_left > 0.0, "arm_crew_left must be positive");
 
   const Json& power = json.at("power");
   rules.power.max_absorption = share(power, "max_absorption");
@@ -171,6 +201,10 @@ Rules read_rules(const Json& json) {
   rules.boarding.base_odds = share(boarding, "base_odds");
   rules.boarding.disabled_bonus = share(boarding, "disabled_bonus");
   rules.boarding.hull_damage_bonus = share(boarding, "hull_damage_bonus");
+  rules.boarding.undefended_bonus = share(boarding, "undefended_bonus");
+  rules.boarding.defenders_killed = share(boarding, "defenders_killed");
+  rules.boarding.crew_killed = share(boarding, "crew_killed");
+  rules.boarding.sabotage = share(boarding, "sabotage");
   rules.boarding.min_odds = share(boarding, "min_odds");
   rules.boarding.max_odds = share(boarding, "max_odds");
 
@@ -187,7 +221,7 @@ Rules read_rules(const Json& json) {
   rules.fighters.dogfight_rate = positive(fighters, "dogfight_rate");
   rules.fighters.guard_distance = positive(fighters, "guard_distance");
   rules.fighters.boarding_defense = share(fighters, "boarding_defense");
-  rules.fighters.effects = gauges(fighters, "effects");
+  rules.fighters.effects = gauges(fighters, "effects", kHittable);
 
   const Json& score = json.at("score");
   rules.score.objective = not_negative(score, "objective");
@@ -208,6 +242,8 @@ Rules read_rules(const Json& json) {
   rules.points.fighter = not_negative(points, "per_fighter");
   rules.points.boarding_craft = not_negative(points, "per_boarding_craft");
   rules.points.acceleration = not_negative(points, "per_acceleration");
+  rules.points.crew = not_negative(points, "per_thousand_crew") / 1e3;
+  rules.points.defenders = not_negative(points, "per_thousand_defenders") / 1e3;
   rules.points.population = not_negative(points, "per_million_people") / 1e6;
 
   rules.commander = read_commander(json.at("commander"));
@@ -232,7 +268,7 @@ std::vector<Weapon> read_weapons(const Json& json) {
     weapon.accuracy = share(entry, "accuracy");
     weapon.reload_seconds = positive(entry, "reload_seconds");
     weapon.power_per_shot = not_negative(entry, "power_per_shot");
-    weapon.effects = gauges(entry, "effects");
+    weapon.effects = gauges(entry, "effects", kHittable);
     weapons.push_back(weapon);
   }
   return weapons;
@@ -256,7 +292,7 @@ std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Wea
     ship_class.cruise_speed = not_negative(entry, "cruise_speed");
     ship_class.turn_rate = radians(entry, "turn_degrees_per_second");
     ship_class.hull = positive(entry, "hull");
-    ship_class.gauges = gauges(entry, "gauges");
+    ship_class.gauges = gauges(entry, "gauges", kGauges);
     for (const Gauge gauge : kGauges) {
       const bool needed = gauge != Gauge::kEngines || ship_class.max_acceleration > 0.0;
       require((ship_class.gauges[gauge] > 0.0) == needed,
@@ -269,6 +305,8 @@ std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Wea
     ship_class.boarding_defense = share(entry, "boarding_defense");
     ship_class.fighters = not_negative(entry, "fighters");
     ship_class.anti_aircraft = not_negative(entry, "anti_aircraft");
+    ship_class.crew = positive(entry, "crew");
+    ship_class.defenders = positive(entry, "defenders");
     ship_class.population = not_negative(entry, "population");
     for (const Json& battery : entry.at("batteries")) {
       ship_class.batteries.push_back(

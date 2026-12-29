@@ -13,8 +13,9 @@ const STANCE_HELP: Array[String] = [
 ]
 const ORDER_NAMES: Dictionary = {none = "On its stance", course = "Following course",
 		range = "Holding range", orbit = "Holding orbit", crash = "Crashing on purpose"}
-## What can fail aboard besides the hull, as the simulation names it.
-const GAUGES: Array[String] = ["engines", "guns", "reactor", "air"]
+## What can fail aboard besides the hull, as the simulation names it. Only machines can be repaired.
+const MACHINES: Array[String] = ["engines", "guns", "reactor", "air"]
+const PEOPLE: Array[String] = ["crew", "defenders", "morale"]
 const LOG_LINES := 7
 const MAX_MESSAGES := 500
 ## How far one press of a Map button moves the view, in pixels, and how much it zooms.
@@ -66,7 +67,7 @@ var _moves: HFlowContainer
 var _shield: HSlider
 var _shield_label: Label
 var _stances: Array[Button] = []
-## What to repair first: the crew's own choice, then each of GAUGES.
+## What to repair first: the crew's own choice, then each of MACHINES.
 var _repairs: OptionButton
 var _launch: Button
 var _fighters_label: Label
@@ -336,7 +337,13 @@ func _how_to_play() -> String:
 			+ "little time before only its vital crew is left, and then it is lost even if it gets "
 			+ "home. Crews repair one thing at a time, much faster at rest. %s or the list at the "
 					% battle.settings.input_name("repairs")
-			+ "bottom chooses what comes first.\n\nThe ring around the enemy you choose shows how far it can shoot. Ships with "
+			+ "bottom chooses what comes first.\n\nThe people aboard count too. Without crew, guns and "
+			+ "repairs slow down, and at zero nobody is left to work the ship. New crew comes from the "
+			+ "population, but only at rest. Defenders keep boarders out. If they run low, %s arms part "
+					% battle.settings.input_name("arm_crew")
+			+ "of the crew. Morale falls when people die, shields collapse, friends are lost nearby or "
+			+ "crossfire goes on, and a shaken crew aims badly. Rest restores it, faster beside a "
+			+ "friendly ship.\n\nThe ring around the enemy you choose shows how far it can shoot. Ships with "
 			+ "longer guns can hit it from outside.\n\nA ship shot at from two sides is in crossfire, and its shields stop far less. "
 			+ "Surround your target, above all when outgunned.\n\nFighters aboard protect their own ship from swarms and boarders, "
 			+ "so every one you launch leaves it weaker.")
@@ -509,8 +516,14 @@ func troubles(ship: Dictionary) -> Array[String]:
 	for gauge: String in ["engines", "reactor", "guns"]:
 		if gauge in ship.failed:
 			found.append(gauge + " out")
-	var worn := GAUGES.filter(func(gauge: String) -> bool:
-		return gauge not in ship.failed and ship.gauges.get(gauge, 1.0) < 0.995)
+	if "defenders" in ship.failed and not ship.air_lost:
+		found.append("no defenders")
+	if "morale" in ship.failed:
+		found.append("morale broken")
+	# With the air gone, it goes without saying that hardly anyone is left.
+	var worn := (MACHINES + (["morale"] if ship.air_lost else PEOPLE)).filter(
+			func(gauge: String) -> bool:
+				return gauge not in ship.failed and ship.gauges.get(gauge, 1.0) < 0.995)
 	worn.sort_custom(func(a: String, b: String) -> bool: return ship.gauges[a] < ship.gauges[b])
 	for gauge: String in worn:
 		found.append("%s %d%%" % [gauge, ceili(100.0 * ship.gauges[gauge])])
@@ -638,12 +651,16 @@ func log_event(event: Dictionary) -> void:
 	var text := ""
 	match event.kind:
 		"arrived": text = "%s has arrived" % ship
-		"disabled": text = "%s is disabled" % ship
+		"disabled": text = "%s %s" % [ship, "has no crew left to work it"
+				if "crew" in battle.ships[event.ship].failed else "is disabled"]
 		"destroyed": text = "%s is destroyed" % ship
 		"departed": text = "%s has left" % ship
 		"party_started": text = "%s sends its regards to %s" % [ship, target]
 		"party_won": text = "%s has seized %s" % [ship, target]
-		"party_lost": text = "%s lost its party on %s" % [ship, target]
+		"party_lost":
+			text = "%s lost its party on %s" % [ship, target]
+			if event.gauge != "":
+				text += ", but not before it damaged the " + event.gauge
 		"fighters_launched":
 			text = "%s launches fighters %s" % [ship, "to stand guard" if ship == target
 					else "toward %s" % target]
@@ -656,7 +673,13 @@ func log_event(event: Dictionary) -> void:
 				"reactor": text = "%s has lost its reactor and makes no power" % ship
 				"air": text = "%s has lost its air, with %d seconds to repair it" % [ship,
 						ceili(battle.ships[event.ship].air_seconds)]
-		"gauge_restored": text = "%s has repaired its %s" % [ship, event.gauge]
+				"defenders": text = "%s has no defenders left" % ship
+				"morale": text = "The crew of %s has lost heart" % ship
+		"gauge_restored":
+			match event.gauge:
+				"defenders": text = "%s has defenders again" % ship
+				"morale": text = "The crew of %s takes heart again" % ship
+				_: text = "%s has repaired its %s" % [ship, event.gauge]
 		"air_lost": text = "Only the vital crew is left on %s" % ship
 		"shields_down": text = "%s has lost its shields" % ship
 		"shields_restored": text = "%s has its shields back" % ship
@@ -773,8 +796,9 @@ func _refresh_card(index: int) -> void:
 	for gauge: String in card.gauges:
 		_set_meter(card.gauges[gauge], ship.gauges[gauge],
 				"%s %d%%" % [gauge.capitalize(), ceili(100.0 * ship.gauges[gauge])])
-	card.repairs.text = "Repairing the %s" % ship.repairing if ship.repairing != "" \
-			else "Nothing to repair here"
+	card.details_text.text = "%s crew, %s defenders\n%s" % [_people(ship.crew),
+			_people(ship.defenders), "Repairing the %s" % ship.repairing if ship.repairing != ""
+			else "Nothing to repair here"]
 
 
 ## The two most urgent problems. The tooltip has the rest.
@@ -800,9 +824,9 @@ func _refresh_orders() -> void:
 	for i in _stances.size():
 		_stances[i].set_pressed_no_signal(ship.stance == i)
 		_stances[i].visible = _moves.visible  # Stances only decide how a ship moves.
-	_repairs.selected = GAUGES.find(ship.repairs) + 1
-	for i in GAUGES.size():
-		_repairs.set_item_disabled(i + 1, not ship.gauges.has(GAUGES[i]))  # Stations have no engines.
+	_repairs.selected = MACHINES.find(ship.repairs) + 1
+	for i in MACHINES.size():
+		_repairs.set_item_disabled(i + 1, not ship.gauges.has(MACHINES[i]))  # Stations have no engines.
 	_refresh_fighters()
 
 
@@ -856,12 +880,13 @@ func _refresh_target() -> void:
 	var ship: Dictionary = battle.ships[battle.focus]
 	_target_title.text = "◆ " + ship.name
 	var wrong := troubles(ship)
-	_target_info.text = "%s\n%s\nHull %d%%    Power %d%%\n%s\nFighters aboard %d\nPoints %d of %d\nPopulation %s" % [ship["class"].capitalize(),
+	_target_info.text = "%s\n%s\nHull %d%%    Power %d%%\n%s\nCrew %s, defenders %s\nFighters aboard %d\nPoints %d of %d\nPopulation %s" % [ship["class"].capitalize(),
 			ship.status.capitalize()
 			+ (", shields down" if ship.shields_down and ship.status == "active" else "")
 			+ (", in crossfire" if ship.in_crossfire else ""),
 			_hull_percent(ship), roundi(100.0 * ship.power),
 			"Everything aboard works" if wrong.is_empty() else "Damage: " + ", ".join(wrong),
+			_people(ship.crew), _people(ship.defenders),
 			roundi(ship.fighters), roundi(ship.points), roundi(ship.max_points),
 			"gone, except for the vital crew" if ship.air_lost else _people(ship.population)]
 	_range_label.text = "Range %d" % roundi(battle.engage_range)
@@ -904,7 +929,10 @@ func _best_boarder() -> int:
 
 
 func _people(count: float) -> String:
-	return "%.1f million" % (count / 1e6) if count >= 1e5 else str(roundi(count))
+	if count >= 1e5:
+		return "%.1f million" % (count / 1e6)
+	var people := roundi(count)
+	return str(people) if people < 1000 else "%d,%03d" % [people / 1000, people % 1000]
 
 
 func _time(seconds: float) -> String:
@@ -1054,14 +1082,16 @@ func _rebuild_fleet() -> void:
 		box.add_child(details)
 		var gauges: Dictionary = {}
 		for gauge: String in ship.gauges:
-			gauges[gauge] = _meter(details, gauge.capitalize(), &"player")
-		var repairs := _add_label(details, 14)
+			gauges[gauge] = _meter(details, gauge.capitalize(), &"player", 118)
+		var details_text := _add_label(details, 14)
+		details_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var status := _add_label(box, 14)
 		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status.add_theme_color_override("font_color", battle.settings.color(&"dim"))
 		_panel(box, _fleet)
 		_cards[i] = {title = title, button = button, hull = hull, power = power, fighters = fighters,
-				condition = condition, details = details, gauges = gauges, repairs = repairs, status = status}
+				condition = condition, details = details, gauges = gauges,
+				details_text = details_text, status = status}
 
 
 func _build_orders() -> void:
@@ -1074,14 +1104,18 @@ func _build_orders() -> void:
 	box.add_child(top)
 	_orders_title = _add_label(top, 16)
 	_orders_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var arm := _button("Arm crew", func() -> void: battle.arm_crew())
+	_tip(arm, "arm_crew", "turn part of the crew into defenders against boarders. They fight less well "
+			+ "than trained ones, and guns and repairs miss them.")
+	top.add_child(arm)
 	# A list, because a button for each would take a whole row away from the map.
 	_repairs = OptionButton.new()
 	_repairs.add_item("Crew picks repairs")
-	for gauge in GAUGES:
+	for gauge in MACHINES:
 		_repairs.add_item("Repair %s first" % gauge)
 	_repairs.item_selected.connect(func(index: int) -> void:
 		_repairs.release_focus()
-		battle.order_repairs("" if index == 0 else GAUGES[index - 1]))
+		battle.order_repairs("" if index == 0 else MACHINES[index - 1]))
 	_tip(_repairs, "repairs", "choose what the crew repairs first. Repairs are much faster out of enemy fire.")
 	top.add_child(_repairs)
 
@@ -1327,12 +1361,13 @@ func _tip(button: Button, action: String, help: String) -> void:
 	_tips.append([button, action, help])
 
 
-func _meter(parent: Control, title: String, color: StringName) -> ProgressBar:
+## `label_width` lines up the bars of meters that belong together. It has to fit their longest text.
+func _meter(parent: Control, title: String, color: StringName, label_width := 92) -> ProgressBar:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
 	var label := _add_label(row, 14)
 	label.text = title
-	label.custom_minimum_size.x = _scaled(92)
+	label.custom_minimum_size.x = _scaled(label_width)
 	var bar := ProgressBar.new()
 	bar.accessibility_name = title
 	bar.max_value = 1.0

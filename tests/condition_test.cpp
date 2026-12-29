@@ -10,6 +10,7 @@
 
 #include "sim/fleet/battle.hpp"
 #include "sim/fleet/points.hpp"
+#include "tests/duel.hpp"
 
 namespace {
 
@@ -22,69 +23,15 @@ using sim::ShipId;
 using sim::ShipStatus;
 using sim::Side;
 
-constexpr ShipId kShooter{0};
-constexpr ShipId kTarget{1};
-
-// A cruiser with guns beside an unarmed one that neither turns nor has shields. Far from the
-// planet, and without fighters.
-sim::Scenario duel(double target_heading) {
-  sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
-  scenario.objective.reset();
-  scenario.start_scatter = 0.0;
-  sim::ShipSetup shooter = scenario.ships[0];
-  shooter.ship_class.fighters = 0.0;
-  shooter.motion = {{-120.0, 0.0}, {}};
-  sim::ShipSetup target = shooter;
-  target.name = "Target";
-  target.side = Side::kEnemy;
-  target.motion = {{-120.0, 20.0}, {}};
-  target.heading = target_heading;
-  target.ship_class.batteries.clear();
-  target.ship_class.turn_rate = 0.0;
-  target.ship_class.shield_rating = 0.0;
-  scenario.ships = {shooter, target};
-  return scenario;
-}
-
-// The shooter is below the target, so these turn a side of the target toward it.
-constexpr double kBowOn = -1.5707963;
-constexpr double kFlankOn = 0.0;
-constexpr double kSternOn = 1.5707963;
-
-// Makes one gauge fail at the first hit, and spares the others. The guns barely reach the target,
-// so that the shooter can stop by moving away a little.
-void make_fragile(sim::Scenario& scenario, Gauge gauge) {
-  sim::ShipSetup& target = scenario.ships[kTarget.index];
-  target.ship_class.hull = 1e9;
-  for (const Gauge other : sim::kGauges) target.ship_class.gauges[other] = 1e9;
-  target.ship_class.gauges[gauge] = 1.0;
-  for (sim::Battery& battery : scenario.ships[kShooter.index].ship_class.batteries) {
-    battery.weapon.effects = {};
-    battery.weapon.effects[gauge] = 1e9;
-    battery.weapon.range = 25.0;
-  }
-  for (auto& exposure : scenario.rules.condition.exposure) exposure[gauge] = 1.0;
-}
-
-template <typename Done>
-void run_until(sim::Battle& battle, double limit, Done done) {
-  while (!done() && battle.seconds() < limit) battle.step();
-}
-
-void run_seconds(sim::Battle& battle, double seconds) {
-  const double end = battle.seconds() + seconds;
-  run_until(battle, end, [] { return false; });
-}
-
-// A battle in which the target has just lost the gauge, and the shooter moves off for good.
-sim::Battle after_failure(sim::Scenario scenario, Gauge gauge) {
-  make_fragile(scenario, gauge);
-  sim::Battle battle(scenario, sim::Random(1));
-  run_until(battle, 300.0, [&] { return battle.ship(kTarget).failed[gauge]; });
-  REQUIRE(battle.ship(kTarget).failed[gauge]);
-  battle.submit(sim::HoldRange{kShooter, kTarget, 400.0});
-  return battle;
-}
+using duel::after_failure;
+using duel::kBowOn;
+using duel::kFlankOn;
+using duel::kShooter;
+using duel::kSternOn;
+using duel::kTarget;
+using duel::make_fragile;
+using duel::run_seconds;
+using duel::run_until;
 
 }  // namespace
 
@@ -92,7 +39,7 @@ TEST_CASE("the side that is hit decides what a ship loses") {
   const auto lost = [](double heading, Gauge gauge) {
     double total = 0.0;
     for (std::uint64_t seed = 1; seed <= 10; ++seed) {
-      sim::Battle battle(duel(heading), sim::Random(seed));
+      sim::Battle battle(duel::side_by_side(heading), sim::Random(seed));
       run_seconds(battle, 30.0);
       total += 1.0 - battle.ship(kTarget).gauge_fraction(gauge);
     }
@@ -106,7 +53,7 @@ TEST_CASE("the side that is hit decides what a ship loses") {
 }
 
 TEST_CASE("each weapon tends to damage something else") {
-  const sim::Scenario scenario = duel(kFlankOn);
+  const sim::Scenario scenario = duel::side_by_side(kFlankOn);
   const auto& batteries = scenario.ships[0].ship_class.batteries;
   const sim::Weapon& railgun = batteries[0].weapon;
   const sim::Weapon& autocannon = batteries[2].weapon;
@@ -118,7 +65,7 @@ TEST_CASE("each weapon tends to damage something else") {
 }
 
 TEST_CASE("the measured share of each gauge matches its weight") {
-  const sim::ConditionRules rules = duel(kFlankOn).rules.condition;
+  const sim::ConditionRules rules = duel::side_by_side(kFlankOn).rules.condition;
   sim::PerGauge<double> weights;
   weights[Gauge::kGuns] = 2.0 * rules.untouched;
   weights[Gauge::kAir] = rules.untouched;
@@ -142,7 +89,7 @@ TEST_CASE("the measured share of each gauge matches its weight") {
 
 TEST_CASE("shields protect gauges as well as the hull") {
   const auto damage = [](double shield_rating) {
-    sim::Scenario scenario = duel(kFlankOn);
+    sim::Scenario scenario = duel::side_by_side(kFlankOn);
     scenario.ships[1].ship_class.shield_rating = shield_rating;
     sim::Battle battle(scenario, sim::Random(1));
     run_seconds(battle, 30.0);
@@ -156,7 +103,7 @@ TEST_CASE("shields protect gauges as well as the hull") {
 }
 
 TEST_CASE("fighters wear down engines and guns") {
-  sim::Scenario scenario = duel(kBowOn);
+  sim::Scenario scenario = duel::side_by_side(kBowOn);
   sim::ShipClass& attacker = scenario.ships[0].ship_class;
   attacker.batteries.clear();
   attacker.fighters = 48.0;
@@ -171,24 +118,24 @@ TEST_CASE("fighters wear down engines and guns") {
 }
 
 TEST_CASE("worn machinery works less well, but never uselessly") {
-  const sim::Scenario scenario = duel(kFlankOn);
+  const sim::Scenario scenario = duel::side_by_side(kFlankOn);
   const sim::ConditionRules& rules = scenario.rules.condition;
   const sim::Ship fresh = sim::Battle(scenario, sim::Random(1)).ship(kTarget);
   sim::Ship worn = fresh;
-  for (const Gauge gauge : sim::kGauges) worn.gauges[gauge] *= 0.01;
+  for (const Gauge gauge : sim::kMachinery) worn.gauges[gauge] *= 0.01;
   CHECK(agility_left(worn, rules) < agility_left(fresh, rules));
   CHECK(agility_left(worn, rules) >= rules.weak_agility);
   CHECK(acceleration_left(worn, rules) >= rules.weak_acceleration);
-  CHECK(reload_factor(fresh, rules) == 1.0);
-  CHECK(reload_factor(worn, rules) > 1.0);
-  CHECK(reload_factor(worn, rules) <= 1.0 + rules.reload_penalty);
+  CHECK(reload_factor(fresh, scenario.rules) == 1.0);
+  CHECK(reload_factor(worn, scenario.rules) > 1.0);
+  CHECK(reload_factor(worn, scenario.rules) <= 1.0 + rules.reload_penalty);
   CHECK(reactor_output(worn, rules) < reactor_output(fresh, rules));
-  CHECK(repair_rate(worn, rules) < repair_rate(fresh, rules));
-  CHECK(repair_rate(worn, rules) > 0.0);
+  CHECK(repair_rate(worn, scenario.rules) < repair_rate(fresh, scenario.rules));
+  CHECK(repair_rate(worn, scenario.rules) > 0.0);
 }
 
 TEST_CASE("a ship without engines drifts, refuses to maneuver, and still fights") {
-  sim::Scenario scenario = duel(kSternOn);
+  sim::Scenario scenario = duel::side_by_side(kSternOn);
   scenario.rules.condition.repair_seconds = 1e9;
   // Its stern faces the shooter, where no real gun could fire back.
   sim::Battery turret = scenario.ships[0].ship_class.batteries[2];
@@ -215,7 +162,7 @@ TEST_CASE("a ship without engines drifts, refuses to maneuver, and still fights"
 
 TEST_CASE("a ship without engines can fall into the planet, and only its own crew can save it") {
   const auto fate = [](double repair_seconds) {
-    sim::Scenario scenario = duel(kSternOn);
+    sim::Scenario scenario = duel::side_by_side(kSternOn);
     scenario.ships[0].motion.position = {40.0, 0.0};
     scenario.ships[1].motion.position = {40.0, 20.0};
     scenario.rules.condition.repair_seconds = repair_seconds;
@@ -231,7 +178,7 @@ TEST_CASE("a ship without engines can fall into the planet, and only its own cre
 }
 
 TEST_CASE("worn engines are still enough to stay clear of the planet") {
-  sim::Scenario scenario = duel(kFlankOn);
+  sim::Scenario scenario = duel::side_by_side(kFlankOn);
   scenario.ships[0].arrives_at_seconds = 1e9;
   scenario.ships[1].motion = {{20.0, 0.0}, {-0.1, 0.0}};
   scenario.ships[1].ship_class.turn_rate = 0.05;
@@ -247,7 +194,7 @@ TEST_CASE("worn engines are still enough to stay clear of the planet") {
 }
 
 TEST_CASE("guns that have failed are silent until repaired") {
-  sim::Scenario scenario = duel(kFlankOn);
+  sim::Scenario scenario = duel::side_by_side(kFlankOn);
   scenario.ships[1].ship_class.batteries = scenario.ships[0].ship_class.batteries;
   scenario.ships[0].ship_class.hull = 1e9;
   for (const Gauge gauge : sim::kGauges) scenario.ships[0].ship_class.gauges[gauge] = 1e9;
@@ -268,7 +215,7 @@ TEST_CASE("guns that have failed are silent until repaired") {
 }
 
 TEST_CASE("without a reactor a ship regains no power until it is repaired") {
-  sim::Scenario scenario = duel(kFlankOn);
+  sim::Scenario scenario = duel::side_by_side(kFlankOn);
   sim::Battle battle = after_failure(scenario, Gauge::kReactor);
   const sim::Ship& target = battle.ship(kTarget);
   CHECK(reactor_output(target, scenario.rules.condition) == 0.0);
@@ -278,7 +225,7 @@ TEST_CASE("without a reactor a ship regains no power until it is repaired") {
 }
 
 TEST_CASE("repairs go one at a time, as ordered, faster at rest, and only so far") {
-  const sim::Scenario scenario = duel(kFlankOn);
+  const sim::Scenario scenario = duel::side_by_side(kFlankOn);
   const sim::ConditionRules& rules = scenario.rules.condition;
   sim::Ship ship = sim::Battle(scenario, sim::Random(1)).ship(kTarget);
   CHECK_FALSE(repair_work(ship, rules));
@@ -300,9 +247,9 @@ TEST_CASE("repairs go one at a time, as ordered, faster at rest, and only so far
   CHECK_FALSE(repair_work(ship, rules));
 
   ship.under_fire = true;
-  const double busy = repair_rate(ship, rules);
+  const double busy = repair_rate(ship, scenario.rules);
   ship.under_fire = false;
-  CHECK(repair_rate(ship, rules) == Catch::Approx(busy * rules.repair_rest_multiplier));
+  CHECK(repair_rate(ship, scenario.rules) == Catch::Approx(busy * rules.repair_rest_multiplier));
 
   sim::Battle battle = after_failure(scenario, Gauge::kEngines);
   run_seconds(battle, 1200.0);
@@ -314,6 +261,7 @@ TEST_CASE("orders for repairs must name something the ship has") {
   constexpr ShipId kStation{3};
   const auto before = battle.state_hash();
   CHECK(battle.submit(sim::SetRepairs{kStation, Gauge::kEngines}) == CommandResult::kInvalidValue);
+  CHECK(battle.submit(sim::SetRepairs{kShooter, Gauge::kMorale}) == CommandResult::kInvalidValue);
   CHECK(battle.submit(sim::SetRepairs{{99}, Gauge::kGuns}) == CommandResult::kUnknownShip);
   CHECK(battle.state_hash() == before);
   CHECK(battle.submit(sim::SetRepairs{kShooter, Gauge::kGuns}) == CommandResult::kAccepted);
@@ -323,7 +271,7 @@ TEST_CASE("orders for repairs must name something the ship has") {
 }
 
 TEST_CASE("without air, first most people die, then the ship") {
-  sim::Scenario scenario = duel(kFlankOn);
+  sim::Scenario scenario = duel::side_by_side(kFlankOn);
   scenario.rules.condition.repair_seconds = 1e9;
   sim::Battle battle = after_failure(scenario, Gauge::kAir);
   const sim::Ship& target = battle.ship(kTarget);
@@ -335,6 +283,9 @@ TEST_CASE("without air, first most people die, then the ship") {
   // The vital crew fights on, but the ship is already lost.
   CHECK(target.active());
   CHECK(target.population == 0.0);
+  CHECK(target.failed[Gauge::kDefenders]);
+  CHECK(target.gauges[Gauge::kCrew] > 0.0);
+  CHECK(target.gauge_fraction(Gauge::kCrew) <= battle.rules().people.vital_crew_share);
   CHECK(battle.points(kTarget) == 0.0);
   CHECK(battle.score() == Catch::Approx(-50.0 + 50.0 * battle.rules().score.destroyed));
   run_until(battle, 1000.0, [&] { return !target.active(); });
@@ -344,7 +295,7 @@ TEST_CASE("without air, first most people die, then the ship") {
 }
 
 TEST_CASE("repairing the air in time saves everyone") {
-  sim::Battle battle = after_failure(duel(kFlankOn), Gauge::kAir);
+  sim::Battle battle = after_failure(duel::side_by_side(kFlankOn), Gauge::kAir);
   run_seconds(battle, 900.0);
   const sim::Ship& target = battle.ship(kTarget);
   CHECK(target.active());
@@ -383,7 +334,7 @@ TEST_CASE("a ship that gets home without air is no survivor") {
 }
 
 TEST_CASE("a protected target that loses its air is lost") {
-  sim::Scenario scenario = duel(kFlankOn);
+  sim::Scenario scenario = duel::side_by_side(kFlankOn);
   std::swap(scenario.ships[0].side, scenario.ships[1].side);
   scenario.objective = sim::Objective{};
   scenario.objective->kind = sim::ObjectiveKind::kProtect;

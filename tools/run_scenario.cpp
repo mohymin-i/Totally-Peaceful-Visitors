@@ -49,9 +49,9 @@ void run_one(const sim::Scenario& scenario, std::uint64_t seed) {
                 << battle.ship(event.ship).name << ' '
                 << kNames[static_cast<std::size_t>(event.kind)];
       if (event.target != event.ship) std::cout << ' ' << battle.ship(event.target).name;
-      if (event.kind == sim::EventKind::kGaugeFailed ||
-          event.kind == sim::EventKind::kGaugeRestored) {
-        std::cout << ' ' << name(event.gauge);
+      if (event.gauge) {
+        std::cout << (event.kind == sim::EventKind::kBoardingLost ? ", but wrecked its " : " ")
+                  << name(*event.gauge);
       }
       std::cout << '\n';
     }
@@ -104,7 +104,7 @@ void run_many(const sim::Scenario& scenario, std::uint64_t first_seed, int count
     while (!runner.finished()) {
       runner.step();
       for (const sim::Event& event : runner.battle().events()) {
-        if (event.kind == sim::EventKind::kGaugeFailed) ++failures[event.gauge];
+        if (event.kind == sim::EventKind::kGaugeFailed) ++failures[*event.gauge];
         if (event.kind == sim::EventKind::kAirLost) ++airless;
       }
     }

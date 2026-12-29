@@ -99,7 +99,7 @@ Array BattleSim::advance(double seconds) {
       entry["target"] = static_cast<int64_t>(event.target.index);
       entry["powered"] = event.powered;
       entry["hits"] = event.hits;
-      entry["gauge"] = sim::name(event.gauge);
+      entry["gauge"] = event.gauge ? sim::name(*event.gauge) : "";
       events.push_back(entry);
     }
   }
@@ -199,6 +199,8 @@ Array BattleSim::get_ships() const {
     entry["points"] = battle.points({i});
     entry["max_points"] = sim::full_points(ship.ship_class, battle.rules().points);
     entry["population"] = ship.population;
+    entry["crew"] = ship.ship_class.crew * ship.gauge_fraction(sim::Gauge::kCrew);
+    entry["defenders"] = ship.ship_class.defenders * ship.gauge_fraction(sim::Gauge::kDefenders);
     entry["enemy"] = ship.side == sim::Side::kEnemy;
     entry["status"] = status_name(ship.status);
     entry["can_maneuver"] = ship.can_maneuver();
@@ -362,9 +364,12 @@ String BattleSim::set_repairs(int64_t ship, const String& gauge) {
   return "Nothing aboard is called " + gauge;
 }
 
+String BattleSim::arm_crew(int64_t ship) { return submit(sim::ArmCrew{to_ship(ship)}); }
+
 void BattleSim::_bind_methods() {
   using godot::ClassDB;
   ClassDB::bind_method(D_METHOD("set_repairs", "ship", "gauge"), &BattleSim::set_repairs);
+  ClassDB::bind_method(D_METHOD("arm_crew", "ship"), &BattleSim::arm_crew);
   ClassDB::bind_method(D_METHOD("launch_fighters", "ship", "target", "share"),
                        &BattleSim::launch_fighters);
   ClassDB::bind_method(D_METHOD("recall_fighters", "ship"), &BattleSim::recall_fighters);

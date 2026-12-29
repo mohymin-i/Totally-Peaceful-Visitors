@@ -23,8 +23,11 @@ std::optional<Gauge> struck_gauge(const PerGauge<double>& weights, double roll,
 double acceleration_left(const Ship& ship, const ConditionRules& rules);
 double agility_left(const Ship& ship, const ConditionRules& rules);
 
-// Reload time relative to undamaged guns.
-double reload_factor(const Ship& ship, const ConditionRules& rules);
+// Reload time relative to undamaged guns with a full crew.
+double reload_factor(const Ship& ship, const Rules& rules);
+
+// Accuracy relative to a crew in good spirits.
+double aim_left(const Ship& ship, const PeopleRules& rules);
 
 // Power generated per second, before any bonus for resting.
 double reactor_output(const Ship& ship, const ConditionRules& rules);
@@ -34,6 +37,13 @@ double reactor_output(const Ship& ship, const ConditionRules& rules);
 std::optional<Gauge> repair_work(const Ship& ship, const ConditionRules& rules);
 
 // Share of a gauge's total repaired per second.
-double repair_rate(const Ship& ship, const ConditionRules& rules);
+double repair_rate(const Ship& ship, const Rules& rules);
+
+// The machine a boarding party wrecks: any that the ship has. `roll` is from 0 to 1.
+std::optional<Gauge> pick_machine(const Ship& ship, double roll);
+
+// How much of a hit on one gauge counts. People in sealed or defended parts of a working ship are
+// out of reach of guns.
+double exposed(const Ship& ship, Gauge gauge, double amount, const PeopleRules& rules);
 
 }  // namespace sim

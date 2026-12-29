@@ -14,6 +14,10 @@ const char* describe(CommandResult result) {
       return "This cannot maneuver";
     case CommandResult::kEnginesFailed:
       return "Its engines have failed";
+    case CommandResult::kDefendersComplete:
+      return "Its defenders are at full strength";
+    case CommandResult::kNoCrewToSpare:
+      return "It has no crew to spare";
     case CommandResult::kInvalidValue:
       return "Order makes no sense";
     case CommandResult::kInvalidTarget:

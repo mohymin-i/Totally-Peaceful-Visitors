@@ -53,7 +53,10 @@ struct ShipClass {
   double fighters = 0.0;
   // Enemy fighters shot down per second by anti-aircraft batteries.
   double anti_aircraft = 0.0;
-  // Everyone aboard.
+  // How many people a full gauge of crew or defenders stands for.
+  double crew = 0.0;
+  double defenders = 0.0;
+  // Everyone else aboard. New crew comes from among them.
   double population = 0.0;
   std::vector<Battery> batteries;
 
@@ -117,6 +120,41 @@ struct ConditionRules {
   double vital_crew_seconds = 0.0;
 };
 
+// What becomes of the people aboard. Amounts of morale are in the same units as its gauge.
+struct PeopleRules {
+  // How much longer guns take to reload, and the share of repair speed left, with nearly no crew.
+  double short_handed_reload = 0.0;
+  double short_handed_repairs = 0.0;
+  // Time to replace a whole crew from the population, while nobody is shooting at the ship.
+  double recruit_seconds = 0.0;
+  // Share of the crew that lives on in sealed compartments when the air is gone.
+  double vital_crew_share = 0.0;
+  // Gunfire never kills more defenders than this while the ship holds together.
+  double defender_floor = 0.0;
+  // Share of a full crew that is armed by one order, what one of them is worth beside a trained
+  // defender, and the share of the crew that has to stay at its work.
+  double arm_share = 0.0;
+  double arm_worth = 0.0;
+  double arm_crew_left = 0.0;
+  // Share of accuracy left when morale is nearly gone.
+  double weak_aim = 0.0;
+  // Morale lost: for a whole crew, when the shields collapse, each second in crossfire, and for a
+  // friendly ship put out of action nearby.
+  double casualties = 0.0;
+  double shields_down = 0.0;
+  double crossfire_per_second = 0.0;
+  double friend_lost = 0.0;
+  // Morale gained for an enemy put out of action nearby.
+  double enemy_beaten = 0.0;
+  double news_distance = 0.0;
+  // Morale regained each second at rest, and how much faster that goes beside a friendly ship.
+  double rest_per_second = 0.0;
+  double company_bonus = 0.0;
+  double company_distance = 0.0;
+  // Broken morale counts as restored from this share.
+  double rally_share = 0.0;
+};
+
 struct PowerRules {
   double max_absorption = 0.0;
   // At an even power split. Favoring shields makes the same power last longer.
@@ -151,6 +189,13 @@ struct BoardingRules {
   double base_odds = 0.0;
   double disabled_bonus = 0.0;
   double hull_damage_bonus = 0.0;
+  // Added when hardly any defenders are left.
+  double undefended_bonus = 0.0;
+  // What a party that fails still does: the shares of the defenders and crew it kills, and of one
+  // machine that it wrecks.
+  double defenders_killed = 0.0;
+  double crew_killed = 0.0;
+  double sabotage = 0.0;
   double min_odds = 0.0;
   double max_odds = 0.0;
 };
@@ -197,7 +242,9 @@ struct PointsRules {
   double fighter = 0.0;
   double boarding_craft = 0.0;
   double acceleration = 0.0;
-  double population = 0.0;  // Per person.
+  double crew = 0.0;        // Per person, like the next two.
+  double defenders = 0.0;
+  double population = 0.0;
 };
 
 struct CommanderRules {
@@ -215,6 +262,11 @@ struct CommanderRules {
   double lure_reach = 0.0;
   double withdraw_power = 0.0;
   double return_power = 0.0;
+  // Ships also pull back when morale falls below this share.
+  double withdraw_morale = 0.0;
+  // Below this share of their defenders, ships arm crew if a possible boarder is this close.
+  double arm_defenders = 0.0;
+  double arm_distance = 0.0;
   double withdraw_distance = 0.0;
   // Share of the fighters aboard sent out at a time.
   double strike_share = 0.0;
@@ -248,6 +300,7 @@ struct Rules {
   FlightRules flight;
   GunneryRules gunnery;
   ConditionRules condition;
+  PeopleRules people;
   PowerRules power;
   StanceRules stance;
   BoardingRules boarding;

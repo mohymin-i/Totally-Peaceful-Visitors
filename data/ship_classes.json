@@ -5,7 +5,10 @@
     "cruise_speed": 0.72,
     "turn_degrees_per_second": 3,
     "hull": 900,
-    "gauges": { "engines": 160, "guns": 200, "reactor": 72, "air": 90 },
+    "gauges": {
+      "engines": 160, "guns": 200, "reactor": 72, "air": 90,
+      "crew": 250, "defenders": 70, "morale": 100
+    },
     "power_capacity": 750,
     "reactor_output": 1.5,
     "shield_rating": 0.95,
@@ -13,6 +16,8 @@
     "boarding_defense": 0.15,
     "fighters": 48,
     "anti_aircraft": 0.12,
+    "crew": 40000,
+    "defenders": 12000,
     "population": 2000000,
     "batteries": [
       { "weapon": "railgun", "arc": "broadside", "guns": 4 },
@@ -26,7 +31,10 @@
     "cruise_speed": 1.12,
     "turn_degrees_per_second": 8,
     "hull": 350,
-    "gauges": { "engines": 60, "guns": 75, "reactor": 27, "air": 33 },
+    "gauges": {
+      "engines": 60, "guns": 75, "reactor": 27, "air": 33,
+      "crew": 95, "defenders": 25, "morale": 90
+    },
     "power_capacity": 330,
     "reactor_output": 1,
     "shield_rating": 0.95,
@@ -34,6 +42,8 @@
     "boarding_defense": 0,
     "fighters": 12,
     "anti_aircraft": 0.08,
+    "crew": 8000,
+    "defenders": 1500,
     "population": 300000,
     "batteries": [
       { "weapon": "railgun", "arc": "bow", "guns": 1 },
@@ -46,7 +56,10 @@
     "cruise_speed": 0,
     "turn_degrees_per_second": 0,
     "hull": 600,
-    "gauges": { "engines": 0, "guns": 110, "reactor": 72, "air": 90 },
+    "gauges": {
+      "engines": 0, "guns": 110, "reactor": 72, "air": 90,
+      "crew": 170, "defenders": 50, "morale": 120
+    },
     "power_capacity": 450,
     "reactor_output": 1,
     "shield_rating": 0.9,
@@ -54,6 +67,8 @@
     "boarding_defense": 0.1,
     "fighters": 12,
     "anti_aircraft": 0.15,
+    "crew": 15000,
+    "defenders": 5000,
     "population": 500000,
     "batteries": [
       { "weapon": "autocannon", "arc": "all", "guns": 12 }
@@ -65,7 +80,10 @@
     "cruise_speed": 0,
     "turn_degrees_per_second": 0,
     "hull": 1100,
-    "gauges": { "engines": 0, "guns": 3000, "reactor": 3000, "air": 3000 },
+    "gauges": {
+      "engines": 0, "guns": 3000, "reactor": 3000, "air": 3000,
+      "crew": 3000, "defenders": 3000, "morale": 3000
+    },
     "power_capacity": 300,
     "reactor_output": 1,
     "shield_rating": 0.6,
@@ -73,6 +91,8 @@
     "boarding_defense": 0,
     "fighters": 0,
     "anti_aircraft": 0.03,
+    "crew": 30,
+    "defenders": 10,
     "population": 40,
     "batteries": [
       { "weapon": "autocannon", "arc": "all", "guns": 4 }

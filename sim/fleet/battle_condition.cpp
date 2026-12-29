@@ -1,4 +1,5 @@
-// The parts of Battle that wear ships down and repair them, apart from their hulls.
+// The parts of Battle that wear ships down and repair them, apart from their hulls. What happens to
+// the people aboard is in battle_people.cpp.
 
 #include <algorithm>
 
@@ -11,7 +12,8 @@ CommandResult Battle::apply(const SetRepairs& command) {
   const CommandResult result = check_ship(command.ship);
   if (result != CommandResult::kAccepted) return result;
   Ship& ship = ships_[command.ship.index];
-  if (command.gauge && ship.ship_class.gauges[*command.gauge] <= 0.0) {
+  if (command.gauge &&
+      (!is_machinery(*command.gauge) || ship.ship_class.gauges[*command.gauge] <= 0.0)) {
     return CommandResult::kInvalidValue;
   }
   ship.repairs = command.gauge;
@@ -20,10 +22,28 @@ CommandResult Battle::apply(const SetRepairs& command) {
 
 void Battle::drain(Ship& ship, Gauge gauge, double amount) {
   if (ship.ship_class.gauges[gauge] <= 0.0) return;
-  ship.gauges[gauge] = std::max(0.0, ship.gauges[gauge] - amount);
+  const double lost = std::min(ship.gauges[gauge], amount);
+  ship.gauges[gauge] -= lost;
+  if (gauge == Gauge::kCrew) {
+    drain(ship, Gauge::kMorale, rules_.people.casualties * lost / ship.ship_class.gauges[gauge]);
+  }
   if (ship.gauges[gauge] > 0.0 || ship.failed[gauge]) return;
   ship.failed[gauge] = true;
   events_.push_back({.kind = EventKind::kGaugeFailed,
+                     .ship = id_of(ship),
+                     .target = id_of(ship),
+                     .gauge = gauge});
+  if (gauge == Gauge::kCrew && ship.active()) disable(ship);  // Nobody is left to work it.
+}
+
+void Battle::restore(Ship& ship, Gauge gauge, double amount, double limit) {
+  const double most = limit * ship.ship_class.gauges[gauge];
+  ship.gauges[gauge] = std::max(ship.gauges[gauge], std::min(most, ship.gauges[gauge] + amount));
+  const double needed =
+      gauge == Gauge::kMorale ? rules_.people.rally_share : rules_.condition.restart_share;
+  if (!ship.failed[gauge] || ship.gauge_fraction(gauge) < needed) return;
+  ship.failed[gauge] = false;
+  events_.push_back({.kind = EventKind::kGaugeRestored,
                      .ship = id_of(ship),
                      .target = id_of(ship),
                      .gauge = gauge});
@@ -33,6 +53,8 @@ void Battle::update_condition() {
   for (Ship& ship : ships_) {
     if (!ship.active()) continue;
     repair(ship);
+    recruit(ship);
+    update_morale(ship);
     use_up_air(ship);
   }
 }
@@ -41,16 +63,8 @@ void Battle::repair(Ship& ship) {
   const ConditionRules& rules = rules_.condition;
   const auto work = repair_work(ship, rules);
   if (!work) return;
-  const double total = ship.ship_class.gauges[*work];
-  ship.gauges[*work] =
-      std::min(total * rules.repair_limit,
-               ship.gauges[*work] + total * repair_rate(ship, rules) * rules_.tick_seconds);
-  if (!ship.failed[*work] || ship.gauge_fraction(*work) < rules.restart_share) return;
-  ship.failed[*work] = false;
-  events_.push_back({.kind = EventKind::kGaugeRestored,
-                     .ship = id_of(ship),
-                     .target = id_of(ship),
-                     .gauge = *work});
+  const double share = repair_rate(ship, rules_) * rules_.tick_seconds;
+  restore(ship, *work, share * ship.ship_class.gauges[*work], rules.repair_limit);
 }
 
 void Battle::use_up_air(Ship& ship) {
@@ -65,7 +79,13 @@ void Battle::use_up_air(Ship& ship) {
     ship.air_lost = true;
     ship.airless_seconds = 0.0;
     ship.population = 0.0;
+    ship.gauges[Gauge::kCrew] =
+        std::min(ship.gauges[Gauge::kCrew],
+                 rules_.people.vital_crew_share * ship.ship_class.gauges[Gauge::kCrew]);
+    ship.gauges[Gauge::kDefenders] = 0.0;
+    ship.failed[Gauge::kDefenders] = true;
     events_.push_back({EventKind::kAirLost, id_of(ship), id_of(ship)});
+    spread_news(ship);
   }
 }
 

@@ -41,6 +41,9 @@ void Battle::update_objective() {
     const ShipStatus status = ships_[objective_->target->index].status;
     secured_ = seconds() >= objective_->until_seconds && !target_doomed() &&
                (status == ShipStatus::kActive || status == ShipStatus::kDeparted);
+  } else if (objective_->kind == ObjectiveKind::kWound) {
+    // Once done it stays done, although repairs give ships some of their points back.
+    secured_ = points_lost(Side::kEnemy) >= objective_->share;
   }
 }
 
@@ -66,7 +69,7 @@ ObjectiveStatus Battle::objective_status() const {
                (ship.active() || ship.status == ShipStatus::kNotArrived);
       }));
     case ObjectiveKind::kWound:
-      return met_if(points_lost(Side::kEnemy) >= objective_->share);
+      return met_if(secured_);
     case ObjectiveKind::kTake: {
       // Nobody is left to keep it. If it was held first, the score still counts it in part.
       if (target_is(ShipStatus::kDestroyed) || fleet_lost()) return ObjectiveStatus::kFailed;

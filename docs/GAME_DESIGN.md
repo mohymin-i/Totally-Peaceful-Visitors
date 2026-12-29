@@ -218,16 +218,22 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - Worn engines always stay strong enough to keep a ship out of a planet. Only failed ones let it fall.
 - Failures must not decide a battle by themselves. Pulling a damaged ship back has to stay worthwhile.
 
-**People [Proposed]**, *not built yet*
+**People [Proposed]**
 
 | Gauge | Drained by | Going down | At zero | Recovers by |
 |---|---|---|---|---|
-| Crew | Hits, lost air, boarders | Slower reloading and repairs | The ship is disabled | Slowly, from the population |
+| Crew | Hits, lost air, boarders | Slower reloading and repairs | The ship is disabled | Slowly, from the population, while nobody shoots at the ship |
 | Defenders | Boarding. Gunfire only down to 40% while the ship holds together | Easier to board | No resistance | Arming part of the crew |
-| Morale | Casualties, collapsed shields, crossfire, friendly ships lost nearby | Less accurate fire | See "Surrender and mutiny" | Rest, friendly ships nearby, beaten enemies |
+| Morale | Casualties, collapsed shields, crossfire, friendly ships lost nearby | Less accurate fire | Aim stays at its worst. Later, see "Surrender and mutiny" | Rest, faster beside a friendly ship, and beaten enemies |
 
-- Starting values: 40,000 crew and 12,000 defenders for a heavy cruiser, 8,000 and 1,500 for a light frigate.
-- An unhurt ship is as hard to board as before. A failed boarding still kills defenders and crew, and sabotages one machine.
+- Starting values: 40,000 crew and 12,000 defenders for a heavy cruiser, 8,000 and 1,500 for a light frigate, 15,000 and 5,000 for a supply station.
+- An unhurt ship is as hard to board as before. A failed boarding still kills about a third of the defenders and some crew, and wrecks half of one machine.
+- **Arming crew** turns a tenth of the crew into defenders, each worth half a trained one. At least 40% of the crew has to stay at its work. Whoever loses defenders therefore chooses between safety from boarders and a ship that works well.
+- Repairs cannot restore people, and nothing hits morale directly. It only follows from what happens.
+- Without its air, a ship keeps 2% of its crew and no defenders.
+- A low gauge never makes a ship useless. With hardly any crew, guns take 30% longer to reload. With broken morale, they hit 20% less often.
+- In automatic battles, morale breaks on a quarter to a third of the ships that are lost. In about half of those cases, that is more than 30 seconds before the ship is out of action, which leaves room for a surrender.
+- Enemy ships pull back when morale falls below 35%, and arm crew when defenders are low and a ship that could board is close.
 
 ### Surrender and mutiny
 
@@ -277,7 +283,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 | Destroy | The target is destroyed | No |
 | Protect | The target still works when the time is up | No |
 | Defeat | Every enemy ship is out of action | No |
-| Wound | The enemy has lost a set share of its points | No |
+| Wound | The enemy has lost a set share of its points, even if repairs bring some back later | No |
 | Take | The target is taken and held | At least one ship |
 
 **[Proposed]**
@@ -293,8 +299,8 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 
 **[Proposed]**
 
-- Points add up hull, shields, firepower, anti-aircraft batteries, fighters, boarding craft, engines and population, each with its own weight.
-- A ship's points fall as it loses hull, people, fighters and boarding craft. A ship that is out of action or has lost its air has none.
+- Points add up hull, shields, firepower, anti-aircraft batteries, fighters, boarding craft, engines, crew, defenders and population, each with its own weight.
+- A ship's points fall as it loses hull, guns, engines, people, fighters and boarding craft, and rise again as it repairs and recruits. A ship that is out of action or has lost its air has none.
 - The battle score weighs each ship by its points when undamaged.
 - Population counts for little, so that people aboard stay background.
 
@@ -922,7 +928,7 @@ tools/       Command-line programs
 - A fleet that rests worn ships beats an equal fleet that does not.
 - In even fights, the side whose machinery fails first still wins at least 20% of the time. It would win about 30% if failures did nothing, because the losing side tends to be hurt first.
 - A ship with worn engines never falls into a planet, and one with failed engines can.
-- Gunfire never takes defenders below 40% while their ship holds together. *Not built yet.*
+- Gunfire never takes defenders below 40% while their ship holds together.
 - Crews never mutiny while opinion is at -50 or better. *Not built yet.*
 - In mirrored automated battles, the ship outside a dust cloud wins about 70% of the time.
 - Battles run without the campaign module.
@@ -938,7 +944,7 @@ tools/       Command-line programs
 
 ## 9. Milestones [Proposed]
 
-Finish and playtest each milestone before starting the next.
+Finish and playtest each milestone before starting the next. Milestone 1 is an exception for now, as noted there.
 
 ### Milestone 0: Foundation
 Build system, tests, fixed-step loop, command handling, seeded randomness and data loading. **Status:** complete.
@@ -954,7 +960,9 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 
 **Tuning [Proposed]:** the station's guns are strong but short-ranged, so raiders do best by luring its guards out and then shelling it from beyond its reach. Absorbing damage drains power faster than a reactor under fire replaces it, so worn ships must rotate out. Automated battles compare these tactics with brute force.
 
-**Added in three stages:** machinery that can fail and be repaired (complete), then crew, defenders and morale, then surrender and mutiny. Each is played before the next one starts.
+**Added in three stages:** machinery that can fail and be repaired (complete), then crew, defenders and morale (complete), then surrender and mutiny.
+
+**Playtesting is postponed [Decided]:** more of the game is built before the designer plays it. Until then, automated battles and screenshots check each stage, and every balance value stays provisional.
 
 **Done when:** testers want to replay it, and winning takes positioning and rotation rather than just more firepower. If not, fix this before building anything else.
 

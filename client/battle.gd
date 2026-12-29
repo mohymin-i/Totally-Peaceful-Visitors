@@ -317,10 +317,20 @@ func order_repairs(gauge: String) -> void:
 func cycle_repairs() -> void:
 	if not _has_selection():
 		return
-	var choices: Array = [""] + ships[selected[0]].gauges.keys()
+	var choices: Array = [""] + Hud.MACHINES.filter(
+			func(machine: String) -> bool: return ships[selected[0]].gauges.has(machine))
 	var next: String = choices[(choices.find(ships[selected[0]].repairs) + 1) % choices.size()]
 	order_repairs(next)
 	hud.announce("Repairs: %s" % ("the crew decides" if next == "" else "the %s first" % next))
+
+
+## Turns part of the crews of the selected ships into defenders.
+func arm_crew() -> void:
+	order(func(ship: int) -> String:
+		var refusal: String = sim.arm_crew(ship)
+		if refusal == "":
+			hud.log_line("%s arms part of its crew" % ships[ship].name)
+		return refusal)
 
 
 func toggle_pause() -> void:
@@ -426,6 +436,8 @@ func _on_action(action: String, event: InputEvent) -> void:
 			order(func(ship: int) -> String: return sim.recall_fighters(ship))
 		"repairs":
 			cycle_repairs()
+		"arm_crew":
+			arm_crew()
 		"set_course":
 			var hit := ship_at(pointer(event))
 			if hit >= 0 and ships[hit].enemy:

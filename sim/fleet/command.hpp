@@ -96,12 +96,17 @@ struct SetRepairs {
   std::optional<Gauge> gauge;
 };
 
+// Arms part of the crew as defenders. They fight less well, and are missed at their work.
+struct ArmCrew {
+  ShipId ship;
+};
+
 // Every action by the player, the AI or a script is one of these. Add new kinds to the variant;
 // the compiler then points out each place that must handle them.
 using Command =
     std::variant<SetCourse, HoldRange, HoldOrbit, ClearOrder, CrashIntoPlanet, SetFacing, SetTarget,
                  SetShieldShare, SetStance, SendBoardingParty, LaunchFighters, RecallFighters,
-                 SetRepairs>;
+                 SetRepairs, ArmCrew>;
 
 enum class CommandResult {
   kAccepted,
@@ -111,6 +116,8 @@ enum class CommandResult {
   kEnginesFailed,
   kInvalidValue,
   kInvalidTarget,
+  kDefendersComplete,
+  kNoCrewToSpare,
   kNoBoardingCraft,
   kTooManyParties,
   kOutOfBoardingRange,

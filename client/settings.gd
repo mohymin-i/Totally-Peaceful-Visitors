@@ -50,6 +50,7 @@ const ACTIONS: Dictionary = {
 	launch = ["Launch fighters", "key:%d" % KEY_L],
 	recall = ["Recall fighters", "key:%d" % KEY_R],
 	repairs = ["Change what to repair first", "key:%d" % KEY_P],
+	arm_crew = ["Arm crew as defenders", "key:%d" % KEY_I],
 	orbit = ["Hold orbit", "key:%d" % KEY_O],
 	face = ["Face the pointer", "key:%d" % KEY_F],
 	free_guns = ["Let the crew aim the ship", "key:%d" % KEY_G],

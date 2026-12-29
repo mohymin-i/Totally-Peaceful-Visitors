@@ -188,6 +188,8 @@ TEST_CASE("every quality of a ship adds points") {
   CHECK(better([](sim::ShipClass& c) { c.fighters += 1.0; }));
   CHECK(better([](sim::ShipClass& c) { c.boarding_craft += 1; }));
   CHECK(better([](sim::ShipClass& c) { c.max_acceleration *= 1.1; }));
+  CHECK(better([](sim::ShipClass& c) { c.crew *= 1.1; }));
+  CHECK(better([](sim::ShipClass& c) { c.defenders *= 1.1; }));
   CHECK(better([](sim::ShipClass& c) { c.population *= 1.1; }));
 }
 
@@ -202,6 +204,15 @@ TEST_CASE("points fall with damage and losses, but not when fighters launch") {
   CHECK(battle.points(kCruiser) == Catch::Approx(full));
 
   sim::Ship worn = fresh;
+  sim::Ship armed = fresh;  // The guns were taken away above.
+  armed.ship_class = sim::load_scenario(TPV_DATA_DIR, "supply_station").ships[0].ship_class;
+  for (const sim::Gauge gauge :
+       {sim::Gauge::kEngines, sim::Gauge::kGuns, sim::Gauge::kCrew, sim::Gauge::kDefenders}) {
+    CAPTURE(name(gauge));
+    sim::Ship damaged = armed;
+    damaged.gauges[gauge] *= 0.5;
+    CHECK(current_points(damaged, 0.0, rules) < current_points(armed, 0.0, rules));
+  }
   worn.hull *= 0.5;
   CHECK(current_points(worn, 0.0, rules) < full);
   worn.fighters = 0.0;

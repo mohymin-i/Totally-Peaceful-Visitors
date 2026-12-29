@@ -4,7 +4,7 @@ Read `docs/GAME_DESIGN.md` before planning a feature. It marks every rule as Dec
 
 ## Current milestone
 
-**Milestone 1: One fleet battle.** Ship machinery is done. Next come the people aboard, then surrender, then Milestone 2: the campaign. Update this line when a milestone is finished. Build only what the current milestone needs.
+**Milestone 1: One fleet battle.** Ship machinery and the people aboard are done. Next comes surrender, then Milestone 2: the campaign. Update this line when a milestone is finished. Build only what the current milestone needs.
 
 ## Rules
 

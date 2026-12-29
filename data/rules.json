@@ -21,11 +21,17 @@
     "wreck_hull_share": 0.5
   },
   "condition": {
-    "untouched": 4,
+    "untouched": 2.5,
     "exposure": {
-      "bow": { "engines": 0, "guns": 0.5, "reactor": 0.5, "air": 0.5 },
-      "flank": { "engines": 1, "guns": 1.5, "reactor": 1, "air": 1.5 },
-      "stern": { "engines": 8, "guns": 0.5, "reactor": 1, "air": 0.5 }
+      "bow": {
+        "engines": 0, "guns": 0.5, "reactor": 0.5, "air": 0.5, "crew": 0.5, "defenders": 0.5
+      },
+      "flank": {
+        "engines": 1, "guns": 1.5, "reactor": 1, "air": 1.5, "crew": 1, "defenders": 1
+      },
+      "stern": {
+        "engines": 8, "guns": 0.5, "reactor": 1, "air": 0.5, "crew": 0.5, "defenders": 0.5
+      }
     },
     "restart_share": 0.1,
     "repair_seconds": 300,
@@ -38,6 +44,29 @@
     "reload_penalty": 0.3,
     "air_reserve_seconds": 75,
     "vital_crew_seconds": 300
+  },
+  "people": {
+    "short_handed_reload": 0.3,
+    "short_handed_repairs": 0.5,
+    "recruit_seconds": 1800,
+    "vital_crew_share": 0.02,
+    "defender_floor": 0.4,
+    "arm_share": 0.1,
+    "arm_worth": 0.5,
+    "arm_crew_left": 0.4,
+    "weak_aim": 0.8,
+    "morale": {
+      "casualties": 140,
+      "shields_down": 15,
+      "crossfire_per_second": 0.3,
+      "friend_lost": 20,
+      "enemy_beaten": 10,
+      "news_distance": 150,
+      "rest_per_second": 0.2,
+      "company_bonus": 1.5,
+      "company_distance": 80,
+      "rally_share": 0.15
+    }
   },
   "power": {
     "max_absorption": 0.95,
@@ -65,6 +94,10 @@
     "base_odds": 0.4,
     "disabled_bonus": 0.35,
     "hull_damage_bonus": 0.25,
+    "undefended_bonus": 0.4,
+    "defenders_killed": 0.35,
+    "crew_killed": 0.05,
+    "sabotage": 0.5,
     "min_odds": 0.05,
     "max_odds": 0.95
   },
@@ -81,7 +114,9 @@
     "dogfight_rate": 0.02,
     "guard_distance": 50,
     "boarding_defense": 0.15,
-    "effects": { "engines": 1.5, "guns": 1.5, "reactor": 0, "air": 0 }
+    "effects": {
+      "engines": 1.5, "guns": 1.5, "reactor": 0, "air": 0, "crew": 0.5, "defenders": 0
+    }
   },
   "score": {
     "objective": 50,
@@ -99,6 +134,8 @@
     "per_fighter": 1,
     "per_boarding_craft": 10,
     "per_acceleration": 400,
+    "per_thousand_crew": 0.25,
+    "per_thousand_defenders": 0.5,
     "per_million_people": 10
   },
   "commander": {
@@ -111,6 +148,9 @@
     "lure_reach": 1.3,
     "withdraw_power": 0.45,
     "return_power": 0.8,
+    "withdraw_morale": 0.35,
+    "arm_defenders": 0.5,
+    "arm_distance": 40,
     "withdraw_distance": 110,
     "strike_share": 0.5,
     "strike_distance": 130,

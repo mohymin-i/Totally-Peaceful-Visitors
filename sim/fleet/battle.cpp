@@ -265,8 +265,10 @@ void Battle::move_ships() {
       return length(ship.motion.position - body.position) <= body.radius;
     });
     if (crashed) {
+      const bool is_news = ship.active() && !ship.air_lost;
       ship.status = ShipStatus::kDestroyed;
       events_.push_back({EventKind::kDestroyed, id_of(ship), id_of(ship)});
+      if (is_news) spread_news(ship);
     } else if (ship.active() && boundary_share(bodies_, ship.motion.position) > 1.0) {
       ship.status = ShipStatus::kDeparted;
       events_.push_back({EventKind::kDeparted, id_of(ship), id_of(ship)});
@@ -510,7 +512,8 @@ void Battle::fire_guns() {
       std::erase_if(target.attacks, [&](const Attack& attack) { return attack.from == shooter; });
       target.attacks.push_back(
           {shooter, angle_of(ship.motion.position - target.motion.position), 0.0});
-      const double chance = hit_chance(weapon, ship, target, rules_.gunnery);
+      const double chance =
+          hit_chance(weapon, ship, target, rules_.gunnery) * aim_left(ship, rules_.people);
       const double damage = hit_damage(weapon, ship, target, rules_.gunnery);
       int hit_count = 0;
       for (int gun = 0; gun < battery.guns; ++gun) {
@@ -522,7 +525,7 @@ void Battle::fire_guns() {
                         hit_weights(weapon.effects, side, rules_.condition)});
       }
       ship.power -= cost;
-      reload = weapon.reload_seconds * reload_factor(ship, rules_.condition);
+      reload = weapon.reload_seconds * reload_factor(ship, rules_);
       events_.push_back({EventKind::kSalvo, id_of(ship), *target_id, weapon.powered, hit_count});
     }
   }
@@ -540,12 +543,13 @@ void Battle::damage(ShipId id, double amount, const PerGauge<double>& weights) {
     ship.power = 0.0;
     ship.shields_down = true;
     events_.push_back({EventKind::kShieldsDown, id, id});
+    drain(ship, Gauge::kMorale, rules_.people.shields_down);
   } else {
     ship.power -= cost;
   }
   ship.hull -= amount - absorbed;
   if (const auto gauge = struck_gauge(weights, random_.uniform(0.0, 1.0), rules_.condition)) {
-    drain(ship, *gauge, amount - absorbed);
+    drain(ship, *gauge, exposed(ship, *gauge, amount - absorbed, rules_.people));
   }
 
   if (ship.active() && ship.hull <= 0.0) {
@@ -563,6 +567,7 @@ void Battle::disable(Ship& ship) {
   // Destroying a helpless ship wastes a prize, so crews stop unless ordered to finish it.
   release_target(id_of(ship));
   events_.push_back({EventKind::kDisabled, id_of(ship), id_of(ship)});
+  if (!ship.air_lost) spread_news(ship);
 }
 
 void Battle::release_target(ShipId id) {
@@ -572,7 +577,9 @@ void Battle::release_target(ShipId id) {
 }
 
 void Battle::seize(Ship& ship) {
+  const bool is_news = ship.active() && !ship.air_lost;
   ship.status = ShipStatus::kSeized;
+  if (is_news) spread_news(ship);
   // It has changed sides, so nobody should keep turning their guns toward it.
   release_target(id_of(ship));
   ship.target.reset();
@@ -594,10 +601,21 @@ void Battle::update_boarding() {
     if (!abandoned && party.seconds_remaining > 0.0) continue;
 
     const bool won = !abandoned && party.random.uniform(0.0, 1.0) < party.odds;
-    if (won) seize(target);
     party.seconds_remaining = 0.0;
-    events_.push_back(
-        {won ? EventKind::kBoardingWon : EventKind::kBoardingLost, party.from, party.target});
+    if (won) {
+      events_.push_back({EventKind::kBoardingWon, party.from, party.target});
+      seize(target);
+      continue;
+    }
+    std::optional<Gauge> sabotaged;
+    if (!abandoned && target.active()) {
+      sabotaged = pick_machine(target, party.random.uniform(0.0, 1.0));
+    }
+    events_.push_back({.kind = EventKind::kBoardingLost,
+                       .ship = party.from,
+                       .target = party.target,
+                       .gauge = sabotaged});
+    if (!abandoned) take_losses(target, sabotaged);
   }
   std::erase_if(parties_,
                 [](const BoardingParty& party) { return party.seconds_remaining <= 0.0; });

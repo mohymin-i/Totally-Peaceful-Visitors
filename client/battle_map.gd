@@ -407,6 +407,10 @@ func _alert(ship: Dictionary) -> String:
 		return "NO REACTOR"
 	if "guns" in ship.failed:
 		return "NO GUNS"
+	if "defenders" in ship.failed:
+		return "NO DEFENDERS"
+	if "morale" in ship.failed:
+		return "MORALE BROKEN"
 	return "CROSSFIRE" if ship.in_crossfire else ""
 
 

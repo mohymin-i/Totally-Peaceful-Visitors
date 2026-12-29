@@ -51,7 +51,7 @@ func _initialize() -> void:
 			test_broken_battle, test_smaller_battle_next, test_status_texts, test_objective_is_announced,
 			test_target_panel_fits, test_target_buttons_stay, test_target_buttons_with_large_text,
 			test_steady_layout, test_labels_avoid_panels,
-			test_small_words, test_condition, test_condition_keeps_cards_in_place, test_repairs, test_failures_are_reported]
+			test_small_words, test_condition, test_people, test_arm_crew, test_condition_keeps_cards_in_place, test_repairs, test_failures_are_reported]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -754,7 +754,7 @@ func test_difficulties() -> void:
 	check(battle.difficulties.size() == 5, "there are five levels")
 	for entry: Dictionary in battle.difficulties:
 		check(entry.description in battle.hud._overlay_text.text, entry.name + " is explained")
-	var scores: Array[float] = []
+	var outcomes: Array = []
 	for entry: Dictionary in battle.difficulties:
 		battle.hud.show_difficulties()
 		press_overlay_button(entry.name)
@@ -762,8 +762,8 @@ func test_difficulties() -> void:
 		press_overlay_button("Begin")
 		if entry.id in ["easy", "almost_impossible"]:
 			run_battle(700)  # Long enough for the fleets to meet.
-			scores.append(battle.state.score)
-	check(scores[0] != scores[1], "the enemy plays differently")
+			outcomes.append(battle.ships.map(func(ship: Dictionary) -> float: return ship.points))
+	check(outcomes[0] != outcomes[1], "the enemy plays differently")
 	var loaded := Settings.new()
 	loaded.path = settings_path
 	loaded.load_saved()
@@ -1384,7 +1384,7 @@ func test_condition() -> void:
 	var card: Dictionary = hud._cards[CRUISER]
 	hud.refresh()
 	check(card.condition.text == "Everything works" and not card.details.visible, "cards start short")
-	ship.gauges = {engines = 0.9, guns = 0.3, reactor = 1.0, air = 0.0}
+	ship.gauges.merge({engines = 0.9, guns = 0.3, reactor = 1.0, air = 0.0}, true)
 	ship.failed = ["air"]
 	ship.air_seconds = 65.0
 	hud.refresh()
@@ -1405,6 +1405,59 @@ func test_condition() -> void:
 	check(battle.map._alert(ship) == "VITAL CREW ONLY 4:00", "losing the air matters more")
 	hud.show_result()
 	check("without air, so lost" in hud._overlay_text.text, "the result explains a ship that is lost anyway")
+
+
+func test_people() -> void:
+	var hud := battle.hud
+	var ship: Dictionary = battle.ships[CRUISER]
+	hud.refresh()
+	check("40,000 crew, 12,000 defenders" in hud._cards[CRUISER].details_text.text,
+			"cards count people: %s" % hud._cards[CRUISER].details_text.text)
+	for scale: float in [1.0, 2.0]:
+		battle.settings.change(&"text_scale", scale)
+		battle.hud._cards[CRUISER].details.show()
+		await settle()
+		var starts := {}
+		for meter: ProgressBar in battle.hud._cards[CRUISER].gauges.values():
+			starts[roundi(meter.global_position.x)] = true
+		check(starts.size() == 1, "bars line up at %d%%: %s" % [100 * scale, starts.keys()])
+	battle.settings.change(&"text_scale", 1.0)
+	ship = battle.ships[CRUISER]
+	ship.gauges.merge({crew = 0.8, defenders = 0.4, morale = 0.6}, true)
+	check(hud.troubles(ship) == ["defenders 40%", "morale 60%", "crew 80%"],
+			"people are among the troubles: %s" % [hud.troubles(ship)])
+	ship.failed = ["defenders"]
+	check(hud.troubles(ship)[0] == "no defenders" and battle.map._alert(ship) == "NO DEFENDERS",
+			"a ship open to boarders stands out")
+	ship.failed = ["morale"]
+	check(hud.troubles(ship)[0] == "morale broken" and battle.map._alert(ship) == "MORALE BROKEN",
+			"and so does a crew without hope")
+	ship.failed = ["defenders"]
+	ship.air_lost = true
+	check(hud.troubles(ship).size() == 2 and "crew 80%" not in hud.troubles(ship),
+			"a vital crew says it all: %s" % [hud.troubles(ship)])
+	battle.focus = STATION
+	hud.refresh()
+	check("Crew 15,000, defenders 5,000" in hud._target_info.text, "the target panel counts people")
+	battle.hud.log_event({kind = "party_lost", ship = CRUISER, target = STATION, gauge = "guns"})
+	check("lost its party" in messages() and "damaged the guns" in messages(), "sabotage is reported")
+	battle.ships[ENEMY_FRIGATE].failed = ["crew"]
+	battle.hud.log_event({kind = "disabled", ship = ENEMY_FRIGATE, target = ENEMY_FRIGATE, gauge = ""})
+	check("has no crew left to work it" in messages(), "the reason why a ship stops is reported")
+
+
+func test_arm_crew() -> void:
+	battle.select([CRUISER])
+	battle.hud.refresh()
+	var before := battle.hud._log_lines.size()
+	press_key(KEY_I)
+	check("defenders are at full strength" in messages(), "a full ship needs no more defenders")
+	check(battle.hud._log_lines.size() == before + 1, "and nothing else happens")
+	check(battle.ships[CRUISER].gauges.crew == 1.0, "nobody left their work")
+	battle.select([])
+	press_key(KEY_I)
+	check("Select one of your ships first" in messages(), "it needs a ship")
+	check(battle.sim.arm_crew(99) != "", "unknown ships are refused")
 
 
 func test_repairs() -> void:
@@ -1435,32 +1488,44 @@ func test_repairs() -> void:
 
 func test_failures_are_reported() -> void:
 	for words: Array in [["engines", "has lost its engines"], ["guns", "has no working guns"],
-			["reactor", "has lost its reactor"], ["air", "has lost its air, with 75 seconds"]]:
+			["reactor", "has lost its reactor"], ["air", "has lost its air, with 75 seconds"],
+			["defenders", "has no defenders left"], ["morale", "has lost heart"]]:
 		battle.hud.log_event({kind = "gauge_failed", ship = CRUISER, target = CRUISER, gauge = words[0]})
 		check("Kind Regards " + words[1] in messages(), "failed %s are reported" % words[0])
+		battle.hud.log_event({kind = "gauge_restored", ship = CRUISER, target = CRUISER, gauge = words[0]})
+	check("Kind Regards takes heart again" in messages() and "has defenders again" in messages()
+			and "has repaired its air" in messages(), "and so is each recovery")
 	battle.hud._log_lines.clear()
-	# The rest is played, to see events as the simulation sends them.
+	# The rest is played, to see events as the simulation sends them. No single battle is certain to
+	# have a repair, so this goes on to the next one, always in the same order.
 	battle.settings.change(&"pause_on_events", true)
-	for ship: int in 3:
-		battle.sim.hold_range(ship, STATION, 50.0)
 	var seen := {}
-	battle.speed = 4.0
-	while battle.state.seconds < 1500.0 and not battle.state.finished:
-		battle.paused = false
-		for ship: int in 3:  # Pull back to repair, as a player would.
-			if not battle.ships[ship].failed.is_empty() and battle.ships[ship].order == "range":
-				battle.sim.set_course(ship, PackedVector2Array([battle.ships[ship].position
-						+ (battle.ships[ship].position - battle.ships[STATION].position).normalized() * 60.0]), null)
-		var before := battle.hud._log_lines.size()
-		battle._process(0.25)
-		for line: String in battle.hud._log_lines.slice(before):
-			if "has repaired its" in line:
-				seen.repair = true
-			for words: String in ["has lost its engines", "no working guns", "lost its reactor", "lost its air"]:
-				if words in line:
-					seen.failure = true
-					if battle.paused and "◆" not in line:
-						seen.pause = true
+	for number: int in range(1, 7):
+		if seen.size() == 3:
+			break
+		battle.new_battle(number)
+		press_overlay_button("Begin")
+		for ship: int in 3:
+			battle.sim.hold_range(ship, STATION, 70.0)
+		battle.speed = 4.0
+		while battle.state.seconds < 1200.0 and not battle.state.finished and seen.size() < 3:
+			battle.paused = false
+			for ship: int in 3:  # Pull back to repair, as a player would.
+				var worn: Dictionary = battle.ships[ship]
+				if not worn.failed.is_empty() and worn.order == "range":
+					var away: Vector2 = (worn.position - battle.ships[STATION].position).normalized()
+					battle.sim.set_course(ship, PackedVector2Array([worn.position + away * 60.0]), null)
+			var before := battle.hud._log_lines.size()
+			battle._process(0.25)
+			for line: String in battle.hud._log_lines.slice(before):
+				if "has repaired its" in line:
+					seen.repair = true
+				for words: String in ["has lost its engines", "no working guns", "lost its reactor",
+						"lost its air"]:
+					if words in line:
+						seen.failure = true
+						if battle.paused and "◆" not in line:
+							seen.pause = true
 	check(seen.has("failure") and seen.has("repair"), "failures and repairs are reported: %s" % seen)
 	check(seen.has("pause"), "and failures of your own ships can pause the battle")
 	battle.settings.change(&"pause_on_events", false)
@@ -1478,7 +1543,7 @@ func test_condition_keeps_cards_in_place() -> void:
 		await settle()
 		var before: Array = places.call()
 		for ship: int in [CRUISER, FRIGATE]:
-			battle.ships[ship].failed = ["engines", "guns", "reactor", "air"]
+			battle.ships[ship].failed = ["engines", "guns", "reactor", "air", "defenders", "morale"]
 			battle.ships[ship].air_lost = true
 			battle.ships[ship].air_seconds = 299.0
 			battle.hud._refresh_card(ship)

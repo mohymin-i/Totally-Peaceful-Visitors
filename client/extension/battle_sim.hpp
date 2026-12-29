@@ -58,6 +58,8 @@ class BattleSim : public godot::RefCounted {
   godot::String recall_fighters(int64_t ship);
   // Repairs one gauge, by name. Without a name the crew chooses.
   godot::String set_repairs(int64_t ship, const godot::String& gauge);
+  // Turns part of the crew into defenders.
+  godot::String arm_crew(int64_t ship);
 
  protected:
   static void _bind_methods();

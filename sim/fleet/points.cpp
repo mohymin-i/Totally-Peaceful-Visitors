@@ -17,24 +17,29 @@ double firepower(const ShipClass& ship_class) {
   return total;
 }
 
-double points(const ShipClass& ship_class, double hull_share, double fighters, int boarding_craft,
-              const PointsRules& rules) {
+// `left` has the share of each gauge that is left.
+double points(const ShipClass& ship_class, double hull_share, const PerGauge<double>& left,
+              double fighters, int boarding_craft, const PointsRules& rules) {
   // Everything that is lost along with the hull, including the people inside it.
   const double body = rules.hull * ship_class.hull +
                       rules.shields * ship_class.power_capacity * ship_class.shield_rating +
                       rules.population * ship_class.population;
-  // These work until the ship is disabled.
-  const double equipment = rules.firepower * firepower(ship_class) +
-                           rules.anti_aircraft * ship_class.anti_aircraft +
-                           rules.acceleration * ship_class.max_acceleration;
-  return body * hull_share + equipment + rules.fighter * fighters +
+  const double equipment =
+      rules.firepower * firepower(ship_class) * left[Gauge::kGuns] +
+      rules.anti_aircraft * ship_class.anti_aircraft +
+      rules.acceleration * ship_class.max_acceleration * left[Gauge::kEngines];
+  const double people = rules.crew * ship_class.crew * left[Gauge::kCrew] +
+                        rules.defenders * ship_class.defenders * left[Gauge::kDefenders];
+  return body * hull_share + equipment + people + rules.fighter * fighters +
          rules.boarding_craft * boarding_craft;
 }
 
 }  // namespace
 
 double full_points(const ShipClass& ship_class, const PointsRules& rules) {
-  return points(ship_class, 1.0, ship_class.fighters, ship_class.boarding_craft, rules);
+  PerGauge<double> all;
+  all.values.fill(1.0);
+  return points(ship_class, 1.0, all, ship_class.fighters, ship_class.boarding_craft, rules);
 }
 
 double current_points(const Ship& ship, double fighters_out, const PointsRules& rules) {
@@ -43,7 +48,9 @@ double current_points(const Ship& ship, double fighters_out, const PointsRules& 
                        ship.status == ShipStatus::kDeparted;
   // A ship without air is lost, even while its vital crew fights on.
   if (!working || ship.air_lost) return 0.0;
-  return points(ship.ship_class, std::clamp(ship.hull_fraction(), 0.0, 1.0),
+  PerGauge<double> left;
+  for (const Gauge gauge : kGauges) left[gauge] = ship.gauge_fraction(gauge);
+  return points(ship.ship_class, std::clamp(ship.hull_fraction(), 0.0, 1.0), left,
                 ship.fighters + fighters_out, ship.boarding_craft, rules);
 }
 

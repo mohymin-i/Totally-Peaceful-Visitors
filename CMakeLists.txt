@@ -35,6 +35,7 @@ add_library(sim
   sim/fleet/battle_condition.cpp
   sim/fleet/battle_fighters.cpp
   sim/fleet/battle_objective.cpp
+  sim/fleet/battle_people.cpp
   sim/fleet/command.cpp
   sim/fleet/commander.cpp
   sim/fleet/condition.cpp
@@ -76,6 +77,7 @@ if(BUILD_TESTING)
     tests/fighter_test.cpp
     tests/objective_test.cpp
     tests/orbit_test.cpp
+    tests/people_test.cpp
     tests/regression_test.cpp
     tests/scenario_test.cpp
     tests/soak_test.cpp)

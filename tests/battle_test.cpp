@@ -184,6 +184,7 @@ TEST_CASE("attackers on two sides cause crossfire, which weakens shields") {
   target.ship_class.fighters = 0.0;
   target.ship_class.batteries.clear();
   target.ship_class.hull = 1e6;
+  target.ship_class.gauges[sim::Gauge::kCrew] = 1e6;
   sim::ShipSetup opposite = attacker;
   opposite.motion.position = target.motion.position * 2.0 - attacker.motion.position;
 

@@ -86,7 +86,10 @@ double boarding_odds(const Ship& target, const Rules& rules) {
   const double fighters_aboard = target.active() && target.ship_class.fighters > 0.0
                                      ? std::min(1.0, target.fighters / target.ship_class.fighters)
                                      : 0.0;
-  const double odds = boarding.base_odds - target.ship_class.boarding_defense -
+  if (target.failed[Gauge::kDefenders]) return boarding.max_odds;
+  const double defenders = target.gauge_fraction(Gauge::kDefenders);
+  const double odds = boarding.base_odds - target.ship_class.boarding_defense * defenders +
+                      boarding.undefended_bonus * (1.0 - defenders) -
                       rules.fighters.boarding_defense * fighters_aboard +
                       (target.active() ? 0.0 : boarding.disabled_bonus) +
                       boarding.hull_damage_bonus * damage;

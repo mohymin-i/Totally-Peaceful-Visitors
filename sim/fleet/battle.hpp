@@ -60,8 +60,8 @@ struct Event {
   // For salvos only.
   bool powered = false;
   int hits = 0;
-  // For gauges that failed or work again.
-  Gauge gauge = Gauge::kEngines;
+  // The gauge that failed or works again, or the machine that a failed party wrecked.
+  std::optional<Gauge> gauge = std::nullopt;
 };
 
 class Battle {
@@ -153,6 +153,7 @@ class Battle {
   CommandResult apply(const LaunchFighters& command);
   CommandResult apply(const RecallFighters& command);
   CommandResult apply(const SetRepairs& command);
+  CommandResult apply(const ArmCrew& command);
   CommandResult check_ship(ShipId ship) const;
   CommandResult check_maneuver(ShipId ship) const;
 
@@ -171,8 +172,16 @@ class Battle {
   // `weights` say what a hit tends to damage besides the hull. See hit_weights().
   void damage(ShipId id, double amount, const PerGauge<double>& weights);
   void drain(Ship& ship, Gauge gauge, double amount);
+  // Refills a gauge up to a share of its total, and gets it working again if that is enough.
+  void restore(Ship& ship, Gauge gauge, double amount, double limit);
   void disable(Ship& ship);
+  // Tells everyone nearby that a ship is out of the fight. Call it once for each ship.
+  void spread_news(const Ship& lost);
   void update_condition();
+  void recruit(Ship& ship);
+  void update_morale(Ship& ship);
+  // What a party does before it is beaten.
+  void take_losses(Ship& target, std::optional<Gauge> sabotaged);
   void repair(Ship& ship);
   void use_up_air(Ship& ship);
   // Makes every crew stop aiming at a ship.

@@ -41,8 +41,9 @@ From the accessibility audit of 2026-12-26 unless noted.
 
 ## Balance
 
-- **Easy and Relaxed** are close in most battles: the automatic player wins 99 of 100 against 90 in `supply_station`. (2026-12-27, measured again 2026-12-29)
-- **Normal is uneven between battles,** from 30 wins of 100 in `demolition` to 93 in `house_guests`. Decide whether that is intended. (2026-12-27, measured again 2026-12-29)
+- **Hard is easier than it was** before ships had gauges: 48 wins of 100 instead of 31 in `supply_station`, and 23 instead of 9 in `demolition`. Decide after playing whether Hard should bite more. (2026-12-29, from measurements)
+- **Easy and Relaxed** are close in most battles: the automatic player wins 100 of 100 against 93 in `supply_station`. (2026-12-27, measured again 2026-12-29)
+- **Normal is uneven between battles,** from 40 wins of 100 in `stern_letter` to 95 in `house_guests`. Decide whether that is intended. (2026-12-27, measured again 2026-12-29)
 - **Quiet time.** The first major event comes after 3 to 4 minutes, and the fleet needs about 6 more to get home in `supply_station`. Fleets could start closer, or a decided battle could end early. (2026-12-27, from measurements)
 - **Almost impossible against experts.** An automatic player that copies the enemy's long-range tactics won about 15% in tuning runs, before shields collapsed. Human playtests will show whether the level deserves its name. (2026-12-26, from measurements)
 

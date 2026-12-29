@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <numeric>
+#include <vector>
 
 namespace sim {
 namespace {
@@ -22,6 +23,12 @@ const char* name(Gauge gauge) {
       return "reactor";
     case Gauge::kAir:
       return "air";
+    case Gauge::kCrew:
+      return "crew";
+    case Gauge::kDefenders:
+      return "defenders";
+    case Gauge::kMorale:
+      return "morale";
   }
   return "";
 }
@@ -54,10 +61,13 @@ double agility_left(const Ship& ship, const ConditionRules& rules) {
   return scaled(ship.gauge_fraction(Gauge::kEngines), rules.weak_agility);
 }
 
-double reload_factor(const Ship& ship, const ConditionRules& rules) {
-  // The vital crew alone cannot serve the guns properly, however little is wrong with them.
-  const double share = ship.air_lost ? 0.0 : ship.gauge_fraction(Gauge::kGuns);
-  return 1.0 + rules.reload_penalty * (1.0 - share);
+double reload_factor(const Ship& ship, const Rules& rules) {
+  return 1.0 + rules.condition.reload_penalty * (1.0 - ship.gauge_fraction(Gauge::kGuns)) +
+         rules.people.short_handed_reload * (1.0 - ship.gauge_fraction(Gauge::kCrew));
+}
+
+double aim_left(const Ship& ship, const PeopleRules& rules) {
+  return scaled(ship.gauge_fraction(Gauge::kMorale), rules.weak_aim);
 }
 
 double reactor_output(const Ship& ship, const ConditionRules& rules) {
@@ -82,9 +92,29 @@ std::optional<Gauge> repair_work(const Ship& ship, const ConditionRules& rules) 
   return needs_work(worst) ? std::optional(worst) : std::nullopt;
 }
 
-double repair_rate(const Ship& ship, const ConditionRules& rules) {
-  return scaled(ship.gauge_fraction(Gauge::kAir), rules.thin_air_repairs) *
-         (ship.under_fire ? 1.0 : rules.repair_rest_multiplier) / rules.repair_seconds;
+double repair_rate(const Ship& ship, const Rules& rules) {
+  return scaled(ship.gauge_fraction(Gauge::kAir), rules.condition.thin_air_repairs) *
+         scaled(ship.gauge_fraction(Gauge::kCrew), rules.people.short_handed_repairs) *
+         (ship.under_fire ? 1.0 : rules.condition.repair_rest_multiplier) /
+         rules.condition.repair_seconds;
+}
+
+std::optional<Gauge> pick_machine(const Ship& ship, double roll) {
+  std::vector<Gauge> machines;
+  for (const Gauge gauge : kMachinery) {
+    if (ship.ship_class.gauges[gauge] > 0.0) machines.push_back(gauge);
+  }
+  if (machines.empty()) return std::nullopt;
+  const auto index = static_cast<std::size_t>(roll * static_cast<double>(machines.size()));
+  return machines[std::min(index, machines.size() - 1)];
+}
+
+double exposed(const Ship& ship, Gauge gauge, double amount, const PeopleRules& rules) {
+  if (!ship.active()) return amount;
+  if (gauge == Gauge::kCrew && ship.air_lost) return 0.0;
+  if (gauge != Gauge::kDefenders) return amount;
+  const double floor = rules.defender_floor * ship.ship_class.gauges[gauge];
+  return std::clamp(ship.gauges[gauge] - floor, 0.0, amount);
 }
 
 }  // namespace sim
