@@ -32,10 +32,12 @@ add_library(sim
   sim/core/fixed_step_clock.cpp
   sim/core/random.cpp
   sim/fleet/battle.cpp
+  sim/fleet/battle_condition.cpp
   sim/fleet/battle_fighters.cpp
   sim/fleet/battle_objective.cpp
   sim/fleet/command.cpp
   sim/fleet/commander.cpp
+  sim/fleet/condition.cpp
   sim/fleet/flight.cpp
   sim/fleet/gunnery.cpp
   sim/fleet/points.cpp
@@ -69,6 +71,7 @@ if(BUILD_TESTING)
   add_executable(sim_tests
     tests/battle_test.cpp
     tests/boundary_test.cpp
+    tests/condition_test.cpp
     tests/core_test.cpp
     tests/fighter_test.cpp
     tests/objective_test.cpp

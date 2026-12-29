@@ -21,7 +21,7 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | Tests | What they check |
 |---|---|
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
-| `battle`, `fighter`, `objective`, `scenario` | Each battle rule, and errors in data files |
+| `battle`, `condition`, `fighter`, `objective`, `scenario` | Each battle rule, and errors in data files |
 | `regression` | Bugs that were fixed and must not return |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
@@ -40,6 +40,8 @@ Add a number to run that many battles with the AI on both sides and see a summar
 ./build/run_scenario data supply_station 1 300
 ```
 
+The summary ends with how often engines, guns, reactors and air fail in each battle.
+
 Add a tactic to change how the player's side fights: `standard`, `no_rotation`, `brawl` or `rush`. Comparing them shows whether good tactics beat brute force:
 
 ```sh
@@ -56,11 +58,11 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 
 | Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
 |---|---|---|---|---|---|
-| `supply_station` | 97 | 91 | 85 | 35 | 0 |
-| `demolition` | 93 | 81 | 37 | 12 | 0 |
-| `house_guests` | 96 | 94 | 89 | 57 | 18 |
-| `scheduling_conflict` | 100 | 99 | 77 | 60 | 0 |
-| `stern_letter` | 76 | 69 | 43 | 8 | 3 |
+| `supply_station` | 99 | 90 | 73 | 44 | 0 |
+| `demolition` | 98 | 81 | 30 | 18 | 0 |
+| `house_guests` | 92 | 95 | 93 | 55 | 16 |
+| `scheduling_conflict` | 99 | 97 | 80 | 62 | 2 |
+| `stern_letter` | 78 | 69 | 35 | 6 | 7 |
 
 People will do better or worse than the AI, so treat these as a comparison between levels.
 

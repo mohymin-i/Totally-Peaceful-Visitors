@@ -18,8 +18,26 @@
     "facing_arc_degrees": 45,
     "bow_damage": 0.6,
     "stern_damage": 1.6,
-    "wreck_hull_share": 0.5,
-    "engine_hull_share": 0.25
+    "wreck_hull_share": 0.5
+  },
+  "condition": {
+    "untouched": 4,
+    "exposure": {
+      "bow": { "engines": 0, "guns": 0.5, "reactor": 0.5, "air": 0.5 },
+      "flank": { "engines": 1, "guns": 1.5, "reactor": 1, "air": 1.5 },
+      "stern": { "engines": 8, "guns": 0.5, "reactor": 1, "air": 0.5 }
+    },
+    "restart_share": 0.1,
+    "repair_seconds": 300,
+    "repair_rest_multiplier": 10,
+    "repair_limit": 0.8,
+    "thin_air_repairs": 0.2,
+    "weak_acceleration": 0.85,
+    "weak_agility": 0.6,
+    "weak_reactor": 0.7,
+    "reload_penalty": 0.3,
+    "air_reserve_seconds": 75,
+    "vital_crew_seconds": 300
   },
   "power": {
     "max_absorption": 0.95,
@@ -62,7 +80,8 @@
     "dogfight_range": 8,
     "dogfight_rate": 0.02,
     "guard_distance": 50,
-    "boarding_defense": 0.15
+    "boarding_defense": 0.15,
+    "effects": { "engines": 1.5, "guns": 1.5, "reactor": 0, "air": 0 }
   },
   "score": {
     "objective": 50,
@@ -90,7 +109,7 @@
     "siege_range_share": 0.65,
     "rush_range_share": 0.2,
     "lure_reach": 1.3,
-    "withdraw_power": 0.35,
+    "withdraw_power": 0.45,
     "return_power": 0.8,
     "withdraw_distance": 110,
     "strike_share": 0.5,

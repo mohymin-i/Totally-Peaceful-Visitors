@@ -56,6 +56,8 @@ class BattleSim : public godot::RefCounted {
   godot::String send_boarding_party(int64_t ship, int64_t target);
   godot::String launch_fighters(int64_t ship, int64_t target, double share);
   godot::String recall_fighters(int64_t ship);
+  // Repairs one gauge, by name. Without a name the crew chooses.
+  godot::String set_repairs(int64_t ship, const godot::String& gauge);
 
  protected:
   static void _bind_methods();

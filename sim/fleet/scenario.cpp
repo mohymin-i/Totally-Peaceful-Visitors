@@ -48,6 +48,14 @@ double radians(const Json& json, const char* key) {
   return json.at(key).get<double>() * std::numbers::pi / 180.0;
 }
 
+PerGauge<double> gauges(const Json& json, const char* key) {
+  const Json& entry = json.at(key);
+  PerGauge<double> values;
+  for (const Gauge gauge : kGauges) values[gauge] = not_negative(entry, name(gauge));
+  require(entry.size() == kGauges.size(), std::string(key) + " lists something unknown");
+  return values;
+}
+
 Vec2 vec2(const Json& value) {
   require(value.is_array() && value.size() == 2, "expected [x, y]");
   return {value[0].get<double>(), value[1].get<double>()};
@@ -117,7 +125,25 @@ Rules read_rules(const Json& json) {
   rules.gunnery.bow_damage = positive(gunnery, "bow_damage");
   rules.gunnery.stern_damage = positive(gunnery, "stern_damage");
   rules.gunnery.wreck_hull_share = positive(gunnery, "wreck_hull_share");
-  rules.gunnery.engine_hull_share = positive(gunnery, "engine_hull_share");
+
+  const Json& condition = json.at("condition");
+  rules.condition.untouched = positive(condition, "untouched");
+  const Json& exposure = condition.at("exposure");
+  rules.condition.exposure = {gauges(exposure, "bow"), gauges(exposure, "flank"),
+                              gauges(exposure, "stern")};
+  rules.condition.restart_share = share(condition, "restart_share");
+  rules.condition.repair_seconds = positive(condition, "repair_seconds");
+  rules.condition.repair_rest_multiplier = positive(condition, "repair_rest_multiplier");
+  rules.condition.repair_limit = share(condition, "repair_limit");
+  rules.condition.thin_air_repairs = share(condition, "thin_air_repairs");
+  rules.condition.weak_acceleration = share(condition, "weak_acceleration");
+  rules.condition.weak_agility = share(condition, "weak_agility");
+  rules.condition.weak_reactor = share(condition, "weak_reactor");
+  rules.condition.reload_penalty = not_negative(condition, "reload_penalty");
+  rules.condition.air_reserve_seconds = positive(condition, "air_reserve_seconds");
+  rules.condition.vital_crew_seconds = positive(condition, "vital_crew_seconds");
+  require(rules.condition.restart_share < rules.condition.repair_limit,
+          "restart_share must be below repair_limit");
 
   const Json& power = json.at("power");
   rules.power.max_absorption = share(power, "max_absorption");
@@ -161,6 +187,7 @@ Rules read_rules(const Json& json) {
   rules.fighters.dogfight_rate = positive(fighters, "dogfight_rate");
   rules.fighters.guard_distance = positive(fighters, "guard_distance");
   rules.fighters.boarding_defense = share(fighters, "boarding_defense");
+  rules.fighters.effects = gauges(fighters, "effects");
 
   const Json& score = json.at("score");
   rules.score.objective = not_negative(score, "objective");
@@ -205,6 +232,7 @@ std::vector<Weapon> read_weapons(const Json& json) {
     weapon.accuracy = share(entry, "accuracy");
     weapon.reload_seconds = positive(entry, "reload_seconds");
     weapon.power_per_shot = not_negative(entry, "power_per_shot");
+    weapon.effects = gauges(entry, "effects");
     weapons.push_back(weapon);
   }
   return weapons;
@@ -228,6 +256,12 @@ std::vector<ShipClass> read_ship_classes(const Json& json, const std::vector<Wea
     ship_class.cruise_speed = not_negative(entry, "cruise_speed");
     ship_class.turn_rate = radians(entry, "turn_degrees_per_second");
     ship_class.hull = positive(entry, "hull");
+    ship_class.gauges = gauges(entry, "gauges");
+    for (const Gauge gauge : kGauges) {
+      const bool needed = gauge != Gauge::kEngines || ship_class.max_acceleration > 0.0;
+      require((ship_class.gauges[gauge] > 0.0) == needed,
+              id + (needed ? " needs " : " must not have ") + name(gauge));
+    }
     ship_class.power_capacity = positive(entry, "power_capacity");
     ship_class.reactor_output = not_negative(entry, "reactor_output");
     ship_class.shield_rating = share(entry, "shield_rating");
@@ -317,8 +351,10 @@ void check_start(const ShipSetup& setup, const Scenario& scenario) {
     require(
         length(setup.motion.position - body.position) - length({scatter, scatter}) > body.radius,
         setup.name + " may start inside a planet or moon");
-    require(setup.ship_class.max_acceleration == 0.0 ||
-                can_stay_safe(setup.ship_class.max_acceleration, body, scenario.rules.flight),
+    // Worn engines must be enough too, so that only a ship whose engines have failed can fall.
+    const double weakest =
+        setup.ship_class.max_acceleration * scenario.rules.condition.weak_acceleration;
+    require(weakest == 0.0 || can_stay_safe(weakest, body, scenario.rules.flight),
             setup.ship_class.id + " is too weak to stay clear of every body");
   }
 }

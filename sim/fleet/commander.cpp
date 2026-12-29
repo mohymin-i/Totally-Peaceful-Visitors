@@ -54,6 +54,11 @@ std::optional<ShipId> choose_prize(const Battle& battle, const Ship& ship, doubl
   return best;
 }
 
+// Whether a ship should pull back for repairs, because it can no longer hurt or outlast an enemy.
+bool crippled(const Ship& ship) {
+  return ship.failed[Gauge::kGuns] || ship.failed[Gauge::kReactor] || ship.failed[Gauge::kAir];
+}
+
 bool party_heading_for(const Battle& battle, ShipId target) {
   return std::ranges::any_of(battle.boarding_parties(),
                              [&](const BoardingParty& party) { return party.target == target; });
@@ -141,8 +146,10 @@ void Commander::command_ship(Battle& battle, ShipId id) {
   const bool nearly_done = disabled_target && !battle.hold_contested();
   const bool raiding = plan_ == Plan::kRaid || plan_ == Plan::kRush;
   const bool may_give_up = raiding || (plan_ == Plan::kHunt && side_ == Side::kPlayer);
-  const bool worn_out = ship.hull_fraction() < rules.leave_hull ||
-                        (raiding && battle.seconds() > rules.leave_seconds);
+  // A ship without air is lost wherever it goes, so its vital crew might as well stay.
+  const bool worn_out =
+      !ship.air_lost && (ship.hull_fraction() < rules.leave_hull ||
+                         (raiding && battle.seconds() > rules.leave_seconds));
   const bool too_late = battle.seconds() > rules.give_up_seconds;
   if (mission_over(battle) || (may_give_up && (too_late || (worn_out && !nearly_done)))) {
     leave(battle, id);
@@ -157,11 +164,14 @@ void Commander::command_ship(Battle& battle, ShipId id) {
     }
   }
 
-  // Rotate worn ships out one after another.
-  if (ship.power_fraction() < rules.withdraw_power && can_rest(battle, id)) {
+  // Rotate worn ships out one after another. Commanders who never rest do not stop for repairs.
+  const bool needs_repairs = rules.withdraw_power > 0.0 && crippled(ship);
+  if ((needs_repairs || ship.power_fraction() < rules.withdraw_power) && can_rest(battle, id)) {
     withdrawing_[id.index] = true;
   }
-  if (ship.power_fraction() > rules.return_power) withdrawing_[id.index] = false;
+  if ((ship.power_fraction() > rules.return_power && !needs_repairs) || ship.air_lost) {
+    withdrawing_[id.index] = false;
+  }
   if (withdrawing_[id.index]) {
     withdraw(battle, id);
     return;

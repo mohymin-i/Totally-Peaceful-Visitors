@@ -55,10 +55,17 @@ struct Ship {
 
   ShipStatus status = ShipStatus::kActive;
   double hull = 0.0;
-  // Hull damage taken through the stern, where the engines are.
-  double stern_damage = 0.0;
-  // A working crew keeps ruined engines running, but nobody can restart them once it stops.
-  bool engines_lost = false;
+  PerGauge<double> gauges;
+  // Set when a gauge reaches zero, until it has been repaired far enough to work again.
+  PerGauge<bool> failed;
+  // What the repair crews were told to work on. Without an order they decide for themselves.
+  std::optional<Gauge> repairs;
+  // How long the ship has been without air, and then how long its vital crew has been alone.
+  double airless_seconds = 0.0;
+  // Only the vital crew in sealed compartments is left. The ship still fights, but not for long,
+  // and it is lost even if it gets home.
+  bool air_lost = false;
+  double population = 0.0;
   double power = 0.0;
   // Set when an attack uses up the last power, until the ship has recovered enough of it.
   bool shields_down = false;
@@ -90,9 +97,11 @@ struct Ship {
   bool in_crossfire = false;
 
   bool active() const { return status == ShipStatus::kActive; }
-  // Whether someone aboard can steer: its own crew, or a prize crew if the engines still work.
+  // Whether someone aboard can steer: its own crew or a prize crew, with engines that work.
+  // Without them a ship only drifts, and nothing keeps it from falling.
   bool under_control() const {
-    return can_maneuver() && (active() || (status == ShipStatus::kSeized && !engines_lost));
+    return can_maneuver() && !failed[Gauge::kEngines] &&
+           (active() || status == ShipStatus::kSeized);
   }
   // Still physically present, working or not.
   bool present() const {
@@ -102,6 +111,11 @@ struct Ship {
   bool can_maneuver() const { return ship_class.max_acceleration > 0.0; }
   double power_fraction() const { return power / ship_class.power_capacity; }
   double hull_fraction() const { return hull / ship_class.hull; }
+  // Full for a gauge that the class does not have.
+  double gauge_fraction(Gauge gauge) const {
+    const double total = ship_class.gauges[gauge];
+    return total > 0.0 ? gauges[gauge] / total : 1.0;
+  }
 };
 
 }  // namespace sim

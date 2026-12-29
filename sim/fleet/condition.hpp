@@ -1,0 +1,39 @@
+#pragma once
+
+#include <optional>
+
+#include "sim/fleet/gunnery.hpp"
+#include "sim/fleet/rules.hpp"
+#include "sim/fleet/ship.hpp"
+
+namespace sim {
+
+// Pure rules for what happens to a ship as its gauges run down. Battle applies the results.
+
+// How likely each gauge is to be damaged by a hit, relative to ConditionRules::untouched.
+PerGauge<double> hit_weights(const PerGauge<double>& effects, HitSide side,
+                             const ConditionRules& rules);
+
+// The gauge that a hit damages, if any. `roll` is from 0 to 1.
+std::optional<Gauge> struck_gauge(const PerGauge<double>& weights, double roll,
+                                  const ConditionRules& rules);
+
+// Engine power and speed left. Weak engines cost speed and agility much more than power, because a
+// ship under control must always be able to stay clear of planets.
+double acceleration_left(const Ship& ship, const ConditionRules& rules);
+double agility_left(const Ship& ship, const ConditionRules& rules);
+
+// Reload time relative to undamaged guns.
+double reload_factor(const Ship& ship, const ConditionRules& rules);
+
+// Power generated per second, before any bonus for resting.
+double reactor_output(const Ship& ship, const ConditionRules& rules);
+
+// What the repair crews are working on: their orders, or else whatever is most urgent. Nothing if
+// all that they can repair is repaired, or if nobody is left to do it.
+std::optional<Gauge> repair_work(const Ship& ship, const ConditionRules& rules);
+
+// Share of a gauge's total repaired per second.
+double repair_rate(const Ship& ship, const ConditionRules& rules);
+
+}  // namespace sim

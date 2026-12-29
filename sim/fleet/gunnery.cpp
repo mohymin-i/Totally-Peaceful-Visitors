@@ -32,7 +32,7 @@ double hit_chance(const Weapon& weapon, const Ship& shooter, const Ship& target,
   const double range_factor = 1.0 - rules.range_accuracy_loss * distance / weapon.range;
   const double steadiness = 1.0 - rules.maneuver_accuracy_loss * shooter.thrust_used;
   // Thrust spent on a maneuver or on fighting gravity is not available for evasion.
-  const bool evading = target.active() && target.can_maneuver();
+  const bool evading = target.active() && target.under_control();
   const double exposure = evading ? 1.0 - rules.evasion * (1.0 - target.thrust_used) : 1.0;
   return std::clamp(weapon.accuracy * range_factor * steadiness * exposure, 0.0, 1.0);
 }

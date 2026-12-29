@@ -5,6 +5,7 @@
 #include <exception>
 #include <godot_cpp/core/class_db.hpp>
 
+#include "sim/fleet/condition.hpp"
 #include "sim/fleet/gunnery.hpp"
 #include "sim/fleet/points.hpp"
 
@@ -41,7 +42,8 @@ String event_name(sim::EventKind kind) {
   constexpr std::array kNames{
       "arrived",       "salvo",        "disabled",     "destroyed",         "departed",
       "party_started", "party_won",    "party_lost",   "fighters_launched", "fighters_landed",
-      "fighters_lost", "engines_lost", "shields_down", "shields_restored"};
+      "fighters_lost", "shields_down", "shields_restored", "gauge_failed", "gauge_restored",
+      "air_lost"};
   return kNames[static_cast<std::size_t>(kind)];
 }
 
@@ -97,6 +99,7 @@ Array BattleSim::advance(double seconds) {
       entry["target"] = static_cast<int64_t>(event.target.index);
       entry["powered"] = event.powered;
       entry["hits"] = event.hits;
+      entry["gauge"] = sim::name(event.gauge);
       events.push_back(entry);
     }
   }
@@ -195,7 +198,7 @@ Array BattleSim::get_ships() const {
     entry["length"] = ship.ship_class.length;
     entry["points"] = battle.points({i});
     entry["max_points"] = sim::full_points(ship.ship_class, battle.rules().points);
-    entry["population"] = ship.ship_class.population;
+    entry["population"] = ship.population;
     entry["enemy"] = ship.side == sim::Side::kEnemy;
     entry["status"] = status_name(ship.status);
     entry["can_maneuver"] = ship.can_maneuver();
@@ -204,7 +207,24 @@ Array BattleSim::get_ships() const {
     entry["heading"] = ship.heading;
     entry["hull"] = std::max(0.0, ship.hull_fraction());
     entry["power"] = ship.power_fraction();
-    entry["engines_lost"] = ship.engines_lost;
+    Dictionary gauges;
+    Array failed;
+    for (const sim::Gauge gauge : sim::kGauges) {
+      if (ship.ship_class.gauges[gauge] <= 0.0) continue;  // Stations have no engines.
+      gauges[sim::name(gauge)] = ship.gauge_fraction(gauge);
+      if (ship.failed[gauge]) failed.push_back(sim::name(gauge));
+    }
+    entry["gauges"] = gauges;
+    entry["failed"] = failed;
+    const sim::ConditionRules& condition = battle.rules().condition;
+    const auto work = sim::repair_work(ship, condition);
+    entry["repairs"] = ship.repairs ? sim::name(*ship.repairs) : "";
+    entry["repairing"] = work ? sim::name(*work) : "";
+    entry["air_lost"] = ship.air_lost;
+    // Until everyone but the vital crew dies, and then until the vital crew has to give up.
+    entry["air_seconds"] =
+        (ship.air_lost ? condition.vital_crew_seconds : condition.air_reserve_seconds) -
+        ship.airless_seconds;
     entry["shield_share"] = ship.shield_share;
     entry["stance"] = static_cast<int64_t>(ship.stance);
     entry["order"] = order_name(ship.order);
@@ -334,8 +354,17 @@ String BattleSim::recall_fighters(int64_t ship) {
   return submit(sim::RecallFighters{to_ship(ship)});
 }
 
+String BattleSim::set_repairs(int64_t ship, const String& gauge) {
+  if (gauge.is_empty()) return submit(sim::SetRepairs{to_ship(ship), std::nullopt});
+  for (const sim::Gauge known : sim::kGauges) {
+    if (gauge == sim::name(known)) return submit(sim::SetRepairs{to_ship(ship), known});
+  }
+  return "Nothing aboard is called " + gauge;
+}
+
 void BattleSim::_bind_methods() {
   using godot::ClassDB;
+  ClassDB::bind_method(D_METHOD("set_repairs", "ship", "gauge"), &BattleSim::set_repairs);
   ClassDB::bind_method(D_METHOD("launch_fighters", "ship", "target", "share"),
                        &BattleSim::launch_fighters);
   ClassDB::bind_method(D_METHOD("recall_fighters", "ship"), &BattleSim::recall_fighters);

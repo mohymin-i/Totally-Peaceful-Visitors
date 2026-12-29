@@ -4,7 +4,7 @@
   "duration_seconds": 600,
   "start_scatter": 0.5,
   "bodies": [
-    { "position": [0, 0], "mu": 2.4, "radius": 10, "jump_radius": 200 }
+    { "position": [0, 0], "mu": 2.4, "radius": 11, "jump_radius": 200 }
   ],
   "ships": [
     { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",

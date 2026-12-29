@@ -202,7 +202,11 @@ TEST_CASE("ships that hold their range from each other never speed up without en
         bool left = false;
         while (!runner.finished() && battle.seconds() < 800.0) {
           runner.step();
-          left = left || happened(battle, EventKind::kDeparted);
+          // Ships without engines may drift out, but nobody who can steer should leave.
+          left = left || std::ranges::any_of(battle.events(), [&](const sim::Event& event) {
+                   return event.kind == EventKind::kDeparted &&
+                          !battle.ship(event.ship).failed[sim::Gauge::kEngines];
+                 });
           for (const sim::Ship& ship : battle.ships()) {
             if (!ship.active() || !ship.can_maneuver()) continue;
             fastest =

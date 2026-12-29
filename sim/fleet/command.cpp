@@ -12,6 +12,8 @@ const char* describe(CommandResult result) {
       return "Ship is out of action";
     case CommandResult::kCannotManeuver:
       return "This cannot maneuver";
+    case CommandResult::kEnginesFailed:
+      return "Its engines have failed";
     case CommandResult::kInvalidValue:
       return "Order makes no sense";
     case CommandResult::kInvalidTarget:

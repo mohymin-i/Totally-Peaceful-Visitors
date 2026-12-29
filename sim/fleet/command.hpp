@@ -5,6 +5,7 @@
 #include <variant>
 #include <vector>
 
+#include "sim/fleet/gauge.hpp"
 #include "sim/physics/vec2.hpp"
 
 namespace sim {
@@ -88,17 +89,26 @@ struct RecallFighters {
   ShipId ship;
 };
 
+// Crews repair one gauge at a time. Without one, or once it is as good as they can make it, they
+// choose for themselves.
+struct SetRepairs {
+  ShipId ship;
+  std::optional<Gauge> gauge;
+};
+
 // Every action by the player, the AI or a script is one of these. Add new kinds to the variant;
 // the compiler then points out each place that must handle them.
 using Command =
     std::variant<SetCourse, HoldRange, HoldOrbit, ClearOrder, CrashIntoPlanet, SetFacing, SetTarget,
-                 SetShieldShare, SetStance, SendBoardingParty, LaunchFighters, RecallFighters>;
+                 SetShieldShare, SetStance, SendBoardingParty, LaunchFighters, RecallFighters,
+                 SetRepairs>;
 
 enum class CommandResult {
   kAccepted,
   kUnknownShip,
   kShipNotInAction,
   kCannotManeuver,
+  kEnginesFailed,
   kInvalidValue,
   kInvalidTarget,
   kNoBoardingCraft,

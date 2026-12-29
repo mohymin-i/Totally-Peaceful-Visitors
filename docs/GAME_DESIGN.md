@@ -12,6 +12,8 @@ Every section or rule carries a status:
 - **[Proposed]**: a suggested default. Use it until playtesting or the designer overrides it.
 - **[Open]**: undecided. Ask before building anything that depends on it.
 
+*Not built yet* marks rules that are agreed but have no code. It says nothing about their status.
+
 All numbers are starting values for tuning, not requirements. Keep them in data files, not in code.
 
 ---
@@ -137,7 +139,7 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 
 - What are the republic and its old rivals called?
 - How long ago did the collapse happen, and what caused it?
-- Which factions exist now, and which claim descent from the old powers?
+- Who are the seven factions, and which claim descent from the old powers?
 - Who is the player?
 
 ---
@@ -178,7 +180,7 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 
 **Facing, range and stances [Proposed]**
 
-- **Facing:** most guns fire to the sides, few fire forward, and almost none fire backward. The bow is the hardest part to damage. The stern is the weakest, and hits there can disable engines.
+- **Facing:** most guns fire to the sides, few fire forward, and almost none fire backward. The bow is the hardest part to damage. The stern is the weakest, and hits there are the most likely to ruin engines.
 - **Range:** closer ships hit more often and harder. Powered guns reach farther than projectile guns.
 - **Stances:** cautious ships keep their distance and pull back when power runs low. Standard ships hold their orders. Aggressive ships close in and keep fighting. Stances apply whenever the player is not giving direct orders.
 
@@ -189,6 +191,65 @@ Ships are expensive and can be acquired. Sinking them is common, but it is not t
 A ship is usually disabled before it is destroyed. A disabled ship can be finished off, boarded or left behind. **[Proposed]**
 
 A disabled ship is out for the rest of the battle. It drifts and cannot be repaired until afterward. **[Decided]**
+
+### Ship condition
+
+**[Decided]**
+
+- A ship has many gauges besides its hull, for its machinery and for the people aboard.
+- Each can be drained in different ways, has its own consequences, and recovers in its own way. Consequences run from small, such as slower guns, to severe, such as a ship that cannot steer.
+- Ships differ in how much they have of each. Weapons differ in what they harm.
+- A ship without air keeps only its vital crew. It can fight on for a while, but it is lost afterward.
+- Shelling can ruin machinery, but it rarely removes every defender unless the ship is destroyed.
+
+**Machinery [Proposed]**
+
+| Gauge | Mostly drained by | Going down | At zero |
+|---|---|---|---|
+| Engines | Hits on the stern, fighters | Slower to speed up and turn | The ship drifts, and may fall into a planet. It can still fire |
+| Guns | Autocannons, fighters, hits on the flank | Slower reloading | Guns fall silent. Fighters and batteries still work |
+| Reactor | Railguns | Less power | Only stored power is left |
+| Air | Hits on the flank | Slower repairs | After 75 seconds only the vital crew lives. After 300 more, the ship is disabled |
+
+- A hit that gets past the shields damages the hull, and may also damage one gauge. Which one is random, weighted by the weapon and the side it hits. Spreading every hit over all gauges was rejected, because every ship would then wear down in the same way.
+- Working shields protect the gauges too. Most failures therefore follow a collapse, a hit on a weak side or crossfire.
+- **Repairs:** the crew repairs one gauge at a time, ten times faster when nobody is shooting at the ship. It stops at 80%, because the rest needs a dock. A failed gauge works again at 10%.
+- The player chooses what is repaired first, or lets the crew decide. The crew starts with whatever has failed: air, then engines, reactor and guns.
+- Worn engines always stay strong enough to keep a ship out of a planet. Only failed ones let it fall.
+- Failures must not decide a battle by themselves. Pulling a damaged ship back has to stay worthwhile.
+
+**People [Proposed]**, *not built yet*
+
+| Gauge | Drained by | Going down | At zero | Recovers by |
+|---|---|---|---|---|
+| Crew | Hits, lost air, boarders | Slower reloading and repairs | The ship is disabled | Slowly, from the population |
+| Defenders | Boarding. Gunfire only down to 40% while the ship holds together | Easier to board | No resistance | Arming part of the crew |
+| Morale | Casualties, collapsed shields, crossfire, friendly ships lost nearby | Less accurate fire | See "Surrender and mutiny" | Rest, friendly ships nearby, beaten enemies |
+
+- Starting values: 40,000 crew and 12,000 defenders for a heavy cruiser, 8,000 and 1,500 for a light frigate.
+- An unhurt ship is as hard to board as before. A failed boarding still kills defenders and crew, and sabotages one machine.
+
+### Surrender and mutiny
+
+*Not built yet.*
+
+**[Decided]**
+
+- Ships can surrender, on both sides. The player can order it, and chooses how to treat enemies who do.
+- A crew whose morale breaks surrenders by itself, after a warning.
+- If factions think worse of the player than -50 (see "Factions and reputation"), such a crew mutinies instead. The ship must send its defenders against its own crew, or it becomes unusable.
+- A mutiny that is not put down can cost the ship for this battle, cost it for good, or take it over to the enemy. Usually it is lost only for this battle.
+- What enemies think of the player changes how they fight. Those who expect mercy surrender sooner, and their boarders capture people instead of killing them. Those who expect none fight harder.
+
+**[Proposed]**
+
+- The warning lasts 30 seconds. Morale above 15% cancels it. A surrender cannot be undone.
+- Putting down a mutiny costs crew and defenders. Its chance of success depends on how many of each are left.
+- If it fails or is not tried: lost for this battle 75%, lost for good 15%, over to the enemy 10%.
+- Boarding a surrendered ship always succeeds, but it still takes a boarding craft and ties up a ship.
+- The player decides whether guns keep firing at ships that surrender. Firing on is quicker and harms the player's reputation.
+- Factions who think very badly of the player never surrender, and scuttle a ship rather than lose it. The briefing says so before the battle, so nothing is a hidden bonus.
+- Challenges have no reputation. Everyone in them starts neutral.
 
 ### Battle score
 
@@ -201,6 +262,8 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - Objectives count for 50 points, enemy losses for 30 and keeping your own ships for 20. The enemy is scored by the same rules, and the battle score is the difference.
 - A seized ship counts as fully lost, a destroyed one as about half and a disabled one as about a third.
 - A score of 0 is a stalemate.
+- A ship that has lost its air counts as destroyed, even if it gets home. It is not a survivor for an objective that needs one.
+- A ship that surrenders counts as disabled until someone secures it, and then as seized. *Not built yet.*
 - If an objective that must be taken is held, but every ship is then lost, the result depends on how weakened the enemy is, because nobody is left to hold it.
 
 **[Proposed]** The target must have been held for its full time first, so that dying early never beats getting home. The objective then counts from -50 points against an unhurt enemy fleet to 50 points against one with nothing left working. In between, it follows the hull and value of the enemy ships that still work. Reinforcements count only once they have arrived.
@@ -231,7 +294,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 **[Proposed]**
 
 - Points add up hull, shields, firepower, anti-aircraft batteries, fighters, boarding craft, engines and population, each with its own weight.
-- A ship's points fall as it loses hull, people, fighters and boarding craft. A ship out of action has none.
+- A ship's points fall as it loses hull, people, fighters and boarding craft. A ship that is out of action or has lost its air has none.
 - The battle score weighs each ship by its points when undamaged.
 - Population counts for little, so that people aboard stay background.
 
@@ -252,7 +315,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 
 - Ships carry very large populations, from hundreds of thousands to millions.
 - They are mostly background: reserves, cannon fodder and a recruitment pool for the actual crew.
-- They should not change the mechanics much.
+- They should not change the mechanics much. The crew, defenders and morale under "Ship condition" do, and the population only refills them.
 
 **[Proposed]**
 
@@ -277,7 +340,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - The player's own ships are no better. Treat this as an ordinary fact of the setting.
 - Show conditions through places: stacked bunks, ration queues, barred hatches, gang markings and improvised shrines. Imply abuse, and never depict it graphically or as a reward.
 - The Holds make it easier for squads to go to ground.
-- **Unrest:** an optional single value per ship. High unrest helps enemy boarding parties and hidden squads. Leave it out of the first versions.
+- **Unrest:** an optional single value per ship. High unrest helps enemy boarding parties and hidden squads. Leave it out of the first versions. It would describe the Holds, while morale describes the crew.
 
 ### Incentives [Proposed]
 
@@ -563,7 +626,8 @@ Unit concepts are **[Decided]**. Roles are **[Proposed]**.
 
 - Ships must move differently in orbit.
 - Gravity noticeably alters trajectories, but engines can overcome it. Its influence sits between "strong near planets" and "light".
-- Ships never crash into planets by accident. A ship crashes only if the player explicitly orders it to, or if it is disabled.
+- A ship that can steer never crashes into a planet by accident, only if the player explicitly orders it to.
+- A ship that is disabled or has lost its engines can fall into a planet. Nobody can tow it. Only its own crew can save it, by repairing the engines in time.
 - A prize crew keeps a seized ship from falling, unless its engines are already lost or it was not seized in time.
 
 Implementation is **[Proposed]**:
@@ -581,7 +645,7 @@ Gameplay consequences:
 - Holding orbit needs almost no thrust. Hovering or climbing out uses much of a ship's acceleration, leaving less for evasion.
 - Planets block line of sight and bend projectile paths.
 - Disabled ships in low orbit may decay and crash, creating another boarding timer.
-- A ship loses its engines after its stern takes a quarter of its hull in damage. A working crew keeps ruined engines running, but nobody can restart them once the ship is disabled.
+- Without engines a working ship also drifts, and may fall or leave the battle before its crew repairs them. See "Ship condition".
 
 The interface must show predicted paths. Without them, orbital movement will feel arbitrary.
 
@@ -702,6 +766,10 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 
 ## 7. Campaign layer
 
+### Star map [Decided]
+
+*Not built yet.* The campaign is played on a star map, and fleets travel between its systems.
+
 ### Travel time [Decided]
 
 Travel should feel like 17th-century ocean sailing: slow, committed and hard to reverse. Crossing half the galaxy in days is not possible.
@@ -729,6 +797,37 @@ Implementation is **[Proposed]**:
 
 Consequences: intel loses value over time, a raid can succeed because no warning arrived, and shipyard orders take effect only after the message arrives.
 
+### Factions and reputation
+
+*Not built yet.*
+
+**[Decided]**
+
+- There are seven factions. Their main colors are red, blue, green, yellow, purple, black and white.
+- Each has its own **humaneness**: several values that describe how it treats people it captures.
+- Each has its own opinion of the player, from -100 to 100. Lower is worse.
+- How the player treats one faction also changes what every other faction thinks, though somewhat less.
+- Mercy is the better choice in the long term. Cruelty gains something quickly and does lasting harm.
+
+**[Proposed]**
+
+- Humaneness has three parts from 0 to 1. **Quarter** is whether a faction accepts surrender, **custody** the share of a crew that survives capture, and **return** how willing it is to give back ships and people. A good opinion of the player raises all three.
+- An act counts in full for the faction it was done to, and about half for the others, once the news reaches them.
+- Black ships need a light outline, or they would vanish against space. As with every color, shapes and labels carry the same information.
+
+**[Open]** The name and character of each faction, and its humaneness.
+
+### Prisoners and reclaimed ships
+
+*Not built yet.*
+
+**[Decided]** Ships captured by an enemy who takes prisoners can be reclaimed later, possibly at the cost of a victory elsewhere.
+
+**[Proposed]**
+
+- Prisoners can be released, ransomed, held, or pressed into the Holds. Pressing them gives Manpower at once and worsens every opinion.
+- A lost ship can be bought back, or retaken in a raid.
+
 ### Economy
 
 A rudimentary economy for building the fleet, boarding squads, gear and specialized weapons is **[Decided]**. The resource model is **[Proposed]**.
@@ -736,7 +835,7 @@ A rudimentary economy for building the fleet, boarding squads, gear and speciali
 | Resource | Earned by | Spent on |
 |---|---|---|
 | Materiel | Holding systems, salvage | Ships, repairs, gear |
-| Manpower | Holding populated worlds, slow recruitment from ship populations | Squads and crews |
+| Manpower | Holding populated worlds, slow recruitment from ship populations, pressing prisoners | Squads and crews |
 | Intel | Boarding objectives only | Locating targets, unlocking special weapons |
 
 Intel comes only from boarding, so that boarding stays worthwhile even though it is not the main focus.
@@ -821,6 +920,10 @@ tools/       Command-line programs
 - Dust below the safe density has no effect.
 - Lower power weakens powered guns, but not projectile guns or missiles. Shields hold until power runs out, then collapse.
 - A fleet that rests worn ships beats an equal fleet that does not.
+- In even fights, the side whose machinery fails first still wins at least 20% of the time. It would win about 30% if failures did nothing, because the losing side tends to be hurt first.
+- A ship with worn engines never falls into a planet, and one with failed engines can.
+- Gunfire never takes defenders below 40% while their ship holds together. *Not built yet.*
+- Crews never mutiny while opinion is at -50 or better. *Not built yet.*
 - In mirrored automated battles, the ship outside a dust cloud wins about 70% of the time.
 - Battles run without the campaign module.
 - An automated battle reaches a conclusion within 20 minutes of game time.
@@ -845,33 +948,35 @@ Build system, tests, fixed-step loop, command handling, seeded randomness and da
 ### Milestone 1: One fleet battle
 Two or three ships per side, two ship classes, momentum, facing, power, shields, fighter swarms, one planet with distant moons and orbital movement, and basic enemy AI. Include a clear objective and a way to leave. Boarding is a placeholder: send a party, wait, and get a result based on odds. Use placeholder art.
 
-**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Take the station, hold it, then leave with at least one ship. Four more battles cover the other objective types. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 4.
+**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Take the station, hold it, then leave with at least one ship. Four more battles cover the other objective types. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 5.
 
 **The battle ends** when every player ship has left, been disabled or been destroyed. The battle score decides the result, so leaving without meeting the objective is not automatically a defeat.
 
 **Tuning [Proposed]:** the station's guns are strong but short-ranged, so raiders do best by luring its guards out and then shelling it from beyond its reach. Absorbing damage drains power faster than a reactor under fire replaces it, so worn ships must rotate out. Automated battles compare these tactics with brute force.
 
+**Added in three stages:** machinery that can fail and be repaired (complete), then crew, defenders and morale, then surrender and mutiny. Each is played before the next one starts.
+
 **Done when:** testers want to replay it, and winning takes positioning and rotation rather than just more firepower. If not, fix this before building anything else.
 
-### Milestone 2: Boarding sub-game
+### Milestone 2: Campaign
+The star map, seven factions and their opinions, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code.
+
+**Done when:** a player can recover from a defeat and can lose through costly victories.
+
+### Milestone 3: Boarding sub-game
 One ship interior of five to eight areas, two squad types, three objectives and the option choices. Squads appear as single tokens and can pursue an objective without detailed orders. Test it separately from the fleet battle.
 
 **Done when:** a boarding takes three to five minutes, and testers choose different options in different situations.
 
-### Milestone 3: Connect the layers
+### Milestone 4: Connect the layers
 Boarding results affect the fleet battle, and ship damage affects interiors. Add the boarding sidebar, the compact fleet panel and switching between views.
 
 **Done when:** taking an objective can visibly turn a losing battle.
 
-### Milestone 4: Hazards, jumps and fighters
+### Milestone 5: Hazards, jumps and fighters
 Clouds, debris, anomalous points, tolls, and separate interceptors and bombers.
 
 **Done when:** players sometimes choose to pay a high toll, and can explain why.
-
-### Milestone 5: Campaign
-Economy, persistent losses, travel time, information delay and the enemy plan. Simulate five battles on paper or in a spreadsheet before writing code.
-
-**Done when:** a player can recover from a defeat and can lose through costly victories.
 
 ### Milestone 6: Story
 Characters, factions, scripted missions and final art direction.
@@ -897,8 +1002,9 @@ Scope this only after the single-player game is solid.
 
 | Decision | Needed before |
 |---|---|
-| Campaign premise | Milestone 5 |
-| Factions, history and final aesthetic | Milestone 6 |
+| Campaign premise | Milestone 2 |
+| Name, character and humaneness of the seven factions | Milestone 2 |
+| History and final aesthetic | Milestone 6 |
 
 ---
 

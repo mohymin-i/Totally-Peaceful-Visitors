@@ -51,7 +51,7 @@ func _initialize() -> void:
 			test_broken_battle, test_smaller_battle_next, test_status_texts, test_objective_is_announced,
 			test_target_panel_fits, test_target_buttons_stay, test_target_buttons_with_large_text,
 			test_steady_layout, test_labels_avoid_panels,
-			test_small_words]
+			test_small_words, test_condition, test_condition_keeps_cards_in_place, test_repairs, test_failures_are_reported]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -353,7 +353,7 @@ func test_costly_result() -> void:
 	check("no ship is left to hold it" in battle.hud._overlay_text.text
 			and "weakened by 40%" in battle.hud._overlay_text.text, "the result explains a costly station")
 	battle.focus = ENEMY_FRIGATE
-	battle.ships[ENEMY_FRIGATE].engines_lost = true
+	battle.ships[ENEMY_FRIGATE].failed = ["engines"]
 	battle.hud.refresh()
 	battle.ships[ENEMY_FRIGATE].shields_down = true
 	battle.ships[CRUISER].shields_down = true
@@ -366,7 +366,7 @@ func test_costly_result() -> void:
 	battle.hud.refresh()
 	check("in crossfire" in battle.hud._target_info.text
 			and "IN CROSSFIRE" in battle.hud._cards[CRUISER].status.text, "crossfire is shown")
-	check("engines ruined" in battle.hud._target_info.text, "the target panel shows ruined engines")
+	check("engines out" in battle.hud._target_info.text, "the target panel shows failed engines")
 
 
 func test_replay_repeats_exactly() -> void:
@@ -1291,6 +1291,7 @@ func test_steady_layout() -> void:
 	for ship: int in [CRUISER, FRIGATE]:
 		battle.ships[ship].order = "course"
 		battle.ships[ship].shields_down = true
+		battle.ships[ship].failed = ["engines", "guns"]
 	battle.set_process(false)
 	await settle()
 	check(battle.hud._pause.text == "Pause" and places.call() == before,
@@ -1327,14 +1328,16 @@ func test_target_buttons_stay() -> void:
 		battle.settings.change(&"text_scale", scale)
 		battle.focus = ENEMY_FRIGATE
 		var enemy: Dictionary = battle.ships[ENEMY_FRIGATE]
-		for problem: String in ["engines_lost", "shields_down", "in_crossfire"]:
+		for problem: String in ["shields_down", "in_crossfire"]:
 			enemy[problem] = false
+		enemy.failed = []
 		await settle()
 		var places := func() -> Array: return target_buttons().map(
 				func(button: Button) -> Vector2: return button.global_position)
 		var before: Array = places.call()
-		for problem: String in ["engines_lost", "shields_down", "in_crossfire"]:
+		for problem: String in ["shields_down", "in_crossfire"]:
 			enemy[problem] = true
+		enemy.failed = ["engines", "guns", "reactor", "air"]
 		await settle()
 		check(places.call() == before, "a target in trouble keeps its buttons in place at %d%%: %s %s"
 				% [100 * scale, before, places.call()])
@@ -1373,3 +1376,115 @@ func test_target_buttons_with_large_text() -> void:
 	check(battle.focus >= 0 and next.get_global_rect().has_point(at),
 			"the button that was clicked stays under the mouse")
 	battle.settings.change(&"text_scale", 1.0)
+
+
+func test_condition() -> void:
+	var hud := battle.hud
+	var ship: Dictionary = battle.ships[CRUISER]
+	var card: Dictionary = hud._cards[CRUISER]
+	hud.refresh()
+	check(card.condition.text == "Everything works" and not card.details.visible, "cards start short")
+	ship.gauges = {engines = 0.9, guns = 0.3, reactor = 1.0, air = 0.0}
+	ship.failed = ["air"]
+	ship.air_seconds = 65.0
+	hud.refresh()
+	check(card.condition.text == "No air, 1:05 left, guns 30%", "the worst problems come first: %s"
+			% card.condition.text)
+	card.condition.pressed.emit()
+	await settle()
+	check(card.details.visible and card.gauges.guns.value == 0.3, "a card opens to show every meter")
+	check(card.gauges.guns.get_meta("label").text == "Guns 30%", "with numbers")
+	check("no air" in hud.describe_ship(CRUISER), "the report has the same problems")
+	check(battle.map._alert(ship) == "NO AIR 1:05", "and so does the map")
+	ship.failed = ["engines"]
+	hud.refresh()
+	check(card.status.text.begins_with("Adrift"), "a ship without engines is adrift, whatever its orders")
+	check(battle.map._alert(ship) == "ADRIFT", "also on the map")
+	ship.air_lost = true
+	ship.air_seconds = 240.0
+	check(battle.map._alert(ship) == "VITAL CREW ONLY 4:00", "losing the air matters more")
+	hud.show_result()
+	check("without air, so lost" in hud._overlay_text.text, "the result explains a ship that is lost anyway")
+
+
+func test_repairs() -> void:
+	battle.select([CRUISER])
+	battle.hud.refresh()
+	check(battle.hud._repairs.text == "Crew picks repairs", "crews decide at first")
+	battle.hud._repairs.selected = 2
+	battle.hud._repairs.item_selected.emit(2)
+	battle.hud.refresh()
+	check(battle.ships[CRUISER].repairs == "guns" and battle.hud._repairs.text == "Repair guns first",
+			"the list sets what comes first")
+	press_key(KEY_P)
+	check(battle.ships[CRUISER].repairs == "reactor", "a key steps through the choices")
+	check("Repairs: the reactor first" in messages(), "and says so")
+	press_key(KEY_P)
+	press_key(KEY_P)
+	check(battle.ships[CRUISER].repairs == "", "and comes back to the crew")
+	check(battle.sim.set_repairs(CRUISER, "plumbing") != "", "unknown repairs are refused")
+	battle.choose_battle("house_guests")
+	press_overlay_button("Begin")
+	battle.paused = true
+	battle.select([3])
+	battle.hud.refresh()
+	check(battle.hud._repairs.is_item_disabled(1) and not battle.hud._repairs.is_item_disabled(2),
+			"a station has no engines to repair")
+	battle.scenario = "supply_station"
+
+
+func test_failures_are_reported() -> void:
+	for words: Array in [["engines", "has lost its engines"], ["guns", "has no working guns"],
+			["reactor", "has lost its reactor"], ["air", "has lost its air, with 75 seconds"]]:
+		battle.hud.log_event({kind = "gauge_failed", ship = CRUISER, target = CRUISER, gauge = words[0]})
+		check("Kind Regards " + words[1] in messages(), "failed %s are reported" % words[0])
+	battle.hud._log_lines.clear()
+	# The rest is played, to see events as the simulation sends them.
+	battle.settings.change(&"pause_on_events", true)
+	for ship: int in 3:
+		battle.sim.hold_range(ship, STATION, 50.0)
+	var seen := {}
+	battle.speed = 4.0
+	while battle.state.seconds < 1500.0 and not battle.state.finished:
+		battle.paused = false
+		for ship: int in 3:  # Pull back to repair, as a player would.
+			if not battle.ships[ship].failed.is_empty() and battle.ships[ship].order == "range":
+				battle.sim.set_course(ship, PackedVector2Array([battle.ships[ship].position
+						+ (battle.ships[ship].position - battle.ships[STATION].position).normalized() * 60.0]), null)
+		var before := battle.hud._log_lines.size()
+		battle._process(0.25)
+		for line: String in battle.hud._log_lines.slice(before):
+			if "has repaired its" in line:
+				seen.repair = true
+			for words: String in ["has lost its engines", "no working guns", "lost its reactor", "lost its air"]:
+				if words in line:
+					seen.failure = true
+					if battle.paused and "◆" not in line:
+						seen.pause = true
+	check(seen.has("failure") and seen.has("repair"), "failures and repairs are reported: %s" % seen)
+	check(seen.has("pause"), "and failures of your own ships can pause the battle")
+	battle.settings.change(&"pause_on_events", false)
+
+
+func test_condition_keeps_cards_in_place() -> void:
+	var places := func() -> Array: return battle.hud._cards.values().map(
+			func(card: Dictionary) -> float: return card.condition.global_position.y)
+	battle.set_process(false)
+	for scale: float in [1.0, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", scale)
+		for ship: int in [CRUISER, FRIGATE]:
+			battle.ships[ship].failed = []
+			battle.ships[ship].air_lost = false
+		await settle()
+		var before: Array = places.call()
+		for ship: int in [CRUISER, FRIGATE]:
+			battle.ships[ship].failed = ["engines", "guns", "reactor", "air"]
+			battle.ships[ship].air_lost = true
+			battle.ships[ship].air_seconds = 299.0
+			battle.hud._refresh_card(ship)
+		await settle()
+		check(places.call() == before, "damage moves no cards at %d%%: %s %s"
+				% [100 * scale, before, places.call()])
+		check("guns out" in battle.hud._cards[CRUISER].condition.tooltip_text, "the tooltip has it all")
+	battle.settings.change(&"text_scale", 1.0)
+	battle.set_process(true)

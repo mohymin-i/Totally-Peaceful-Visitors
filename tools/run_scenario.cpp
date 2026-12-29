@@ -39,14 +39,20 @@ void run_one(const sim::Scenario& scenario, std::uint64_t seed) {
                                   "launches fighters toward",
                                   "recovers fighters",
                                   "loses a swarm",
-                                  "has ruined engines",
                                   "loses its shields",
-                                  "has its shields back"};
+                                  "has its shields back",
+                                  "can no longer use its",
+                                  "has repaired its",
+                                  "has only its vital crew left"};
       if (event.kind == sim::EventKind::kSalvo) continue;
       std::cout << std::setw(6) << static_cast<int>(battle.seconds()) << "s  "
                 << battle.ship(event.ship).name << ' '
                 << kNames[static_cast<std::size_t>(event.kind)];
       if (event.target != event.ship) std::cout << ' ' << battle.ship(event.target).name;
+      if (event.kind == sim::EventKind::kGaugeFailed ||
+          event.kind == sim::EventKind::kGaugeRestored) {
+        std::cout << ' ' << name(event.gauge);
+      }
       std::cout << '\n';
     }
   }
@@ -54,7 +60,12 @@ void run_one(const sim::Scenario& scenario, std::uint64_t seed) {
   for (const sim::Ship& ship : battle.ships()) {
     std::cout << ship.name << " (" << ship.ship_class.id << "): " << status_name(ship.status)
               << ", hull " << static_cast<int>(100.0 * ship.hull_fraction()) << "%, power "
-              << static_cast<int>(100.0 * ship.power_fraction()) << "%\n";
+              << static_cast<int>(100.0 * ship.power_fraction()) << '%';
+    for (const sim::Gauge gauge : sim::kGauges) {
+      std::cout << ", " << name(gauge) << ' '
+                << static_cast<int>(100.0 * ship.gauge_fraction(gauge)) << '%';
+    }
+    std::cout << '\n';
   }
   std::cout << "score " << battle.score() << "  seconds " << battle.seconds() << "  state "
             << std::hex << battle.state_hash() << '\n';
@@ -85,10 +96,18 @@ void run_many(const sim::Scenario& scenario, std::uint64_t first_seed, int count
   double score = 0.0;
   double seconds = 0.0;
   double longest = 0.0;
+  sim::PerGauge<int> failures;
+  int airless = 0;
   for (int i = 0; i < count; ++i) {
     sim::ScenarioRunner runner(scenario, sim::Random(first_seed + static_cast<std::uint64_t>(i)),
                                sim::PlayerControl::kAutomatic, tactic, enemy_rules);
-    while (!runner.finished()) runner.step();
+    while (!runner.finished()) {
+      runner.step();
+      for (const sim::Event& event : runner.battle().events()) {
+        if (event.kind == sim::EventKind::kGaugeFailed) ++failures[event.gauge];
+        if (event.kind == sim::EventKind::kAirLost) ++airless;
+      }
+    }
     const sim::Battle& battle = runner.battle();
     victories += battle.score() > 0.0 ? 1 : 0;
     objectives += battle.objective_met() ? 1 : 0;
@@ -105,7 +124,12 @@ void run_many(const sim::Scenario& scenario, std::uint64_t first_seed, int count
   std::cout << "battles " << count << "  victories " << victories << "  objectives " << objectives
             << "  unfinished " << unfinished << "  ships seized " << seized << "  own ships lost "
             << lost << "\nmean score " << score / count << "  mean minutes "
-            << seconds / count / 60.0 << "  longest " << longest / 60.0 << '\n';
+            << seconds / count / 60.0 << "  longest " << longest / 60.0
+            << "\nfailures per battle";
+  for (const sim::Gauge gauge : sim::kGauges) {
+    std::cout << "  " << name(gauge) << ' ' << static_cast<double>(failures[gauge]) / count;
+  }
+  std::cout << "  ships without air " << static_cast<double>(airless) / count << '\n';
 }
 
 }  // namespace

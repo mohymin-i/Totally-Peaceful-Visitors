@@ -9,6 +9,8 @@ const ZOOM_STEP := 1.15
 const TUTORIAL := "tutorial"
 ## Events that pause the battle if the player asks for that.
 const PAUSE_EVENTS: Array[String] = ["arrived", "disabled", "destroyed", "party_won", "party_lost"]
+## The same, but only for the player's own ships.
+const OWN_PAUSE_EVENTS: Array[String] = ["gauge_failed", "air_lost"]
 const PREDICTION_SECONDS := 300.0
 const PREDICTION_INTERVAL := 0.25
 ## Shorter right-drags count as a click.
@@ -193,7 +195,8 @@ func _process(delta: float) -> void:
 		for event: Dictionary in events:
 			map.show_event(event)
 			hud.log_event(event)
-			if settings.pause_on_events and event.kind in PAUSE_EVENTS:
+			if settings.pause_on_events and (event.kind in PAUSE_EVENTS
+					or (event.kind in OWN_PAUSE_EVENTS and not ships[event.ship].enemy)):
 				paused = true
 		if state.objective_status != objective_before and not state.finished:
 			hud.log_objective()
@@ -303,6 +306,23 @@ func launch(target: int) -> void:
 		return sim.launch_fighters(ship, target if target >= 0 else ship, launch_share))
 
 
+## Sets what the crews of the selected ships repair first. "" lets them decide.
+func order_repairs(gauge: String) -> void:
+	order(func(ship: int) -> String:
+		# Stations have no engines. Skipping them lets one order serve a mixed group.
+		return "" if gauge != "" and not ships[ship].gauges.has(gauge) else sim.set_repairs(ship, gauge))
+
+
+## Steps through what the selected ships can repair.
+func cycle_repairs() -> void:
+	if not _has_selection():
+		return
+	var choices: Array = [""] + ships[selected[0]].gauges.keys()
+	var next: String = choices[(choices.find(ships[selected[0]].repairs) + 1) % choices.size()]
+	order_repairs(next)
+	hud.announce("Repairs: %s" % ("the crew decides" if next == "" else "the %s first" % next))
+
+
 func toggle_pause() -> void:
 	if not hud.is_blocking():
 		paused = not paused
@@ -404,6 +424,8 @@ func _on_action(action: String, event: InputEvent) -> void:
 			launch(focus)
 		"recall":
 			order(func(ship: int) -> String: return sim.recall_fighters(ship))
+		"repairs":
+			cycle_repairs()
 		"set_course":
 			var hit := ship_at(pointer(event))
 			if hit >= 0 and ships[hit].enemy:

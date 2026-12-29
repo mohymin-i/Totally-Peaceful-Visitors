@@ -1,7 +1,10 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <vector>
+
+#include "sim/fleet/gauge.hpp"
 
 namespace sim {
 
@@ -17,6 +20,8 @@ struct Weapon {
   double accuracy = 0.0;
   double reload_seconds = 0.0;
   double power_per_shot = 0.0;
+  // How strongly its hits tend toward each gauge. See ConditionRules.
+  PerGauge<double> effects;
 };
 
 enum class Arc { kBow, kBroadside, kAll };
@@ -36,6 +41,8 @@ struct ShipClass {
   double cruise_speed = 0.0;
   double turn_rate = 0.0;
   double hull = 0.0;
+  // Damage each gauge can take. Stations have no engines to lose.
+  PerGauge<double> gauges;
   double power_capacity = 0.0;
   double reactor_output = 0.0;
   // Share of damage that shields absorb at an even power split, until they collapse.
@@ -46,7 +53,7 @@ struct ShipClass {
   double fighters = 0.0;
   // Enemy fighters shot down per second by anti-aircraft batteries.
   double anti_aircraft = 0.0;
-  // Everyone aboard. Counts toward points and nothing else.
+  // Everyone aboard.
   double population = 0.0;
   std::vector<Battery> batteries;
 
@@ -80,8 +87,34 @@ struct GunneryRules {
   double stern_damage = 0.0;
   // A disabled ship breaks up after taking this share of its full hull again.
   double wreck_hull_share = 0.0;
-  // Engines are lost after the stern takes this share of the ship's full hull in damage.
-  double engine_hull_share = 0.0;
+};
+
+// What happens to a ship as its gauges run down, and how they are repaired.
+struct ConditionRules {
+  // A hit damages the hull, and may damage one gauge by the same amount. The chance of each gauge
+  // is the weapon's effect on it times its exposure on the side that was struck, relative to the
+  // sum of them all and `untouched`, which stands for damaging nothing else.
+  double untouched = 0.0;
+  std::array<PerGauge<double>, 3> exposure;  // By HitSide.
+  // A gauge that reaches zero fails, and works again only once it is back to this share.
+  double restart_share = 0.0;
+  // Time to repair a whole gauge under fire. Crews at rest are this many times faster.
+  double repair_seconds = 0.0;
+  double repair_rest_multiplier = 0.0;
+  // Repairs during a battle never go beyond this share.
+  double repair_limit = 0.0;
+  // Share of repair speed left when the air is nearly gone.
+  double thin_air_repairs = 0.0;
+  // Shares of acceleration, and of speed and turn rate, left when the engines have nearly failed.
+  double weak_acceleration = 0.0;
+  double weak_agility = 0.0;
+  // Share of its output that a reactor still gives when it has nearly failed.
+  double weak_reactor = 0.0;
+  // How much longer guns take to reload when they have nearly failed.
+  double reload_penalty = 0.0;
+  // How long people live without air, and how long the vital crew then keeps the ship working.
+  double air_reserve_seconds = 0.0;
+  double vital_crew_seconds = 0.0;
 };
 
 struct PowerRules {
@@ -141,6 +174,8 @@ struct FighterRules {
   double guard_distance = 0.0;
   // Lowers the odds of being boarded while every fighter is aboard.
   double boarding_defense = 0.0;
+  // How strongly their attacks tend toward each gauge. They can reach every side.
+  PerGauge<double> effects;
 };
 
 struct ScoreRules {
@@ -212,6 +247,7 @@ struct Rules {
   double tick_seconds = 0.0;
   FlightRules flight;
   GunneryRules gunnery;
+  ConditionRules condition;
   PowerRules power;
   StanceRules stance;
   BoardingRules boarding;

@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,6 +62,20 @@ class Inspector {
       if (ship.power < 0.0 || ship.power > ship.ship_class.power_capacity) {
         return problem("power out of range");
       }
+      for (const sim::Gauge gauge : sim::kGauges) {
+        const double left = ship.gauges[gauge];
+        if (!(left >= 0.0 && left <= ship.ship_class.gauges[gauge])) {
+          return problem("gauge out of range");
+        }
+        if (ship.failed[gauge] &&
+            ship.gauge_fraction(gauge) >= battle.rules().condition.restart_share) {
+          return problem("a repaired gauge does not work");
+        }
+      }
+      if (ship.active() && ship.air_lost &&
+          ship.airless_seconds > battle.rules().condition.vital_crew_seconds) {
+        return problem("fights on without anyone alive");
+      }
       if (ship.shields_down && ship.power_fraction() > battle.rules().power.shield_restart_power) {
         return problem("shields stay down with enough power");
       }
@@ -100,7 +115,7 @@ sim::Command random_command(sim::Random& random) {
   const auto point = [&] {
     return sim::Vec2{random.uniform(-300.0, 300.0), random.uniform(-300.0, 300.0)};
   };
-  switch (pick(12.0)) {
+  switch (pick(13.0)) {
     case 0:
       return sim::SetCourse{ship, {point(), point()}, random.uniform(-4.0, 4.0)};
     case 1:
@@ -121,6 +136,8 @@ sim::Command random_command(sim::Random& random) {
       return sim::LaunchFighters{ship, target, random.uniform(-0.1, 1.1)};
     case 9:
       return sim::RecallFighters{ship};
+    case 10:
+      return sim::SetRepairs{ship, sim::kGauges[pick(sim::kGauges.size())]};
     default:
       return sim::HoldRange{ship, target, random.uniform(-5.0, 120.0)};
   }
@@ -174,7 +191,10 @@ TEST_CASE("random orders never reach an impossible state") {
   CHECK(launched > 20);
 }
 
-TEST_CASE("a fleet that rests worn ships beats an equal fleet that does not") {
+namespace {
+
+// Three cruisers on each side, facing each other in open space without an objective.
+sim::Scenario even_fight() {
   sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
   sim::ShipSetup cruiser = scenario.ships[0];
   cruiser.ship_class.boarding_craft = 0;
@@ -187,6 +207,54 @@ TEST_CASE("a fleet that rests worn ships beats an equal fleet that does not") {
       scenario.ships.push_back(cruiser);
     }
   }
+  return scenario;
+}
+
+bool fighting(const sim::Battle& battle, sim::Side side) {
+  return std::ranges::any_of(battle.ships(), [&](const sim::Ship& ship) {
+    return ship.side == side && ship.active();
+  });
+}
+
+}  // namespace
+
+TEST_CASE("the side that first loses a gauge can still win") {
+  // Otherwise the first good hit would decide every battle. The side that is losing already tends
+  // to be hurt first: it wins about 30% of these fights even if failures have no effect at all.
+  const sim::Scenario scenario = even_fight();
+  sim::CommanderRules rules = scenario.rules.commander;
+  rules.guard_radius = 1e6;  // Hunt everywhere.
+  constexpr int kBattles = 200;
+  int decided = 0;
+  int comebacks = 0;
+  for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
+    sim::Battle battle(scenario, sim::Random(seed));
+    sim::Commander left(sim::Side::kPlayer, sim::Plan::kGuard, rules);
+    sim::Commander right(sim::Side::kEnemy, sim::Plan::kGuard, rules);
+    std::optional<sim::Side> first_hurt;
+    while (fighting(battle, sim::Side::kPlayer) && fighting(battle, sim::Side::kEnemy) &&
+           battle.seconds() < 2400.0) {
+      left.update(battle);
+      right.update(battle);
+      battle.step();
+      for (const sim::Event& event : battle.events()) {
+        if (event.kind == sim::EventKind::kGaugeFailed && !first_hurt) {
+          first_hurt = battle.ship(event.ship).side;
+        }
+      }
+    }
+    const bool player_left = fighting(battle, sim::Side::kPlayer);
+    if (!first_hurt || player_left == fighting(battle, sim::Side::kEnemy)) continue;
+    ++decided;
+    comebacks += (*first_hurt == sim::Side::kPlayer) == player_left ? 1 : 0;
+  }
+  CAPTURE(decided, comebacks);
+  CHECK(decided > kBattles / 2);
+  CHECK(comebacks >= decided * 20 / 100);
+}
+
+TEST_CASE("a fleet that rests worn ships beats an equal fleet that does not") {
+  const sim::Scenario scenario = even_fight();
   sim::CommanderRules resting = scenario.rules.commander;
   resting.guard_radius = 1e6;  // Hunt everywhere.
   sim::CommanderRules stubborn = resting;
@@ -201,18 +269,13 @@ TEST_CASE("a fleet that rests worn ships beats an equal fleet that does not") {
     sim::Battle battle(scenario, sim::Random(static_cast<std::uint64_t>(i) + 1));
     sim::Commander left(sim::Side::kPlayer, sim::Plan::kGuard, rules_of(sim::Side::kPlayer));
     sim::Commander right(sim::Side::kEnemy, sim::Plan::kGuard, rules_of(sim::Side::kEnemy));
-    const auto fighting = [&](sim::Side side) {
-      return std::ranges::any_of(battle.ships(), [&](const sim::Ship& ship) {
-        return ship.side == side && ship.active();
-      });
-    };
-    while (fighting(sim::Side::kPlayer) && fighting(sim::Side::kEnemy) &&
+    while (fighting(battle, sim::Side::kPlayer) && fighting(battle, sim::Side::kEnemy) &&
            battle.seconds() < 2400.0) {
       left.update(battle);
       right.update(battle);
       battle.step();
     }
-    if (fighting(rester)) ++wins;
+    if (fighting(battle, rester)) ++wins;
   }
   CHECK(wins >= 58);
 }
@@ -317,7 +380,7 @@ namespace {
 // The enemy keeps its ships and rules at every level, so only better play can make it harder.
 void check_difficulties(const char* scenario_name) {
   const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, scenario_name);
-  constexpr int kBattles = 30;
+  constexpr int kBattles = 80;
   // More, because a limit on rare wins needs a larger sample than an average score.
   constexpr int kHardestBattles = 100;
   std::vector<double> scores;

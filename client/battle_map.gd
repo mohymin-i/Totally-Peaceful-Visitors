@@ -388,11 +388,26 @@ func _draw_ship(index: int) -> void:
 	if working:
 		_bar(below, ship.hull, color)
 		_bar(below + Vector2(0, 6), ship.power, _color(&"text"))
-		_label(below + Vector2(0, 23), ("◆ " if ship.enemy else "") + ship.name, _color(&"text"), 12)
-		if ship.in_crossfire:
-			_label(below + Vector2(0, 38), "CROSSFIRE", _color(&"warning"), 12)
+		_label(below + Vector2(0, 23), ("◆ " if ship.enemy else "") + ship.name, _color(&"text"), 12,
+				_alert(ship))
 	else:
 		_label(below + Vector2(0, 8), "%s: %s" % [ship.name, ship.status.to_upper()], _color(&"dim"), 12)
+
+
+## The most urgent problem of a working ship, or "". Only one, because the map gets crowded.
+func _alert(ship: Dictionary) -> String:
+	var seconds := maxi(0, ceili(ship.air_seconds))
+	if ship.air_lost:
+		return "VITAL CREW ONLY %d:%02d" % [seconds / 60, seconds % 60]
+	if "air" in ship.failed:
+		return "NO AIR %d:%02d" % [seconds / 60, seconds % 60]
+	if "engines" in ship.failed:
+		return "ADRIFT"
+	if "reactor" in ship.failed:
+		return "NO REACTOR"
+	if "guns" in ship.failed:
+		return "NO GUNS"
+	return "CROSSFIRE" if ship.in_crossfire else ""
 
 
 func _bar(middle: Vector2, share: float, color: Color) -> void:
@@ -408,8 +423,10 @@ func _dashed_circle(middle: Vector2, radius: float, color: Color, dashes: int) -
 		draw_arc(middle, radius, start, start + TAU / dashes * 0.55, 6, color, 1.2, true)
 
 
-func _label(at: Vector2, text: String, color: Color, size: int) -> void:
-	_labels.append({at = at, text = text, color = color,
+## `alert` goes on a second line. It is part of the label, or in a crowd it could end up under the
+## name of another ship.
+func _label(at: Vector2, text: String, color: Color, size: int, alert := "") -> void:
+	_labels.append({at = at, text = text, color = color, alert = alert,
 			size = roundi(maxi(14, size) * battle.settings.text_scale)})
 
 
@@ -419,21 +436,24 @@ func _draw_labels() -> void:
 	var wanted: Array[Rect2] = []
 	for label in _labels:
 		var area := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size)
+		if label.alert != "":
+			var second := font.get_string_size(label.alert, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size)
+			area = Vector2(maxf(area.x, second.x), area.y + second.y)
 		wanted.append(beside(Rect2(label.at - Vector2(area.x / 2.0, font.get_ascent(label.size)), area),
 				battle.hud.side_panels()))
 	var placed := separate(wanted)
 	for i in _labels.size():
 		var label := _labels[i]
-		if absf(placed[i].position.y - wanted[i].position.y) > 1.5 * wanted[i].size.y:
+		if absf(placed[i].position.y - wanted[i].position.y) > 1.5 * font.get_height(label.size):
 			# Far from what it names, so show where it belongs.
 			draw_line(wanted[i].get_center(), placed[i].get_center(), Color(label.color, 0.6), 1.0, true)
 	for i in _labels.size():
 		var label := _labels[i]
 		var start := placed[i].position + Vector2(0, font.get_ascent(label.size))
-		# A dark edge keeps names readable over ships, planets and gunfire.
-		draw_string_outline(font, start, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size, 5,
-				_color(&"space"))
-		draw_string(font, start, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size, label.color)
+		_draw_line_of(label, label.text, label.color, start, placed[i].size.x)
+		if label.alert != "":
+			_draw_line_of(label, label.alert, _color(&"warning"),
+					start + Vector2(0, font.get_height(label.size)), placed[i].size.x)
 	_labels.clear()
 
 
@@ -457,6 +477,13 @@ static func separate(wanted: Array[Rect2]) -> Array[Rect2]:
 				best_shift = absf(shift)
 		placed.append(best)
 	return placed
+
+
+## One centered line of a label. A dark edge keeps it readable over ships, planets and gunfire.
+func _draw_line_of(label: Dictionary, text: String, color: Color, start: Vector2, width: float) -> void:
+	var font := ThemeDB.fallback_font
+	draw_string_outline(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, width, label.size, 5, _color(&"space"))
+	draw_string(font, start, text, HORIZONTAL_ALIGNMENT_CENTER, width, label.size, color)
 
 
 ## Moves a label sideways out from under a panel that covers part of it. The name of a ship that is

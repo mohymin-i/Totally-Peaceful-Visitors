@@ -41,7 +41,8 @@ double current_points(const Ship& ship, double fighters_out, const PointsRules& 
   const bool working = ship.status == ShipStatus::kActive ||
                        ship.status == ShipStatus::kNotArrived ||
                        ship.status == ShipStatus::kDeparted;
-  if (!working) return 0.0;
+  // A ship without air is lost, even while its vital crew fights on.
+  if (!working || ship.air_lost) return 0.0;
   return points(ship.ship_class, std::clamp(ship.hull_fraction(), 0.0, 1.0),
                 ship.fighters + fighters_out, ship.boarding_craft, rules);
 }

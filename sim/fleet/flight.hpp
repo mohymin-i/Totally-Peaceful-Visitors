@@ -17,7 +17,7 @@ struct Flyer {
   double max_acceleration = 0.0;
   double cruise_speed = 0.0;
 };
-Flyer flyer(const Ship& ship);
+Flyer flyer(const Ship& ship, const ConditionRules& rules);
 
 // The flight computer. Each function returns the engine acceleration for this tick, before the
 // limit set by the engines.

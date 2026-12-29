@@ -7,6 +7,7 @@
 
 #include "sim/core/random.hpp"
 #include "sim/fleet/command.hpp"
+#include "sim/fleet/flight.hpp"
 #include "sim/fleet/scenario.hpp"
 #include "sim/fleet/ship.hpp"
 
@@ -45,9 +46,11 @@ enum class EventKind {
   kFightersLaunched,
   kFightersLanded,
   kFightersLost,
-  kEnginesLost,
   kShieldsDown,
   kShieldsRestored,
+  kGaugeFailed,
+  kGaugeRestored,
+  kAirLost,
 };
 
 struct Event {
@@ -57,6 +60,8 @@ struct Event {
   // For salvos only.
   bool powered = false;
   int hits = 0;
+  // For gauges that failed or work again.
+  Gauge gauge = Gauge::kEngines;
 };
 
 class Battle {
@@ -91,7 +96,8 @@ class Battle {
   // Share of a side's points lost so far, counting damage and ships still to arrive.
   double points_lost(Side side) const;
 
-  // Whether no player ship is working or got away. Stations do not count.
+  // Whether no player ship is working or got away. Stations do not count, and neither do ships that
+  // have lost their air.
   bool fleet_lost() const;
   // Whether a target was taken and held, but at the cost of the whole fleet. It is then only worth
   // something if the enemy is too weak to take it back.
@@ -146,11 +152,13 @@ class Battle {
   CommandResult apply(const SendBoardingParty& command);
   CommandResult apply(const LaunchFighters& command);
   CommandResult apply(const RecallFighters& command);
+  CommandResult apply(const SetRepairs& command);
   CommandResult check_ship(ShipId ship) const;
   CommandResult check_maneuver(ShipId ship) const;
 
   void bring_in_arrivals();
   void move_ships();
+  Flyer flyer_of(const Ship& ship) const;
   OrbitOrder orbit_here(const Ship& ship, double radius) const;
   Vec2 engine_acceleration(Ship& ship) const;
   Vec2 fly_by_stance(Ship& ship) const;
@@ -160,7 +168,13 @@ class Battle {
   void update_power();
   void fire_guns();
   std::optional<ShipId> pick_target(const Ship& shooter, const Battery& battery) const;
-  void damage(ShipId id, double amount, bool through_stern);
+  // `weights` say what a hit tends to damage besides the hull. See hit_weights().
+  void damage(ShipId id, double amount, const PerGauge<double>& weights);
+  void drain(Ship& ship, Gauge gauge, double amount);
+  void disable(Ship& ship);
+  void update_condition();
+  void repair(Ship& ship);
+  void use_up_air(Ship& ship);
   // Makes every crew stop aiming at a ship.
   void release_target(ShipId id);
   void seize(Ship& ship);
@@ -171,6 +185,8 @@ class Battle {
   void steer_swarm(Swarm& swarm) const;
   void fight_with_swarms();
   void update_objective();
+  // Whether the target has lost its air, so that it cannot be saved.
+  bool target_doomed() const;
   bool any_near_target(Side side) const;
   double value_lost(Side side) const;
   ShipId id_of(const Ship& ship) const;

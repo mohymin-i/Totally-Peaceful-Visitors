@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/fleet/condition.hpp"
+
 namespace sim {
 namespace {
 
@@ -73,8 +75,9 @@ double override_strength(double speed, double max_speed) {
 
 }  // namespace
 
-Flyer flyer(const Ship& ship) {
-  return {ship.motion, ship.ship_class.max_acceleration, ship.ship_class.cruise_speed};
+Flyer flyer(const Ship& ship, const ConditionRules& rules) {
+  return {ship.motion, ship.ship_class.max_acceleration * acceleration_left(ship, rules),
+          ship.ship_class.cruise_speed * agility_left(ship, rules)};
 }
 
 Vec2 safe_goal(Vec2 goal, std::span<const Body> bodies, const FlightRules& rules) {

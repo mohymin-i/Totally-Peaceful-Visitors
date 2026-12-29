@@ -41,11 +41,12 @@ From the accessibility audit of 2026-12-26 unless noted.
 
 ## Balance
 
-- **Easy and Relaxed** are close in most battles: the automatic player wins 97 of 100 against 91 in `supply_station`. (2026-12-27, from measurements)
-- **Normal is uneven between battles,** from 37 wins of 100 in `demolition` to 89 in `house_guests`. Decide whether that is intended. (2026-12-27, from measurements)
+- **Easy and Relaxed** are close in most battles: the automatic player wins 99 of 100 against 90 in `supply_station`. (2026-12-27, measured again 2026-12-29)
+- **Normal is uneven between battles,** from 30 wins of 100 in `demolition` to 93 in `house_guests`. Decide whether that is intended. (2026-12-27, measured again 2026-12-29)
 - **Quiet time.** The first major event comes after 3 to 4 minutes, and the fleet needs about 6 more to get home in `supply_station`. Fleets could start closer, or a decided battle could end early. (2026-12-27, from measurements)
 - **Almost impossible against experts.** An automatic player that copies the enemy's long-range tactics won about 15% in tuning runs, before shields collapsed. Human playtests will show whether the level deserves its name. (2026-12-26, from measurements)
 
 ## Turned down
 
-Nothing yet.
+- **Towing a ship without engines** away from a planet. Only its own repair crews can save it, so losing the engines stays dangerous. (2026-12-29, from planning ship condition)
+- **Fear as a rival path to mercy,** with its own rewards for a cruel reputation. Cruelty pays at first and harms lastingly, so mercy is the better choice in the long term. (2026-12-29, from planning surrender)

@@ -13,6 +13,10 @@ bool Battle::target_taken() const {
   return status == ShipStatus::kDisabled || status == ShipStatus::kSeized;
 }
 
+bool Battle::target_doomed() const {
+  return objective_target() && ships_[objective_target()->index].air_lost;
+}
+
 bool Battle::any_near_target(Side side) const {
   const Vec2 target = ships_[objective_->target->index].motion.position;
   return std::ranges::any_of(ships_, [&](const Ship& ship) {
@@ -35,7 +39,7 @@ void Battle::update_objective() {
     secured_ = held_seconds_ >= objective_->hold_seconds;
   } else if (objective_->kind == ObjectiveKind::kProtect) {
     const ShipStatus status = ships_[objective_->target->index].status;
-    secured_ = seconds() >= objective_->until_seconds &&
+    secured_ = seconds() >= objective_->until_seconds && !target_doomed() &&
                (status == ShipStatus::kActive || status == ShipStatus::kDeparted);
   }
 }
@@ -53,8 +57,9 @@ ObjectiveStatus Battle::objective_status() const {
       return met_if(target_is(ShipStatus::kDestroyed) || target_is(ShipStatus::kSeized));
     case ObjectiveKind::kProtect:
       if (secured_) return ObjectiveStatus::kMet;
-      return target_is(ShipStatus::kDestroyed) || target_taken() ? ObjectiveStatus::kFailed
-                                                                 : ObjectiveStatus::kPending;
+      return target_is(ShipStatus::kDestroyed) || target_taken() || target_doomed()
+                 ? ObjectiveStatus::kFailed
+                 : ObjectiveStatus::kPending;
     case ObjectiveKind::kDefeat:
       return met_if(std::ranges::none_of(ships_, [](const Ship& ship) {
         return ship.side == Side::kEnemy &&
