@@ -60,6 +60,12 @@ class BattleSim : public godot::RefCounted {
   godot::String set_repairs(int64_t ship, const godot::String& gauge);
   // Turns part of the crew into defenders.
   godot::String arm_crew(int64_t ship);
+  // Gives up for good. There is no way back.
+  godot::String surrender(int64_t ship);
+  // Sends the defenders against a mutiny.
+  godot::String quell_mutiny(int64_t ship);
+  // Whether the ship spares enemies that have surrendered.
+  godot::String set_quarter(int64_t ship, bool give);
 
  protected:
   static void _bind_methods();

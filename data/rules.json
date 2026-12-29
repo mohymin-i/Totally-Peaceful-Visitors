@@ -56,10 +56,10 @@
     "arm_crew_left": 0.4,
     "weak_aim": 0.8,
     "morale": {
-      "casualties": 140,
-      "shields_down": 15,
+      "casualties": 160,
+      "shields_down": 30,
       "crossfire_per_second": 0.3,
-      "friend_lost": 20,
+      "friend_lost": 15,
       "enemy_beaten": 10,
       "news_distance": 150,
       "rest_per_second": 0.2,
@@ -67,6 +67,24 @@
       "company_distance": 80,
       "rally_share": 0.15
     }
+  },
+  "surrender": {
+    "warning_seconds": 30,
+    "peace_seconds": 5,
+    "mutiny_seconds": 30,
+    "despised_below": -50,
+    "early_share": 0.25,
+    "defiance": 0.5,
+    "mutineer_strength": 0.4,
+    "max_quell_odds": 0.95,
+    "quell_crew_lost": 0.1,
+    "quell_defenders_lost": 0.2,
+    "quelled_morale": 0.4,
+    "lost_for_good": 0.15,
+    "defects": 0.1,
+    "refused_opinion": 30,
+    "spared_opinion": 10,
+    "neutral": { "quarter": 0.6, "custody": 0.5 }
   },
   "power": {
     "max_absorption": 0.95,

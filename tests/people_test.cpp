@@ -1,5 +1,6 @@
 // The crew, defenders and morale of a ship: what costs them, what follows, and how they recover.
 
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -181,6 +182,11 @@ TEST_CASE("arming crew trades hands for defenders, until too few are left") {
   CHECK(target.gauge_fraction(Gauge::kDefenders) == Approx(armed / target.ship_class.defenders));
   CHECK_FALSE(target.failed[Gauge::kDefenders]);
   CHECK(target.gauges[Gauge::kMorale] == morale);  // Nobody died.
+  sim::Battle next = battle;
+  next.step();
+  CHECK(std::ranges::any_of(next.events(), [](const sim::Event& event) {
+    return event.kind == EventKind::kGaugeRestored && event.gauge == Gauge::kDefenders;
+  }));
 
   CommandResult result = CommandResult::kAccepted;
   while (result == CommandResult::kAccepted) result = battle.submit(sim::ArmCrew{kTarget});

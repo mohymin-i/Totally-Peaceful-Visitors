@@ -77,6 +77,17 @@ auto read_file(const std::filesystem::path& path, Read read) {
   }
 }
 
+// From -100, the worst, to 100.
+double opinion(const Json& json, const char* key) {
+  const double value = json.at(key).get<double>();
+  require(value >= -100.0 && value <= 100.0, std::string(key) + " must be from -100 to 100");
+  return value;
+}
+
+Humaneness read_humaneness(const Json& json) {
+  return {share(json, "quarter"), share(json, "custody")};
+}
+
 CommanderRules read_commander(const Json& json) {
   CommanderRules rules;
   rules.decision_seconds = positive(json, "decision_seconds");
@@ -174,6 +185,26 @@ Rules read_rules(const Json& json) {
   rules.people.rally_share = share(morale, "rally_share");
   require(rules.people.vital_crew_share > 0.0, "vital_crew_share must be positive");
   require(rules.people.arm_crew_left > 0.0, "arm_crew_left must be positive");
+
+  const Json& surrender = json.at("surrender");
+  rules.surrender.warning_seconds = positive(surrender, "warning_seconds");
+  rules.surrender.peace_seconds = positive(surrender, "peace_seconds");
+  rules.surrender.mutiny_seconds = positive(surrender, "mutiny_seconds");
+  rules.surrender.despised_below = opinion(surrender, "despised_below");
+  rules.surrender.early_share = share(surrender, "early_share");
+  rules.surrender.defiance = share(surrender, "defiance");
+  rules.surrender.mutineer_strength = positive(surrender, "mutineer_strength");
+  rules.surrender.max_quell_odds = share(surrender, "max_quell_odds");
+  rules.surrender.quell_crew_lost = share(surrender, "quell_crew_lost");
+  rules.surrender.quell_defenders_lost = share(surrender, "quell_defenders_lost");
+  rules.surrender.quelled_morale = share(surrender, "quelled_morale");
+  rules.surrender.lost_for_good = share(surrender, "lost_for_good");
+  rules.surrender.defects = share(surrender, "defects");
+  require(rules.surrender.lost_for_good + rules.surrender.defects <= 1.0,
+          "lost_for_good and defects add up to more than 1");
+  rules.surrender.refused_opinion = not_negative(surrender, "refused_opinion");
+  rules.surrender.spared_opinion = not_negative(surrender, "spared_opinion");
+  rules.surrender.neutral = read_humaneness(surrender.at("neutral"));
 
   const Json& power = json.at("power");
   rules.power.max_absorption = share(power, "max_absorption");
@@ -434,6 +465,12 @@ Scenario read_scenario(const Json& json, const Rules& rules,
     }
     check_start(setup, scenario);
     scenario.ships.push_back(setup);
+  }
+  scenario.standing.enemy = rules.surrender.neutral;
+  if (json.contains("standing")) {
+    const Json& standing = json.at("standing");
+    scenario.standing = {opinion(standing, "opinion"), opinion(standing, "reputation"),
+                         read_humaneness(standing.at("enemy"))};
   }
   if (json.contains("objective")) {
     scenario.objective = read_objective(json.at("objective"), scenario.ships);

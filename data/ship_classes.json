@@ -55,10 +55,10 @@
     "max_acceleration": 0,
     "cruise_speed": 0,
     "turn_degrees_per_second": 0,
-    "hull": 600,
+    "hull": 720,
     "gauges": {
       "engines": 0, "guns": 110, "reactor": 72, "air": 90,
-      "crew": 170, "defenders": 50, "morale": 120
+      "crew": 170, "defenders": 50, "morale": 200
     },
     "power_capacity": 450,
     "reactor_output": 1,

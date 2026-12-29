@@ -39,11 +39,17 @@ From the accessibility audit of 2026-12-26 unless noted.
 - **Warn before abandoning a party.** Ordering a ship away while its party is aboard loses the party without a warning. (2026-12-28, from a review)
 - **Explain the score.** It starts at -50 because the objective is not met yet, which can look like losing. (2026-12-28, from screenshots)
 
+## Battles
+
+- **Ships that change sides fight for them.** A ship lost to a mutiny can go over to the enemy, but it only counts as seized. It could turn its guns on the player in the same battle. (2026-12-29, from building surrender)
+- **Ask an enemy to surrender.** The player can only wait for a crew to give up. A demand could shorten the warning for a ship that is badly outmatched. (2026-12-29, from building surrender)
+
 ## Balance
 
-- **Hard is easier than it was** before ships had gauges: 48 wins of 100 instead of 31 in `supply_station`, and 23 instead of 9 in `demolition`. Decide after playing whether Hard should bite more. (2026-12-29, from measurements)
-- **Easy and Relaxed** are close in most battles: the automatic player wins 100 of 100 against 93 in `supply_station`. (2026-12-27, measured again 2026-12-29)
-- **Normal is uneven between battles,** from 40 wins of 100 in `stern_letter` to 95 in `house_guests`. Decide whether that is intended. (2026-12-27, measured again 2026-12-29)
+- **Hard is easier than it was** before ships had gauges: 57 wins of 100 instead of 31 in `supply_station`, and 27 instead of 9 in `demolition`. Decide after playing whether Hard should bite more. (2026-12-29, from measurements)
+- **Easy and Relaxed** are close in most battles: the automatic player wins 100 of 100 against 94 in `supply_station`. (2026-12-27, measured again 2026-12-29)
+- **Normal is uneven between battles,** from about 36 wins of 100 in `demolition` to about 90 in `house_guests`. Decide whether that is intended. (2026-12-27, measured again 2026-12-29)
+- **Resting matters less than it did.** Fleets that never rest worn ships win about 65 of 100 in `supply_station` instead of 47, against 88 for those that do, because battered enemies now surrender. (2026-12-29, from measurements)
 - **Quiet time.** The first major event comes after 3 to 4 minutes, and the fleet needs about 6 more to get home in `supply_station`. Fleets could start closer, or a decided battle could end early. (2026-12-27, from measurements)
 - **Almost impossible against experts.** An automatic player that copies the enemy's long-range tactics won about 15% in tuning runs, before shields collapsed. Human playtests will show whether the level deserves its name. (2026-12-26, from measurements)
 

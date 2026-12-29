@@ -5,6 +5,7 @@
 
 #include "sim/fleet/battle.hpp"
 #include "sim/fleet/condition.hpp"
+#include "sim/fleet/surrender.hpp"
 
 namespace sim {
 
@@ -22,6 +23,9 @@ CommandResult Battle::apply(const SetRepairs& command) {
 
 void Battle::drain(Ship& ship, Gauge gauge, double amount) {
   if (ship.ship_class.gauges[gauge] <= 0.0) return;
+  if (gauge == Gauge::kMorale) {
+    amount *= morale_loss_factor(ship.side, standing_, rules_.surrender);
+  }
   const double lost = std::min(ship.gauges[gauge], amount);
   ship.gauges[gauge] -= lost;
   if (gauge == Gauge::kCrew) {
@@ -52,10 +56,13 @@ void Battle::restore(Ship& ship, Gauge gauge, double amount, double limit) {
 void Battle::update_condition() {
   for (Ship& ship : ships_) {
     if (!ship.active()) continue;
-    repair(ship);
-    recruit(ship);
-    update_morale(ship);
+    if (ship.unrest != Unrest::kMutiny) {  // Nobody works while they fight each other.
+      repair(ship);
+      recruit(ship);
+      update_morale(ship);
+    }
     use_up_air(ship);
+    if (ship.active()) update_unrest(ship);
   }
 }
 

@@ -399,6 +399,9 @@ func _alert(ship: Dictionary) -> String:
 	var seconds := maxi(0, ceili(ship.air_seconds))
 	if ship.air_lost:
 		return "VITAL CREW ONLY %d:%02d" % [seconds / 60, seconds % 60]
+	if ship.unrest != "none":
+		var left := maxi(0, ceili(ship.unrest_seconds))
+		return "%s %d:%02d" % [battle.hud.unrest_text(ship).to_upper(), left / 60, left % 60]
 	if "air" in ship.failed:
 		return "NO AIR %d:%02d" % [seconds / 60, seconds % 60]
 	if "engines" in ship.failed:

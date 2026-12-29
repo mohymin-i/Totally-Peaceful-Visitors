@@ -4,6 +4,7 @@
 
 #include "sim/fleet/battle.hpp"
 #include "sim/fleet/condition.hpp"
+#include "sim/fleet/surrender.hpp"
 
 namespace sim {
 namespace {
@@ -68,12 +69,16 @@ void Battle::spread_news(const Ship& lost) {
   }
 }
 
-void Battle::take_losses(Ship& target, std::optional<Gauge> sabotaged) {
+void Battle::take_losses(const Ship& attacker, Ship& target, std::optional<Gauge> sabotaged) {
   const BoardingRules& rules = rules_.boarding;
+  // The rules are for boarders who take half of a crew alive. Ruthless ones kill up to twice as
+  // many people.
+  const double ruthlessness = 2.0 * (1.0 - custody(attacker, standing_, rules_.surrender));
   const PerGauge<double>& totals = target.ship_class.gauges;
-  drain(target, Gauge::kDefenders, rules.defenders_killed * totals[Gauge::kDefenders]);
+  drain(target, Gauge::kDefenders,
+        ruthlessness * rules.defenders_killed * totals[Gauge::kDefenders]);
   if (sabotaged) drain(target, *sabotaged, rules.sabotage * totals[*sabotaged]);
-  drain(target, Gauge::kCrew, rules.crew_killed * totals[Gauge::kCrew]);
+  drain(target, Gauge::kCrew, ruthlessness * rules.crew_killed * totals[Gauge::kCrew]);
 }
 
 }  // namespace sim

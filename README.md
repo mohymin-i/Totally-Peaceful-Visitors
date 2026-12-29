@@ -4,7 +4,7 @@
 
 A single-player-first sci-fi war game about fleet battles among the failed descendants of a better age. Boarding actions are a smaller game inside those battles.
 
-**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Surrender comes next.
+**Status:** Milestone 1, one fleet battle, is playable with placeholder art. The campaign comes next.
 
 ## Build and test
 
@@ -21,7 +21,7 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | Tests | What they check |
 |---|---|
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
-| `battle`, `condition`, `fighter`, `objective`, `people`, `scenario` | Each battle rule, and errors in data files |
+| `battle`, `condition`, `fighter`, `objective`, `people`, `scenario`, `surrender` | Each battle rule, and errors in data files |
 | `regression` | Bugs that were fixed and must not return |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
@@ -40,7 +40,7 @@ Add a number to run that many battles with the AI on both sides and see a summar
 ./build/run_scenario data supply_station 1 300
 ```
 
-The summary ends with how often each gauge aboard fails in a battle, from engines to morale.
+The summary ends with how often each gauge aboard fails in a battle, from engines to morale, and how many crews waver and surrender.
 
 Add a tactic to change how the player's side fights: `standard`, `no_rotation`, `brawl` or `rush`. Comparing them shows whether good tactics beat brute force:
 
@@ -58,11 +58,11 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 
 | Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
 |---|---|---|---|---|---|
-| `supply_station` | 100 | 93 | 86 | 48 | 0 |
-| `demolition` | 98 | 88 | 44 | 23 | 0 |
-| `house_guests` | 92 | 95 | 95 | 56 | 13 |
-| `scheduling_conflict` | 100 | 99 | 85 | 63 | 4 |
-| `stern_letter` | 79 | 68 | 40 | 15 | 7 |
+| `supply_station` | 100 | 94 | 88 | 57 | 0 |
+| `demolition` | 97 | 83 | 31 | 27 | 0 |
+| `house_guests` | 93 | 90 | 94 | 55 | 12 |
+| `scheduling_conflict` | 99 | 100 | 87 | 59 | 5 |
+| `stern_letter` | 77 | 71 | 40 | 14 | 8 |
 
 People will do better or worse than the AI, so treat these as a comparison between levels.
 
@@ -86,7 +86,7 @@ The game opens on a menu:
 - **Challenges** are separate battles with no story, at any of five difficulties.
 - **Settings** covers text size, contrast, motion and controls.
 
-To add a challenge, add a file with an objective to `data/scenarios/`. Its `goal` is the line shown in the list, and `menu_order` its place there. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
+To add a challenge, add a file with an objective to `data/scenarios/`. Its `goal` is the line shown in the list, and `menu_order` its place there. An optional `standing` sets what the enemy and the other factions think of the player, which decides who surrenders, who shows mercy and whether crews mutiny. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
 
 ## Accessibility
 

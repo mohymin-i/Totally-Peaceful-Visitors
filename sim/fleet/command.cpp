@@ -18,6 +18,10 @@ const char* describe(CommandResult result) {
       return "Its defenders are at full strength";
     case CommandResult::kNoCrewToSpare:
       return "It has no crew to spare";
+    case CommandResult::kNoMutiny:
+      return "There is no mutiny aboard";
+    case CommandResult::kHasSurrendered:
+      return "It has surrendered. Refuse quarter first to fire on it";
     case CommandResult::kInvalidValue:
       return "Order makes no sense";
     case CommandResult::kInvalidTarget:

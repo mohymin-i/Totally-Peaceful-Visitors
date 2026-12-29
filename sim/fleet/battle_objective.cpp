@@ -10,7 +10,8 @@ namespace sim {
 bool Battle::target_taken() const {
   if (!objective_target()) return false;
   const ShipStatus status = ships_[objective_target()->index].status;
-  return status == ShipStatus::kDisabled || status == ShipStatus::kSeized;
+  return status == ShipStatus::kDisabled || status == ShipStatus::kSeized ||
+         status == ShipStatus::kSurrendered || status == ShipStatus::kMutinied;
 }
 
 bool Battle::target_doomed() const {

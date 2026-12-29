@@ -17,8 +17,8 @@
 namespace {
 
 const char* status_name(sim::ShipStatus status) {
-  constexpr std::array kNames{"not arrived", "active", "disabled",
-                              "destroyed",   "seized", "departed"};
+  constexpr std::array kNames{"not arrived", "active",   "disabled",    "destroyed",
+                              "seized",      "departed", "surrendered", "mutinied"};
   return kNames[static_cast<std::size_t>(status)];
 }
 
@@ -43,7 +43,15 @@ void run_one(const sim::Scenario& scenario, std::uint64_t seed) {
                                   "has its shields back",
                                   "can no longer use its",
                                   "has repaired its",
-                                  "has only its vital crew left"};
+                                  "has only its vital crew left",
+                                  "wavers",
+                                  "is steady again",
+                                  "surrenders",
+                                  "mutinies",
+                                  "puts down its mutiny",
+                                  "is lost to its mutiny",
+                                  "fires on the surrendered",
+                                  "loses its prize to scuttling,"};
       if (event.kind == sim::EventKind::kSalvo) continue;
       std::cout << std::setw(6) << static_cast<int>(battle.seconds()) << "s  "
                 << battle.ship(event.ship).name << ' '
@@ -98,6 +106,8 @@ void run_many(const sim::Scenario& scenario, std::uint64_t first_seed, int count
   double longest = 0.0;
   sim::PerGauge<int> failures;
   int airless = 0;
+  int wavering = 0;
+  int surrendered = 0;
   for (int i = 0; i < count; ++i) {
     sim::ScenarioRunner runner(scenario, sim::Random(first_seed + static_cast<std::uint64_t>(i)),
                                sim::PlayerControl::kAutomatic, tactic, enemy_rules);
@@ -106,6 +116,8 @@ void run_many(const sim::Scenario& scenario, std::uint64_t first_seed, int count
       for (const sim::Event& event : runner.battle().events()) {
         if (event.kind == sim::EventKind::kGaugeFailed) ++failures[*event.gauge];
         if (event.kind == sim::EventKind::kAirLost) ++airless;
+        if (event.kind == sim::EventKind::kWavering) ++wavering;
+        if (event.kind == sim::EventKind::kSurrendered) ++surrendered;
       }
     }
     const sim::Battle& battle = runner.battle();
@@ -129,7 +141,9 @@ void run_many(const sim::Scenario& scenario, std::uint64_t first_seed, int count
   for (const sim::Gauge gauge : sim::kGauges) {
     std::cout << "  " << name(gauge) << ' ' << static_cast<double>(failures[gauge]) / count;
   }
-  std::cout << "  ships without air " << static_cast<double>(airless) / count << '\n';
+  std::cout << "  ships without air " << static_cast<double>(airless) / count
+            << "\ncrews wavering per battle " << static_cast<double>(wavering) / count
+            << "  surrendering " << static_cast<double>(surrendered) / count << '\n';
 }
 
 }  // namespace

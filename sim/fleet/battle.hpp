@@ -51,6 +51,14 @@ enum class EventKind {
   kGaugeFailed,
   kGaugeRestored,
   kAirLost,
+  kWavering,  // Morale is broken, and the crew will soon give up.
+  kSteadied,
+  kSurrendered,
+  kMutiny,
+  kMutinyQuelled,
+  kMutinyLost,      // The status of the ship tells how it ended.
+  kQuarterRefused,  // A ship attacked one that had surrendered.
+  kScuttled,        // Boarders won, but the crew destroyed its own ship.
 };
 
 struct Event {
@@ -69,7 +77,8 @@ class Battle {
   // Takes its own copy of the generator, so the battle can be copied to look ahead.
   Battle(const Scenario& scenario, Random random);
 
-  // The only way to act on the battle. A rejected command changes nothing.
+  // The only way to act on the battle. A rejected command changes nothing. The next step reports
+  // what an accepted one caused.
   CommandResult submit(const Command& command);
 
   // Advances the battle by one fixed timestep.
@@ -126,6 +135,8 @@ class Battle {
   std::optional<ShipId> objective_target() const {
     return objective_ ? objective_->target : std::nullopt;
   }
+  // What the enemy thinks of the player can change during the battle.
+  const Standing& standing() const { return standing_; }
   std::span<const Ship> ships() const { return ships_; }
   const Ship& ship(ShipId id) const { return ships_[id.index]; }
   std::span<const BoardingParty> boarding_parties() const { return parties_; }
@@ -154,6 +165,9 @@ class Battle {
   CommandResult apply(const RecallFighters& command);
   CommandResult apply(const SetRepairs& command);
   CommandResult apply(const ArmCrew& command);
+  CommandResult apply(const Surrender& command);
+  CommandResult apply(const QuellMutiny& command);
+  CommandResult apply(const SetQuarter& command);
   CommandResult check_ship(ShipId ship) const;
   CommandResult check_maneuver(ShipId ship) const;
 
@@ -180,13 +194,24 @@ class Battle {
   void update_condition();
   void recruit(Ship& ship);
   void update_morale(Ship& ship);
-  // What a party does before it is beaten.
-  void take_losses(Ship& target, std::optional<Gauge> sabotaged);
+  // What a party from `attacker` does before it is beaten.
+  void take_losses(const Ship& attacker, Ship& target, std::optional<Gauge> sabotaged);
+  void update_unrest(Ship& ship);
+  void calm(Ship& ship);
+  void yield(Ship& ship);
+  void end_mutiny(Ship& ship);
+  // Takes a ship out of the fight, with someone still at the helm unless it is destroyed.
+  void stand_down(Ship& ship, ShipStatus status);
+  // Whether a crew would aim at the target. Helpless ships are only attacked on orders.
+  bool may_fire_on(const Ship& shooter, const Ship& target) const;
+  // Records an attack on a ship that had surrendered.
+  void betray(const Ship& captor, Ship& victim);
+  void change_opinion(double amount);
   void repair(Ship& ship);
   void use_up_air(Ship& ship);
   // Makes every crew stop aiming at a ship.
   void release_target(ShipId id);
-  void seize(Ship& ship);
+  void seize(const Ship& captor, Ship& ship);
   void update_boarding();
   void update_fighters();
   bool can_continue(const Swarm& swarm) const;
@@ -204,6 +229,7 @@ class Battle {
   std::vector<Body> bodies_;
   std::vector<Vec2> outline_;
   std::optional<Objective> objective_;
+  Standing standing_;
   double held_seconds_ = 0.0;
   // Set once a target was held or protected for long enough.
   bool secured_ = false;

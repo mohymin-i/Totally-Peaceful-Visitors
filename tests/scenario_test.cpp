@@ -138,6 +138,29 @@ TEST_CASE("data errors name the file and the problem") {
                     ContainsSubstring("missing.json: cannot open"));
 }
 
+TEST_CASE("a scenario can say how things stand with the enemy") {
+  const auto load_with = [](const std::string& standing) {
+    const TemporaryData data;
+    data.replace("scenarios/foundation.json", "\"start_scatter\"",
+                 "\"standing\": " + standing + ", \"start_scatter\"");
+    return sim::load_scenario(data.path(), "foundation").standing;
+  };
+  const sim::Scenario plain = sim::load_scenario(TPV_DATA_DIR, "foundation");
+  CHECK(plain.standing.opinion == 0.0);
+  CHECK(plain.standing.reputation == 0.0);
+  CHECK(plain.standing.enemy.quarter == plain.rules.surrender.neutral.quarter);
+
+  const sim::Standing standing = load_with(
+      R"({ "opinion": -20, "reputation": 35, "enemy": { "quarter": 0.2, "custody": 0.9 } })");
+  CHECK(standing.opinion == -20.0);
+  CHECK(standing.reputation == 35.0);
+  CHECK(standing.enemy.quarter == 0.2);
+  CHECK(standing.enemy.custody == 0.9);
+  CHECK_THROWS_WITH(
+      load_with(R"({ "opinion": -200, "reputation": 0, "enemy": { "quarter": 1, "custody": 1 } })"),
+      ContainsSubstring("opinion must be from -100 to 100"));
+}
+
 TEST_CASE("difficulties change only what they list") {
   const auto levels = sim::load_difficulties(TPV_DATA_DIR);
   REQUIRE(levels.size() == 5);

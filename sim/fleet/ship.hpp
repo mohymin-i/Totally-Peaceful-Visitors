@@ -14,7 +14,19 @@ namespace sim {
 
 enum class Side { kPlayer, kEnemy };
 
-enum class ShipStatus { kNotArrived, kActive, kDisabled, kDestroyed, kSeized, kDeparted };
+enum class ShipStatus {
+  kNotArrived,
+  kActive,
+  kDisabled,
+  kDestroyed,
+  kSeized,
+  kDeparted,
+  kSurrendered,
+  kMutinied,  // Its own crew has taken it and no longer fights.
+};
+
+// What a crew does when its morale is broken: first it wavers, then it may mutiny.
+enum class Unrest { kNone, kWavering, kMutiny };
 
 struct CourseOrder {
   std::vector<Vec2> waypoints;
@@ -66,6 +78,17 @@ struct Ship {
   // and it is lost even if it gets home.
   bool air_lost = false;
   double population = 0.0;
+  Unrest unrest = Unrest::kNone;
+  // For how long, not counting time in which a wavering crew was left in peace.
+  double unrest_seconds = 0.0;
+  // Whether the ship spares enemies who have surrendered.
+  bool quarter = true;
+  // Fired on after it had surrendered.
+  bool betrayed = false;
+  // Lost to a mutiny for good, and not only for this battle.
+  bool deserted = false;
+  // Crew taken alive when the ship was seized.
+  double captives = 0.0;
   double power = 0.0;
   // Set when an attack uses up the last power, until the ship has recovered enough of it.
   bool shields_down = false;
@@ -100,13 +123,13 @@ struct Ship {
   // Whether someone aboard can steer: its own crew or a prize crew, with engines that work.
   // Without them a ship only drifts, and nothing keeps it from falling.
   bool under_control() const {
-    return can_maneuver() && !failed[Gauge::kEngines] &&
-           (active() || status == ShipStatus::kSeized);
+    return can_maneuver() && !failed[Gauge::kEngines] && present() &&
+           status != ShipStatus::kDisabled;
   }
   // Still physically present, working or not.
   bool present() const {
-    return status == ShipStatus::kActive || status == ShipStatus::kDisabled ||
-           status == ShipStatus::kSeized;
+    return status != ShipStatus::kNotArrived && status != ShipStatus::kDestroyed &&
+           status != ShipStatus::kDeparted;
   }
   bool can_maneuver() const { return ship_class.max_acceleration > 0.0; }
   double power_fraction() const { return power / ship_class.power_capacity; }

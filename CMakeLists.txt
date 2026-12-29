@@ -36,6 +36,7 @@ add_library(sim
   sim/fleet/battle_fighters.cpp
   sim/fleet/battle_objective.cpp
   sim/fleet/battle_people.cpp
+  sim/fleet/battle_surrender.cpp
   sim/fleet/command.cpp
   sim/fleet/commander.cpp
   sim/fleet/condition.cpp
@@ -44,6 +45,7 @@ add_library(sim
   sim/fleet/points.cpp
   sim/fleet/scenario.cpp
   sim/fleet/scenario_runner.cpp
+  sim/fleet/surrender.cpp
   sim/physics/boundary.cpp
   sim/physics/orbit.cpp)
 target_include_directories(sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -80,7 +82,8 @@ if(BUILD_TESTING)
     tests/people_test.cpp
     tests/regression_test.cpp
     tests/scenario_test.cpp
-    tests/soak_test.cpp)
+    tests/soak_test.cpp
+    tests/surrender_test.cpp)
   target_link_libraries(sim_tests PRIVATE sim project_warnings Catch2::Catch2WithMain)
   target_compile_definitions(sim_tests PRIVATE TPV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   catch_discover_tests(sim_tests)

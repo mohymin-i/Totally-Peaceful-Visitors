@@ -224,7 +224,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 |---|---|---|---|---|
 | Crew | Hits, lost air, boarders | Slower reloading and repairs | The ship is disabled | Slowly, from the population, while nobody shoots at the ship |
 | Defenders | Boarding. Gunfire only down to 40% while the ship holds together | Easier to board | No resistance | Arming part of the crew |
-| Morale | Casualties, collapsed shields, crossfire, friendly ships lost nearby | Less accurate fire | Aim stays at its worst. Later, see "Surrender and mutiny" | Rest, faster beside a friendly ship, and beaten enemies |
+| Morale | Casualties, collapsed shields, crossfire, friendly ships lost nearby | Less accurate fire | Aim stays at its worst, and the crew may give up. See "Surrender and mutiny" | Rest, faster beside a friendly ship, and beaten enemies |
 
 - Starting values: 40,000 crew and 12,000 defenders for a heavy cruiser, 8,000 and 1,500 for a light frigate, 15,000 and 5,000 for a supply station.
 - An unhurt ship is as hard to board as before. A failed boarding still kills about a third of the defenders and some crew, and wrecks half of one machine.
@@ -232,12 +232,9 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - Repairs cannot restore people, and nothing hits morale directly. It only follows from what happens.
 - Without its air, a ship keeps 2% of its crew and no defenders.
 - A low gauge never makes a ship useless. With hardly any crew, guns take 30% longer to reload. With broken morale, they hit 20% less often.
-- In automatic battles, morale breaks on a quarter to a third of the ships that are lost. In about half of those cases, that is more than 30 seconds before the ship is out of action, which leaves room for a surrender.
 - Enemy ships pull back when morale falls below 35%, and arm crew when defenders are low and a ship that could board is close.
 
 ### Surrender and mutiny
-
-*Not built yet.*
 
 **[Decided]**
 
@@ -249,13 +246,38 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 
 **[Proposed]**
 
-- The warning lasts 30 seconds. Morale above 15% cancels it. A surrender cannot be undone.
-- Putting down a mutiny costs crew and defenders. Its chance of success depends on how many of each are left.
+*Giving up*
+
+- The warning lasts 30 seconds, and only runs while the ship is under fire. It stops five seconds after the last shot. A warning that always ran out would make a broken crew certain to surrender. This way, pulling a ship back can still save it.
+- Morale above 15% cancels the warning. A surrender cannot be undone.
+- A ship that has surrendered no longer fights or takes orders. If its engines work, it holds a safe orbit.
+- Enemies surrender by the same rules as the player's ships. Stations can surrender too.
+- In automatic battles between neutral sides, 20 to 28% of the ships put out of action surrender. Crews waver on a third to a half of them, but gunfire often disables the ship before the warning runs out. Fewer than one wavering crew in ten recovers, because the automatic commanders rarely get a ship away in time.
+
+*The captor's choice*
+
+- Guns spare a ship that has surrendered. Each of the player's ships can be told to refuse quarter, and then keeps firing.
+- The first shot at such a ship lowers the enemy's opinion by 30, once for each ship. Boarding it peacefully raises the opinion by 10.
+- Boarding a surrendered ship always succeeds, but it still takes a boarding craft and ties up a ship. Everyone aboard is captured alive.
+- If a ship is boarded against its will, only a share of its crew survives: half when a neutral captor takes it, and nobody without quarter.
+- Boarders without quarter also kill twice as many people when they are beaten back.
+
+*What enemies think of the player*
+
+- An enemy accepts surrender if its own quarter value, plus a two-hundredth of its opinion, is at least a half. Most enemies start just above that, so one betrayal is enough for them to answer in kind.
+- A good opinion makes crews give up before their morale is gone, at up to 25% morale. A bad one makes bad news hit up to half as hard.
+- Below -50, crews never surrender, and scuttle a ship rather than lose it to boarders. Nobody scuttles a station, because hundreds of thousands of people live there.
+- The briefing, the help and the report say all this, so nothing is a hidden bonus.
+- Challenges have no reputation. Everyone in them starts neutral, and what happens there is forgotten afterwards. The player's crews can therefore never mutiny in a challenge.
+
+*Mutiny*
+
+- It depends on the average opinion of all factions, which stays the same during a battle. The opinion of the present enemy changes at once, because it sees what happens.
+- During a mutiny the guns are silent and nothing is repaired. It lasts 30 seconds.
+- Sending in the defenders decides it at once, for better or worse. It costs a tenth of the crew and a fifth of the defenders. The chance of success compares the defenders with the crew, and a full crew counts for 40% of a full force of defenders. The player sees the odds first.
+- After a victory, morale is back at 40%.
 - If it fails or is not tried: lost for this battle 75%, lost for good 15%, over to the enemy 10%.
-- Boarding a surrendered ship always succeeds, but it still takes a boarding craft and ties up a ship.
-- The player decides whether guns keep firing at ships that surrender. Firing on is quicker and harms the player's reputation.
-- Factions who think very badly of the player never surrender, and scuttle a ship rather than lose it. The briefing says so before the battle, so nothing is a hidden bonus.
-- Challenges have no reputation. Everyone in them starts neutral.
+- A ship lost for good counts as destroyed in the score, and one that goes over to the enemy as seized. It does not fight for the enemy in the same battle.
 
 ### Battle score
 
@@ -269,7 +291,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - A seized ship counts as fully lost, a destroyed one as about half and a disabled one as about a third.
 - A score of 0 is a stalemate.
 - A ship that has lost its air counts as destroyed, even if it gets home. It is not a survivor for an objective that needs one.
-- A ship that surrenders counts as disabled until someone secures it, and then as seized. *Not built yet.*
+- A ship that surrenders counts as disabled until someone secures it, and then as seized.
 - If an objective that must be taken is held, but every ship is then lost, the result depends on how weakened the enemy is, because nobody is left to hold it.
 
 **[Proposed]** The target must have been held for its full time first, so that dying early never beats getting home. The objective then counts from -50 points against an unhurt enemy fleet to 50 points against one with nothing left working. In between, it follows the hull and value of the enemy ships that still work. Reinforcements count only once they have arrived.
@@ -289,7 +311,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 **[Proposed]**
 
 - Seizing a target also counts as destroying it.
-- A target is taken once it is disabled or seized. It is held by keeping a ship near it for a set time. The clock stops while an enemy ship is near or no friendly ship is.
+- A target is taken once it is disabled, has surrendered or is seized. A mutiny counts like a surrender. It is held by keeping a ship near it for a set time. The clock stops while an enemy ship is near or no friendly ship is.
 - Destroying a target that must be taken fails the objective.
 - Losing every ship after holding a target also fails it, but the score still counts it by how weakened the enemy is. See "Battle score".
 
@@ -805,7 +827,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 ### Factions and reputation
 
-*Not built yet.*
+*Not built yet.* Battles already follow an opinion and a reputation, and a scenario file can set both. What is missing is a campaign that remembers them.
 
 **[Decided]**
 
@@ -929,7 +951,8 @@ tools/       Command-line programs
 - In even fights, the side whose machinery fails first still wins at least 20% of the time. It would win about 30% if failures did nothing, because the losing side tends to be hurt first.
 - A ship with worn engines never falls into a planet, and one with failed engines can.
 - Gunfire never takes defenders below 40% while their ship holds together.
-- Crews never mutiny while opinion is at -50 or better. *Not built yet.*
+- Crews never mutiny while reputation is at -50 or better.
+- Guns never fire on a ship that has surrendered unless quarter is refused.
 - In mirrored automated battles, the ship outside a dust cloud wins about 70% of the time.
 - Battles run without the campaign module.
 - An automated battle reaches a conclusion within 20 minutes of game time.
@@ -960,7 +983,7 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 
 **Tuning [Proposed]:** the station's guns are strong but short-ranged, so raiders do best by luring its guards out and then shelling it from beyond its reach. Absorbing damage drains power faster than a reactor under fire replaces it, so worn ships must rotate out. Automated battles compare these tactics with brute force.
 
-**Added in three stages:** machinery that can fail and be repaired (complete), then crew, defenders and morale (complete), then surrender and mutiny.
+**Added in three stages:** machinery that can fail and be repaired (complete), then crew, defenders and morale (complete), then surrender and mutiny (complete). Playtesting is all that is left.
 
 **Playtesting is postponed [Decided]:** more of the game is built before the designer plays it. Until then, automated battles and screenshots check each stage, and every balance value stays provisional.
 

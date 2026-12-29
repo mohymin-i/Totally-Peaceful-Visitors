@@ -51,7 +51,8 @@ func _initialize() -> void:
 			test_broken_battle, test_smaller_battle_next, test_status_texts, test_objective_is_announced,
 			test_target_panel_fits, test_target_buttons_stay, test_target_buttons_with_large_text,
 			test_steady_layout, test_labels_avoid_panels,
-			test_small_words, test_condition, test_people, test_arm_crew, test_condition_keeps_cards_in_place, test_repairs, test_failures_are_reported]
+			test_small_words, test_condition, test_people, test_arm_crew, test_condition_keeps_cards_in_place, test_repairs, test_failures_are_reported,
+			test_surrender, test_quarter, test_mutiny]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -109,8 +110,8 @@ func press_overlay_button(text: String) -> void:
 ## Runs the battle through the same code as normal play, without waiting for real time.
 func run_battle(seconds: float) -> void:
 	var end: float = battle.state.seconds + seconds
-	battle.paused = false
 	while battle.state.seconds < end and not battle.state.finished:
+		battle.paused = false  # Events may pause it again, and then time would stand still.
 		battle._process(1.0)
 	battle.paused = true
 
@@ -1151,11 +1152,11 @@ func test_station_orders() -> void:
 	press_key(KEY_4)
 	check(battle.selected == [OWN_STATION], "number keys match the numbers on the cards")
 	battle.hud.refresh()
-	check(not battle.hud._moves.visible and not battle.hud._stances[0].visible,
+	check(not battle.hud._moves[0].visible and not battle.hud._stances[0].visible,
 			"a station offers no orders to move")
 	press_key(KEY_1)
 	battle.hud.refresh()
-	check(battle.hud._moves.visible, "ships still do")
+	check(battle.hud._moves[0].visible, "ships still do")
 	press_key(KEY_QUOTELEFT)
 	check(OWN_STATION not in battle.selected, "selecting everyone leaves the station out")
 	battle.scenario = "supply_station"
@@ -1432,6 +1433,14 @@ func test_people() -> void:
 	ship.failed = ["morale"]
 	check(hud.troubles(ship)[0] == "morale broken" and battle.map._alert(ship) == "MORALE BROKEN",
 			"and so does a crew without hope")
+	ship.unrest = "wavering"
+	ship.unrest_seconds = 23.4
+	check(hud.troubles(ship)[0] == "surrenders in 0:24"
+			and battle.map._alert(ship) == "SURRENDERS IN 0:24", "one that will give up counts down")
+	ship.unrest = "mutiny"
+	check(hud.troubles(ship)[0] == "mutiny 0:24 left" and battle.map._alert(ship) == "MUTINY 0:24",
+			"and so does a mutiny: %s" % [hud.troubles(ship)])
+	ship.unrest = "none"
 	ship.failed = ["defenders"]
 	ship.air_lost = true
 	check(hud.troubles(ship).size() == 2 and "crew 80%" not in hud.troubles(ship),
@@ -1489,11 +1498,11 @@ func test_repairs() -> void:
 func test_failures_are_reported() -> void:
 	for words: Array in [["engines", "has lost its engines"], ["guns", "has no working guns"],
 			["reactor", "has lost its reactor"], ["air", "has lost its air, with 75 seconds"],
-			["defenders", "has no defenders left"], ["morale", "has lost heart"]]:
+			["defenders", "has no defenders left"]]:
 		battle.hud.log_event({kind = "gauge_failed", ship = CRUISER, target = CRUISER, gauge = words[0]})
 		check("Kind Regards " + words[1] in messages(), "failed %s are reported" % words[0])
 		battle.hud.log_event({kind = "gauge_restored", ship = CRUISER, target = CRUISER, gauge = words[0]})
-	check("Kind Regards takes heart again" in messages() and "has defenders again" in messages()
+	check("has defenders again" in messages()
 			and "has repaired its air" in messages(), "and so is each recovery")
 	battle.hud._log_lines.clear()
 	# The rest is played, to see events as the simulation sends them. No single battle is certain to
@@ -1553,3 +1562,126 @@ func test_condition_keeps_cards_in_place() -> void:
 		check("guns out" in battle.hud._cards[CRUISER].condition.tooltip_text, "the tooltip has it all")
 	battle.settings.change(&"text_scale", 1.0)
 	battle.set_process(true)
+
+
+func test_surrender() -> void:
+	battle.select([CRUISER, FRIGATE])
+	press_key(KEY_Z)
+	check(battle.hud._surrender_dialog.visible and battle.hud.is_blocking(), "surrender asks first")
+	check("Kind Regards and Mild Concern" in battle.hud._surrender_dialog.dialog_text
+			and "The enemy spares ships" in battle.hud._surrender_dialog.dialog_text,
+			"and says who and what to expect: %s" % battle.hud._surrender_dialog.dialog_text)
+	check(battle.ships[CRUISER].status == "active", "asking changes nothing")
+	battle.hud._surrender_dialog.hide()
+	battle.select([FRIGATE])
+	battle.settings.change(&"pause_on_events", true)
+	battle.hud._surrender_dialog.confirmed.emit()
+	check(battle.ships[FRIGATE].status == "surrendered" and battle.selected.is_empty(),
+			"a ship that surrenders takes no more orders")
+	run_battle(1)
+	check("Mild Concern has surrendered" in messages(), "it is reported")
+	battle.settings.change(&"pause_on_events", false)
+	battle.select([FRIGATE])
+	check("cannot take orders: surrendered" in messages(), "and so is why it does not react")
+	battle.hud.refresh()
+	check(battle.hud._cards[FRIGATE].status.text == "Surrendered", "its card says so")
+	battle.hud.show_report()
+	check("Mild Concern, light frigate: surrendered" in battle.hud._overlay_text.text, "and the report")
+	press_overlay_button("Close")
+	battle.choose_battle("house_guests")
+	press_overlay_button("Begin")
+	battle.paused = true
+	battle.select([3])
+	battle.hud.refresh()
+	press_button("Surrender...")
+	check(battle.hud._surrender_dialog.visible, "stations can surrender too")
+	battle.hud._surrender_dialog.hide()
+	battle.scenario = "supply_station"
+
+
+func test_quarter() -> void:
+	battle.select([CRUISER, FRIGATE])
+	battle.sim.surrender(ENEMY_FRIGATE)
+	battle._refresh()
+	battle.engage(ENEMY_FRIGATE)
+	check("Refuse quarter first" in messages(), "guns spare a ship that has surrendered")
+	check(battle.ships[CRUISER].order != "range", "and nobody chases it")
+	battle.hud.refresh()
+	check("Surrendered" in battle.hud._target_info.text, "the target panel says why")
+	check(battle.hud._quarter.text == "Quarter: given", "mercy is the default")
+	press_button("Quarter: given")
+	battle.hud.refresh()
+	check(not battle.ships[CRUISER].quarter and not battle.ships[FRIGATE].quarter
+			and battle.hud._quarter.text == "Quarter: refused", "one press changes every selected ship")
+	check("No quarter" in messages(), "and says what it means")
+	press_key(KEY_U)
+	check(battle.ships[CRUISER].quarter, "a key changes it back")
+	press_key(KEY_U)
+	battle.engage(ENEMY_FRIGATE)
+	check(battle.ships[CRUISER].order == "range", "now the order counts")
+	check(battle.hud._standing_text() == "", "a neutral enemy needs no explanation")
+	battle.speed = 4.0
+	for i in 200:
+		if battle.ships[ENEMY_FRIGATE].betrayed:
+			break
+		run_battle(5)
+	check("which has surrendered" in messages(), "firing on it is reported")
+	battle.hud.show_report()
+	check("opinion of you is -30" in battle.hud._overlay_text.text
+			and "gives no quarter" in battle.hud._overlay_text.text, "with what follows from it")
+	press_overlay_button("Close")
+	battle.hud.ask_surrender()
+	check("gives no quarter" in battle.hud._surrender_dialog.dialog_text, "also when it matters most")
+	battle.hud._surrender_dialog.hide()
+	battle.hud.show_result()
+	check("after it had surrendered" in battle.hud._overlay_text.text
+			and "opinion of you: -30" in battle.hud._overlay_text.text, "the result remembers it")
+
+
+func test_mutiny() -> void:
+	var data := battle.data_dir
+	battle.data_dir = changed_data({
+		"scenarios/supply_station.json": {"\"start_scatter\"": "\"standing\": { \"opinion\": -80, "
+				+ "\"reputation\": -70, \"enemy\": { \"quarter\": 0.5, \"custody\": 0.5 } }, "
+				+ "\"start_scatter\""},
+		"rules.json": {"\"casualties\": 160": "\"casualties\": 90000"}})
+	battle.new_battle(5)
+	check("never surrender" in battle.hud._overlay_text.text and "your crews mutiny" in
+			battle.hud._overlay_text.text, "the briefing warns: %s" % battle.hud._overlay_text.text)
+	press_overlay_button("Begin")
+	battle.select([CRUISER])
+	press_key(KEY_Y)
+	check("no mutiny aboard" in messages(), "without a mutiny there is nothing to put down")
+	battle.settings.change(&"pause_on_events", true)
+	battle.engage(STATION)
+	battle.speed = 4.0
+	var paused_for := {}
+	for i in 4000:
+		if battle.ships[CRUISER].unrest == "mutiny" or battle.ships[CRUISER].status != "active":
+			break
+		battle.paused = false
+		battle._process(0.1)
+		if battle.paused:
+			paused_for[battle.ships[CRUISER].unrest] = true
+	check(battle.ships[CRUISER].unrest == "mutiny", "a crew without hope mutinies")
+	check(paused_for.has("wavering") and paused_for.has("mutiny"), "both steps can pause the battle")
+	check("It will mutiny after" in messages() and "Mutiny on Kind Regards!" in messages(),
+			"and both are reported")
+	battle.select([CRUISER])
+	battle.hud.refresh()
+	check(battle.hud._quell.visible and not battle.hud._arm.visible, "the button changes")
+	for scale: float in [1.0, 2.0]:
+		battle.settings.change(&"text_scale", scale)
+		battle.hud.refresh()
+		await settle()
+		check(battle.hud._quell.get_global_rect().end.x <= battle.hud._orders.get_global_rect().end.x
+				and battle.hud._orders.size.x <= battle.hud._orders_scroll.size.x + 1.0,
+				"and fits at %d%%" % [100 * scale])
+	battle.settings.change(&"text_scale", 1.0)
+	check("% odds" in battle.hud._quell.text, "and shows the odds: %s" % battle.hud._quell.text)
+	press_key(KEY_Y)
+	run_battle(1)
+	check("put down the mutiny" in messages() or "Mutineers" in messages(), "the result is reported")
+	check(battle.ships[CRUISER].unrest == "none", "either way it is over")
+	battle.settings.change(&"pause_on_events", false)
+	battle.data_dir = data

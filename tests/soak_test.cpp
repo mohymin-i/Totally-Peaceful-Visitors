@@ -2,6 +2,7 @@
 // that they can run in parallel.
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <cstdint>
@@ -26,6 +27,8 @@ bool can_follow(ShipStatus from, ShipStatus to) {
       // One tick can disable and destroy a ship.
       return to != ShipStatus::kNotArrived;
     case ShipStatus::kDisabled:
+    case ShipStatus::kSurrendered:
+    case ShipStatus::kMutinied:
       return to == ShipStatus::kDestroyed || to == ShipStatus::kSeized;
     case ShipStatus::kSeized:
       return to == ShipStatus::kDestroyed;  // By drifting into a planet or moon.
@@ -77,6 +80,10 @@ class Inspector {
         return problem("works without a crew");
       }
       if (ship.population < 0.0) return problem("fewer than no people");
+      if (!ship.active() && ship.unrest != sim::Unrest::kNone) {
+        return problem("unrest on a ship that no longer fights");
+      }
+      if (ship.captives > ship.ship_class.crew + 1e-6) return problem("too many captives");
       if (ship.active() && ship.air_lost &&
           ship.airless_seconds > battle.rules().condition.vital_crew_seconds) {
         return problem("fights on without anyone alive");
@@ -120,7 +127,9 @@ sim::Command random_command(sim::Random& random) {
   const auto point = [&] {
     return sim::Vec2{random.uniform(-300.0, 300.0), random.uniform(-300.0, 300.0)};
   };
-  switch (pick(14.0)) {
+  // Rare, or there would soon be nobody left to give orders to.
+  if (random.uniform(0.0, 1.0) < 0.0007) return sim::Surrender{ship};
+  switch (pick(16.0)) {
     case 0:
       return sim::SetCourse{ship, {point(), point()}, random.uniform(-4.0, 4.0)};
     case 1:
@@ -145,6 +154,10 @@ sim::Command random_command(sim::Random& random) {
       return sim::SetRepairs{ship, sim::kGauges[pick(sim::kGauges.size())]};
     case 11:
       return sim::ArmCrew{ship};
+    case 12:
+      return sim::QuellMutiny{ship};
+    case 13:
+      return sim::SetQuarter{ship, pick(2.0) == 0};
     default:
       return sim::HoldRange{ship, target, random.uniform(-5.0, 120.0)};
   }
@@ -173,29 +186,56 @@ TEST_CASE("random orders never reach an impossible state") {
   scenario.rules.boarding.range = 60.0;
   scenario.rules.boarding.leash = 90.0;
   scenario.rules.boarding.max_relative_speed = 2.0;
-  scenario.rules.boarding.max_target_power = 0.8;
+  scenario.rules.boarding.max_target_power = 1.0;
+  scenario.rules.boarding.duration_seconds = 10.0;
+  scenario.rules.boarding.min_odds = 0.8;
+  // Fragile morale, and every kind of reputation in turn.
+  scenario.rules.people.casualties *= 4.0;
+  scenario.rules.surrender.warning_seconds = 10.0;
   int seized = 0;
   int launched = 0;
+  int surrendered = 0;
+  int mutinies = 0;
+  int quelled = 0;
+  int scuttled = 0;
   for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+    const double standing = std::array{0.0, 100.0, -100.0}[seed % 3];
+    scenario.standing.opinion = standing;
+    scenario.standing.reputation = standing;
     sim::Random orders(seed);
     sim::Battle battle(scenario, sim::Random(seed));
     Inspector inspector(battle);
     std::string problem;
     while (battle.seconds() < 1200.0 && problem.empty()) {
-      if (battle.tick() % 40 == 0) battle.submit(random_command(orders));
+      if (battle.tick() % 10 == 0) battle.submit(random_command(orders));
       battle.step();
       problem = inspector.find_problem(battle);
       for (const sim::Event& event : battle.events()) {
         seized += event.kind == sim::EventKind::kBoardingWon ? 1 : 0;
         launched += event.kind == sim::EventKind::kFightersLaunched ? 1 : 0;
+        surrendered += event.kind == sim::EventKind::kSurrendered ? 1 : 0;
+        mutinies += event.kind == sim::EventKind::kMutiny ? 1 : 0;
+        quelled += event.kind == sim::EventKind::kMutinyQuelled ? 1 : 0;
+        scuttled += event.kind == sim::EventKind::kScuttled ? 1 : 0;
+      }
+      // Random orders rarely name the right ship in time, so half of the mutinies are fought here.
+      for (std::size_t i = 0; i < battle.ships().size(); ++i) {
+        if (battle.ships()[i].unrest == sim::Unrest::kMutiny && orders.uniform(0.0, 1.0) < 0.001) {
+          battle.submit(sim::QuellMutiny{{i}});
+        }
       }
     }
     CAPTURE(seed, battle.seconds());
     CHECK(problem == "");
   }
   // Otherwise the test would pass without testing much.
+  CAPTURE(seized, launched, surrendered, mutinies, quelled, scuttled);
   CHECK(seized > 0);
   CHECK(launched > 20);
+  CHECK(surrendered > 0);
+  CHECK(mutinies > 0);
+  CHECK(quelled > 0);
+  CHECK(scuttled > 0);
 }
 
 namespace {
@@ -231,7 +271,7 @@ TEST_CASE("the side that first loses a gauge can still win") {
   const sim::Scenario scenario = even_fight();
   sim::CommanderRules rules = scenario.rules.commander;
   rules.guard_radius = 1e6;  // Hunt everywhere.
-  constexpr int kBattles = 200;
+  constexpr int kBattles = 400;  // Fewer vary by several points from one set of seeds to another.
   int decided = 0;
   int comebacks = 0;
   for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {

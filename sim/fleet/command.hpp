@@ -101,12 +101,28 @@ struct ArmCrew {
   ShipId ship;
 };
 
+// Gives the ship up. This cannot be undone.
+struct Surrender {
+  ShipId ship;
+};
+
+// Sends the defenders against the ship's own crew. There is only one chance.
+struct QuellMutiny {
+  ShipId ship;
+};
+
+// Whether the ship spares enemies who have surrendered. Guns and boarders both obey.
+struct SetQuarter {
+  ShipId ship;
+  bool give = true;
+};
+
 // Every action by the player, the AI or a script is one of these. Add new kinds to the variant;
 // the compiler then points out each place that must handle them.
 using Command =
     std::variant<SetCourse, HoldRange, HoldOrbit, ClearOrder, CrashIntoPlanet, SetFacing, SetTarget,
                  SetShieldShare, SetStance, SendBoardingParty, LaunchFighters, RecallFighters,
-                 SetRepairs, ArmCrew>;
+                 SetRepairs, ArmCrew, Surrender, QuellMutiny, SetQuarter>;
 
 enum class CommandResult {
   kAccepted,
@@ -118,6 +134,8 @@ enum class CommandResult {
   kInvalidTarget,
   kDefendersComplete,
   kNoCrewToSpare,
+  kNoMutiny,
+  kHasSurrendered,
   kNoBoardingCraft,
   kTooManyParties,
   kOutOfBoardingRange,

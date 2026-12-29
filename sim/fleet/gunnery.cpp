@@ -82,6 +82,7 @@ double powered_gun_strength(const Ship& ship) {
 
 double boarding_odds(const Ship& target, const Rules& rules) {
   const BoardingRules& boarding = rules.boarding;
+  if (target.status == ShipStatus::kSurrendered) return 1.0;
   const double damage = 1.0 - std::clamp(target.hull_fraction(), 0.0, 1.0);
   const double fighters_aboard = target.active() && target.ship_class.fighters > 0.0
                                      ? std::min(1.0, target.fighters / target.ship_class.fighters)

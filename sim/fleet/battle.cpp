@@ -23,6 +23,7 @@ Battle::Battle(const Scenario& scenario, Random random)
       bodies_(scenario.bodies),
       outline_(boundary_outline(scenario.bodies, kOutlinePoints)),
       objective_(scenario.objective),
+      standing_(scenario.standing),
       random_(random),
       boarding_seed_(random_.next()) {
   const double scatter = scenario.start_scatter;
@@ -55,7 +56,13 @@ Battle::Battle(const Scenario& scenario, Random random)
 // --- Commands ---
 
 CommandResult Battle::submit(const Command& command) {
-  return std::visit([this](const auto& specific) { return apply(specific); }, command);
+  const auto reported = static_cast<std::ptrdiff_t>(events_.size());
+  const CommandResult result =
+      std::visit([this](const auto& specific) { return apply(specific); }, command);
+  // The events of the last step are already known, so new ones wait for the next.
+  pending_events_.insert(pending_events_.end(), events_.begin() + reported, events_.end());
+  events_.erase(events_.begin() + reported, events_.end());
+  return result;
 }
 
 CommandResult Battle::check_ship(ShipId ship) const {
@@ -139,11 +146,12 @@ CommandResult Battle::apply(const SetTarget& command) {
   if (result != CommandResult::kAccepted) return result;
   if (command.target) {
     if (command.target->index >= ships_.size()) return CommandResult::kInvalidTarget;
+    const Ship& ship = ships_[command.ship.index];
     const Ship& target = ships_[command.target->index];
-    const bool can_shoot =
-        target.status == ShipStatus::kActive || target.status == ShipStatus::kDisabled;
-    if (!can_shoot || target.side == ships_[command.ship.index].side) {
-      return CommandResult::kInvalidTarget;
+    if (!may_fire_on(ship, target)) {
+      return target.status == ShipStatus::kSurrendered && target.side != ship.side
+                 ? CommandResult::kHasSurrendered
+                 : CommandResult::kInvalidTarget;
     }
   }
   ships_[command.ship.index].target = command.target;
@@ -467,21 +475,23 @@ std::optional<ShipId> Battle::pick_target(const Ship& shooter, const Battery& ba
   };
   if (shooter.target) {
     const Ship& ordered = ships_[shooter.target->index];
-    const bool can_shoot =
-        ordered.status == ShipStatus::kActive || ordered.status == ShipStatus::kDisabled;
-    if (can_shoot && can_hit(ordered)) return shooter.target;
+    if (may_fire_on(shooter, ordered) && can_hit(ordered)) return shooter.target;
   }
-  std::optional<ShipId> nearest;
-  double nearest_distance = 0.0;
-  for (const Ship& other : ships_) {
-    if (!other.active() || other.side == shooter.side || !can_hit(other)) continue;
-    const double distance = length(other.motion.position - shooter.motion.position);
-    if (!nearest || distance < nearest_distance) {
-      nearest = id_of(other);
-      nearest_distance = distance;
+  const auto nearest = [&](ShipStatus status) {
+    std::optional<ShipId> found;
+    double found_distance = 0.0;
+    for (const Ship& other : ships_) {
+      if (other.status != status || other.side == shooter.side || !can_hit(other)) continue;
+      const double distance = length(other.motion.position - shooter.motion.position);
+      if (!found || distance < found_distance) {
+        found = id_of(other);
+        found_distance = distance;
+      }
     }
-  }
-  return nearest;
+    return found;
+  };
+  const auto fighting = nearest(ShipStatus::kActive);
+  return fighting || shooter.quarter ? fighting : nearest(ShipStatus::kSurrendered);
 }
 
 void Battle::fire_guns() {
@@ -498,7 +508,7 @@ void Battle::fire_guns() {
     for (std::size_t i = 0; i < ship.reloads.size(); ++i) {
       double& reload = ship.reloads[i];
       reload = std::max(0.0, reload - rules_.tick_seconds);
-      if (reload > 0.0 || ship.failed[Gauge::kGuns]) continue;
+      if (reload > 0.0 || ship.failed[Gauge::kGuns] || ship.unrest == Unrest::kMutiny) continue;
       const Battery& battery = ship.ship_class.batteries[i];
       const Weapon& weapon = battery.weapon;
       const double cost = weapon.powered ? weapon.power_per_shot * battery.guns : 0.0;
@@ -508,6 +518,7 @@ void Battle::fire_guns() {
 
       Ship& target = ships_[target_id->index];
       target.quiet_seconds = 0.0;
+      if (target.status == ShipStatus::kSurrendered) betray(ship, target);
       const ShipId shooter = id_of(ship);
       std::erase_if(target.attacks, [&](const Attack& attack) { return attack.from == shooter; });
       target.attacks.push_back(
@@ -555,7 +566,7 @@ void Battle::damage(ShipId id, double amount, const PerGauge<double>& weights) {
   if (ship.active() && ship.hull <= 0.0) {
     ship.hull = 0.0;
     disable(ship);
-  } else if (ship.status == ShipStatus::kDisabled &&
+  } else if (!ship.active() && ship.status != ShipStatus::kDestroyed &&
              ship.hull <= -ship.ship_class.hull * rules_.gunnery.wreck_hull_share) {
     ship.status = ShipStatus::kDestroyed;
     events_.push_back({EventKind::kDestroyed, id, id});
@@ -564,6 +575,7 @@ void Battle::damage(ShipId id, double amount, const PerGauge<double>& weights) {
 
 void Battle::disable(Ship& ship) {
   ship.status = ShipStatus::kDisabled;
+  calm(ship);
   // Destroying a helpless ship wastes a prize, so crews stop unless ordered to finish it.
   release_target(id_of(ship));
   events_.push_back({EventKind::kDisabled, id_of(ship), id_of(ship)});
@@ -576,20 +588,6 @@ void Battle::release_target(ShipId id) {
   }
 }
 
-void Battle::seize(Ship& ship) {
-  const bool is_news = ship.active() && !ship.air_lost;
-  ship.status = ShipStatus::kSeized;
-  if (is_news) spread_news(ship);
-  // It has changed sides, so nobody should keep turning their guns toward it.
-  release_target(id_of(ship));
-  ship.target.reset();
-  ship.ordered_heading.reset();
-  if (!ship.can_maneuver()) return;
-  // The prize crew steadies the ship in a safe orbit, if it still has engines and enough height.
-  const Vec2 body = bodies_[strongest_body(bodies_, ship.motion.position)].position;
-  ship.order = orbit_here(ship, length(ship.motion.position - body));
-}
-
 void Battle::update_boarding() {
   for (BoardingParty& party : parties_) {
     party.seconds_remaining -= rules_.tick_seconds;
@@ -600,11 +598,12 @@ void Battle::update_boarding() {
         length(target.motion.position - from.motion.position) > rules_.boarding.leash;
     if (!abandoned && party.seconds_remaining > 0.0) continue;
 
-    const bool won = !abandoned && party.random.uniform(0.0, 1.0) < party.odds;
+    const bool won =
+        !abandoned && (party.random.uniform(0.0, 1.0) < party.odds ||
+                       target.status == ShipStatus::kSurrendered);
     party.seconds_remaining = 0.0;
     if (won) {
-      events_.push_back({EventKind::kBoardingWon, party.from, party.target});
-      seize(target);
+      seize(from, target);
       continue;
     }
     std::optional<Gauge> sabotaged;
@@ -615,7 +614,7 @@ void Battle::update_boarding() {
                        .ship = party.from,
                        .target = party.target,
                        .gauge = sabotaged});
-    if (!abandoned) take_losses(target, sabotaged);
+    if (!abandoned) take_losses(from, target, sabotaged);
   }
   std::erase_if(parties_,
                 [](const BoardingParty& party) { return party.seconds_remaining <= 0.0; });
@@ -639,9 +638,9 @@ double Battle::value_lost(Side side) const {
     total += value;
     if (ship.status == ShipStatus::kSeized) {
       lost += value * rules_.score.seized;
-    } else if (ship.status == ShipStatus::kDestroyed || ship.air_lost) {
+    } else if (ship.status == ShipStatus::kDestroyed || ship.air_lost || ship.deserted) {
       lost += value * rules_.score.destroyed;
-    } else if (ship.status == ShipStatus::kDisabled) {
+    } else if (ship.present() && !ship.active()) {
       lost += value * rules_.score.disabled;
     }
   }
@@ -735,6 +734,7 @@ std::uint64_t Battle::state_hash() const {
     }
   };
   add(static_cast<std::uint64_t>(tick_));
+  add_number(standing_.opinion);
   add_number(held_seconds_);
   add(secured_ ? 1 : 0);
   add(Random(random_).next());
@@ -751,6 +751,12 @@ std::uint64_t Battle::state_hash() const {
     add_number(ship.airless_seconds);
     add(ship.air_lost ? 1 : 0);
     add_number(ship.population);
+    add(static_cast<std::uint64_t>(ship.unrest));
+    add_number(ship.unrest_seconds);
+    add(ship.quarter ? 1 : 0);
+    add(ship.betrayed ? 1 : 0);
+    add(ship.deserted ? 1 : 0);
+    add_number(ship.captives);
     add_number(ship.power);
     add(ship.shields_down ? 1 : 0);
     add_number(ship.quiet_seconds);

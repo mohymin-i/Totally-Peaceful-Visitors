@@ -8,9 +8,10 @@ const ZOOM_STEP := 1.15
 ## The scenario that teaches the game.
 const TUTORIAL := "tutorial"
 ## Events that pause the battle if the player asks for that.
-const PAUSE_EVENTS: Array[String] = ["arrived", "disabled", "destroyed", "party_won", "party_lost"]
+const PAUSE_EVENTS: Array[String] = ["arrived", "disabled", "destroyed", "party_won", "party_lost",
+		"surrendered", "mutiny_lost", "scuttled"]
 ## The same, but only for the player's own ships.
-const OWN_PAUSE_EVENTS: Array[String] = ["gauge_failed", "air_lost"]
+const OWN_PAUSE_EVENTS: Array[String] = ["gauge_failed", "air_lost", "wavering", "mutiny"]
 const PREDICTION_SECONDS := 300.0
 const PREDICTION_INTERVAL := 0.25
 ## Shorter right-drags count as a click.
@@ -291,8 +292,8 @@ func _has_focus() -> bool:
 func engage(target: int) -> void:
 	focus = target
 	order(func(ship: int) -> String:
-		sim.set_target(ship, target)
-		return sim.hold_range(ship, target, engage_range))
+		var refusal: String = sim.set_target(ship, target)
+		return refusal if refusal != "" else sim.hold_range(ship, target, engage_range))
 
 
 func leave() -> void:
@@ -331,6 +332,28 @@ func arm_crew() -> void:
 		if refusal == "":
 			hud.log_line("%s arms part of its crew" % ships[ship].name)
 		return refusal)
+
+
+## Sends the defenders of every selected ship that has a mutiny against it.
+func quell_mutiny() -> void:
+	var has_mutiny := func(ship: int) -> bool: return ships[ship].unrest == "mutiny"
+	var any := selected.any(has_mutiny)
+	order(func(ship: int) -> String:
+		return "" if any and not has_mutiny.call(ship) else sim.quell_mutiny(ship))
+
+
+## Decides for every selected ship whether it spares enemies that have surrendered.
+func toggle_quarter() -> void:
+	if not _has_selection():
+		return
+	var give: bool = not ships[selected[0]].quarter
+	order(func(ship: int) -> String: return sim.set_quarter(ship, give))
+	hud.announce("Quarter: ships that surrender are spared" if give
+			else "No quarter: guns keep firing on ships that surrender")
+
+
+func surrender() -> void:
+	order(func(ship: int) -> String: return sim.surrender(ship))
 
 
 func toggle_pause() -> void:
@@ -438,6 +461,13 @@ func _on_action(action: String, event: InputEvent) -> void:
 			cycle_repairs()
 		"arm_crew":
 			arm_crew()
+		"quell_mutiny":
+			quell_mutiny()
+		"quarter":
+			toggle_quarter()
+		"surrender":
+			if _has_selection():
+				hud.ask_surrender()
 		"set_course":
 			var hit := ship_at(pointer(event))
 			if hit >= 0 and ships[hit].enemy:

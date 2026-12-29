@@ -155,6 +155,51 @@ struct PeopleRules {
   double rally_share = 0.0;
 };
 
+// How a faction treats people at its mercy, from 0 to 1.
+struct Humaneness {
+  double quarter = 0.0;  // How ready it is to accept a surrender.
+  double custody = 0.0;  // The share of a crew that survives being boarded by it.
+};
+
+// How things stand between the player and everyone else. Both numbers run from -100 to 100.
+struct Standing {
+  double opinion = 0.0;  // What the enemy in this battle thinks of the player.
+  // What all factions think of the player on average. The player's own crews have heard it too.
+  double reputation = 0.0;
+  Humaneness enemy;
+};
+
+struct SurrenderRules {
+  // How long a crew with broken morale holds out under fire.
+  double warning_seconds = 0.0;
+  // A crew that has not been shot at for this long stops thinking about surrender for now.
+  double peace_seconds = 0.0;
+  // How long a mutiny can go on before it ends by itself.
+  double mutiny_seconds = 0.0;
+  // Below this opinion enemies never surrender. Below this reputation the player's crews mutiny.
+  double despised_below = 0.0;
+  // Share of morale at which enemies give up who think as well of the player as possible.
+  double early_share = 0.0;
+  // Share of lost morale that enemies shrug off who think as badly of the player as possible.
+  double defiance = 0.0;
+  // Strength of a full crew in mutiny next to a full force of defenders.
+  double mutineer_strength = 0.0;
+  double max_quell_odds = 0.0;
+  // What fighting a mutiny costs, as shares of a full crew and force, and the morale it leaves.
+  double quell_crew_lost = 0.0;
+  double quell_defenders_lost = 0.0;
+  double quelled_morale = 0.0;
+  // How often a ship lost to a mutiny is lost for good, or goes over to the enemy. Otherwise it is
+  // only lost for this battle.
+  double lost_for_good = 0.0;
+  double defects = 0.0;
+  // Change in the enemy's opinion for each ship fired on after its surrender, or taken peacefully.
+  double refused_opinion = 0.0;
+  double spared_opinion = 0.0;
+  // For battles that do not set their own, and for the player's boarders.
+  Humaneness neutral;
+};
+
 struct PowerRules {
   double max_absorption = 0.0;
   // At an even power split. Favoring shields makes the same power last longer.
@@ -301,6 +346,7 @@ struct Rules {
   GunneryRules gunnery;
   ConditionRules condition;
   PeopleRules people;
+  SurrenderRules surrender;
   PowerRules power;
   StanceRules stance;
   BoardingRules boarding;

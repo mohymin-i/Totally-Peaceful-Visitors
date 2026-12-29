@@ -5,6 +5,8 @@
 #include <limits>
 #include <optional>
 
+#include "sim/fleet/surrender.hpp"
+
 namespace sim {
 namespace {
 
@@ -44,7 +46,8 @@ std::optional<ShipId> choose_prize(const Battle& battle, const Ship& ship, doubl
   double best_distance = max_distance;
   for (std::size_t i = 0; i < battle.ships().size(); ++i) {
     const Ship& other = battle.ships()[i];
-    if (other.side == ship.side || other.status != ShipStatus::kDisabled) continue;
+    const bool helpless = other.present() && !other.active() && other.status != ShipStatus::kSeized;
+    if (other.side == ship.side || !helpless) continue;
     const double distance = length(other.motion.position - ship.motion.position);
     if (distance < best_distance) {
       best = ShipId{i};
@@ -113,6 +116,10 @@ void Commander::update(Battle& battle) {
   for (std::size_t i = 0; i < battle.ships().size(); ++i) {
     const Ship& ship = battle.ships()[i];
     if (ship.side != side_ || !ship.active()) continue;
+    if (battle.submit(QuellMutiny{{i}}) == CommandResult::kAccepted && !ship.active()) continue;
+    if (side_ == Side::kEnemy && ship.quarter != enemy_gives_quarter(battle.standing())) {
+      battle.submit(SetQuarter{{i}, !ship.quarter});
+    }
     command_fighters(battle, {i});
     if (fears_boarding(battle, ship, rules_for(battle))) battle.submit(ArmCrew{{i}});
     if (ship.can_maneuver()) command_ship(battle, {i});

@@ -63,7 +63,11 @@ var _cards: Dictionary = {}
 var _orders: PanelContainer
 var _orders_title: Label
 ## Buttons for orders that only ships with engines can follow.
-var _moves: HFlowContainer
+var _moves: Array[Button] = []
+var _arm: Button
+## Takes the place of _arm during a mutiny, when nobody can be armed.
+var _quell: Button
+var _quarter: Button
 var _shield: HSlider
 var _shield_label: Label
 var _stances: Array[Button] = []
@@ -96,6 +100,7 @@ var _overlay_scroll: ScrollContainer
 var _overlay_content: VBoxContainer
 var _overlay_buttons: HFlowContainer
 var _crash_dialog: ConfirmationDialog
+var _surrender_dialog: ConfirmationDialog
 
 
 func _ready() -> void:
@@ -111,12 +116,9 @@ func _ready() -> void:
 	_build_orders()
 	_build_target()
 	_build_overlay()
-	_crash_dialog = ConfirmationDialog.new()
-	_crash_dialog.title = "Crash on purpose?"
-	_crash_dialog.ok_button_text = "Crash"
-	_crash_dialog.confirmed.connect(func() -> void:
+	_crash_dialog = _dialog("Crash on purpose?", "Crash", func() -> void:
 		battle.order(func(ship: int) -> String: return battle.sim.crash_into_planet(ship)))
-	add_child(_crash_dialog)
+	_surrender_dialog = _dialog("Surrender?", "Surrender", battle.surrender)
 	battle.settings.changed.connect(apply_settings)
 	apply_settings()
 
@@ -195,7 +197,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed:
 		_used_mouse = false
 		if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
-			if not _crash_dialog.visible:
+			if not _is_asking():
 				get_viewport().set_input_as_handled()
 				_on_escape()
 		elif _overlay.visible and event.keycode in [KEY_PAGEUP, KEY_PAGEDOWN]:
@@ -258,7 +260,12 @@ func card_ships() -> Array[int]:
 
 ## True while a window covers the battle, so the map ignores input.
 func is_blocking() -> bool:
-	return _overlay.visible or _crash_dialog.visible
+	return _overlay.visible or _is_asking()
+
+
+## Whether a question waits for an answer.
+func _is_asking() -> bool:
+	return _crash_dialog.visible or _surrender_dialog.visible
 
 
 # --- Messages ---
@@ -306,6 +313,8 @@ func show_briefing() -> void:
 			["Settings", show_settings.bind(show_briefing)],
 			["Main menu", show_menu]]
 	var text: String = battle.setup.briefing
+	if _standing_text() != "":
+		text += "\n\n" + _standing_text()
 	if battle.tutorial == null:
 		var key := battle.settings.input_name
 		text += "\n\n%s pauses, and orders work while paused. %s shows the controls." \
@@ -343,7 +352,15 @@ func _how_to_play() -> String:
 					% battle.settings.input_name("arm_crew")
 			+ "of the crew. Morale falls when people die, shields collapse, friends are lost nearby or "
 			+ "crossfire goes on, and a shaken crew aims badly. Rest restores it, faster beside a "
-			+ "friendly ship.\n\nThe ring around the enemy you choose shows how far it can shoot. Ships with "
+			+ "friendly ship.\n\nA crew whose morale is gone surrenders after %d seconds under fire. Pull "
+					% roundi(battle.setup.warning_seconds)
+			+ "back in time and it recovers. Your guns spare enemies who surrender, and boarders take "
+			+ "them without a fight and with everyone alive. %s refuses them quarter instead. "
+					% battle.settings.input_name("quarter")
+			+ "That wins faster, but the enemy will think less of you and do the same to you. If every faction "
+			+ "despises you, your own crews mutiny instead, and %s sends the defenders against them."
+					% battle.settings.input_name("quell_mutiny")
+			+ "\n\nThe ring around the enemy you choose shows how far it can shoot. Ships with "
 			+ "longer guns can hit it from outside.\n\nA ship shot at from two sides is in crossfire, and its shields stop far less. "
 			+ "Surround your target, above all when outgunned.\n\nFighters aboard protect their own ship from swarms and boarders, "
 			+ "so every one you launch leaves it weaker.")
@@ -353,8 +370,10 @@ func _how_to_play() -> String:
 func show_help(back := Callable()) -> void:
 	battle.paused = true
 	var close: Array = ["Back", back] if back.is_valid() else ["Close", func() -> void: pass]
+	var standing := _standing_text()
 	_show_overlay("Help: %s" % battle.setup.title, "Now: %s.\n\n%s\n\n%s\n\n%s" % [
-			_objective_text(), battle.setup.briefing, _how_to_play(),
+			_objective_text(), battle.setup.briefing + ("\n\n" + standing if standing != "" else ""),
+			_how_to_play(),
 			"Page Up and Page Down scroll windows like this one."],
 			[["Old messages", show_messages.bind(back)], ["Controls", show_controls.bind(show_help.bind(back))],
 			close])
@@ -397,7 +416,8 @@ func show_settings(back := Callable()) -> void:
 			[&"click_adds", "Select several ships without holding Shift",
 				"Selecting a ship adds it, and selecting it again removes it."],
 			[&"pause_on_events", "Pause when something important happens",
-				"Arrivals, ships put out of action, boarding results and changes to the objective."]]:
+				"Arrivals, ships put out of action, boarding results, your crews about to give up and "
+				+ "changes to the objective."]]:
 		var box := _button("", func() -> void: pass)
 		box.toggle_mode = true
 		box.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -478,6 +498,8 @@ func show_report() -> void:
 			_objective_text(), roundi(battle.state.score)]]
 	if _reinforcement_text() != "":
 		lines.append(_reinforcement_text() + ".")
+	if _standing_text() != "":
+		lines.append(_standing_text())
 	for enemy: bool in [false, true]:
 		lines.append("\nEnemy ships" if enemy else "\nYour ships")
 		for i: int in battle.ships.size():
@@ -506,9 +528,43 @@ func describe_ship(index: int) -> String:
 			+ (", repairing the %s" % ship.repairing if ship.repairing != "" else "")]
 
 
+## What the enemy thinks of the player and what follows from it, or "" if nothing sets it apart.
+func _standing_text() -> String:
+	var standing: Dictionary = battle.state.standing
+	var parts: Array[String] = []
+	if roundi(standing.opinion) != 0:
+		parts.append("The enemy's opinion of you is %+d, on a scale from -100 to 100."
+				% roundi(standing.opinion))
+	if standing.enemy_never_surrenders:
+		parts.append("Its crews expect no mercy, so they never surrender and scuttle their ships "
+				+ "rather than lose them.")
+	elif standing.enemy_gives_up_at > 0.005:
+		parts.append("Its crews trust you to spare them, so they surrender before their morale is gone.")
+	if not standing.enemy_gives_quarter:
+		parts.append("It gives no quarter to ships that surrender.")
+	if standing.own_crews_mutiny:
+		parts.append("Your reputation is %+d. Below %d, your crews mutiny instead of surrendering."
+				% [roundi(standing.reputation), roundi(battle.setup.mutiny_below)])
+	return " ".join(parts)
+
+
+## What a crew that is about to give up will do, or "". The time left follows it.
+func unrest_text(ship: Dictionary) -> String:
+	match ship.unrest:
+		"mutiny":
+			return "mutiny"
+		"wavering":
+			return "mutiny in" if not ship.enemy and battle.state.standing.own_crews_mutiny \
+					else "surrenders in"
+	return ""
+
+
 ## What is wrong aboard, most urgent first: whatever has failed, then whatever is damaged.
 func troubles(ship: Dictionary) -> Array[String]:
 	var found: Array[String] = []
+	if ship.unrest != "none":
+		found.append("%s %s%s" % [unrest_text(ship), _time(maxf(0.0, ceilf(ship.unrest_seconds))),
+				" left" if ship.unrest == "mutiny" else ""])
 	if ship.air_lost:
 		found.append("vital crew only, %s left" % _time(maxf(0.0, ship.air_seconds)))
 	elif "air" in ship.failed:
@@ -518,7 +574,7 @@ func troubles(ship: Dictionary) -> Array[String]:
 			found.append(gauge + " out")
 	if "defenders" in ship.failed and not ship.air_lost:
 		found.append("no defenders")
-	if "morale" in ship.failed:
+	if "morale" in ship.failed and ship.unrest == "none":
 		found.append("morale broken")
 	# With the air gone, it goes without saying that hardly anyone is left.
 	var worn := (MACHINES + (["morale"] if ship.air_lost else PEOPLE)).filter(
@@ -597,8 +653,9 @@ func show_result() -> void:
 	for ship: Dictionary in battle.ships:
 		if ship.status != "not_arrived":
 			lines.append("%s%s: %s%s, %d of %d points left" % ["◆ " if ship.enemy else "", ship.name,
-					ship.status, " without air, so lost" if ship.air_lost else "", roundi(ship.points),
-					roundi(ship.max_points)])
+					ship.status, _fate(ship), roundi(ship.points), roundi(ship.max_points)])
+	if roundi(battle.state.standing.opinion) != 0:
+		lines.append("\nThe enemy's opinion of you: %+d" % roundi(battle.state.standing.opinion))
 	if battle.tutorial != null:
 		var is_met: bool = battle.state.objective_status == "met"
 		_show_overlay("Orientation complete" if is_met else "Orientation is over",
@@ -615,6 +672,21 @@ func show_result() -> void:
 		["Challenges", show_battles],
 		["Main menu", show_menu],
 	])
+
+
+## What became of the people aboard, for the result.
+func _fate(ship: Dictionary) -> String:
+	if ship.air_lost:
+		return " without air, so lost"
+	if ship.deserted:
+		return " and gone for good"
+	var text := ""
+	if ship.betrayed:
+		text += " after it had surrendered"
+	if ship.status == "seized":
+		text += ", %s of its crew captured" % _people(ship.captives) if ship.captives >= 1.0 \
+				else ", its crew gone"
+	return text
 
 
 func show_error(message: String, has_menu := true) -> void:
@@ -674,18 +746,52 @@ func log_event(event: Dictionary) -> void:
 				"air": text = "%s has lost its air, with %d seconds to repair it" % [ship,
 						ceili(battle.ships[event.ship].air_seconds)]
 				"defenders": text = "%s has no defenders left" % ship
-				"morale": text = "The crew of %s has lost heart" % ship
+				"morale":
+					if not _fights_on(event.ship):
+						return  # "wavering" says so already.
+					text = "The crew of %s has lost heart" % ship
 		"gauge_restored":
 			match event.gauge:
 				"defenders": text = "%s has defenders again" % ship
-				"morale": text = "The crew of %s takes heart again" % ship
+				"morale":
+					if not _fights_on(event.ship):
+						return  # "steadied" says so already.
+					text = "The crew of %s takes heart again" % ship
 				_: text = "%s has repaired its %s" % [ship, event.gauge]
 		"air_lost": text = "Only the vital crew is left on %s" % ship
+		"wavering":
+			var aboard: Dictionary = battle.ships[event.ship]
+			text = "The crew of %s has lost heart" % ship
+			if aboard.unrest != "none" and aboard.enemy:
+				text += " and may surrender"
+			elif aboard.unrest != "none":
+				text += ". It will %s after %d more seconds under fire" % ["mutiny"
+						if battle.state.standing.own_crews_mutiny else "surrender",
+						ceili(aboard.unrest_seconds)]
+		"steadied": text = "The crew of %s will fight on" % ship
+		"surrendered": text = "%s has surrendered" % ship
+		"mutiny": text = "Mutiny on %s! %s sends the defenders against it" % [ship,
+				battle.settings.input_name("quell_mutiny")]
+		"mutiny_quelled": text = "The defenders of %s have put down the mutiny" % ship
+		"mutiny_lost":
+			var aboard: Dictionary = battle.ships[event.ship]
+			text = "Mutineers have taken %s out of the battle" % ship
+			if aboard.deserted:
+				text = "Mutineers have taken %s for good" % ship
+			elif aboard.status == "seized":
+				text = "Mutineers hand %s to the enemy" % ship
+		"quarter_refused": text = "%s fires on %s, which has surrendered" % [ship, target]
+		"scuttled": text = "The crew of %s blows it up rather than lose it to %s" % [target, ship]
 		"shields_down": text = "%s has lost its shields" % ship
 		"shields_restored": text = "%s has its shields back" % ship
 		"fighters_lost": text = "A swarm from %s is gone" % ship
 		_: return
 	log_line("%s  %s" % [_time(battle.state.seconds), text])
+
+
+## Whether a crew keeps fighting whatever happens to its morale.
+func _fights_on(ship: int) -> bool:
+	return battle.ships[ship].enemy and battle.state.standing.enemy_never_surrenders
 
 
 ## Says that the objective has been met or lost, or is open again.
@@ -816,14 +922,25 @@ func _refresh_orders() -> void:
 	var ship: Dictionary = battle.ships[battle.selected[0]]
 	_orders_title.text = ship.name if battle.selected.size() == 1 \
 			else "%d ships" % battle.selected.size()
-	_moves.visible = battle.selected.any(
+	var can_move := battle.selected.any(
 			func(i: int) -> bool: return battle.ships[i].can_maneuver)
+	for button in _moves:
+		button.visible = can_move
+	var mutinies := battle.selected.filter(
+			func(i: int) -> bool: return battle.ships[i].unrest == "mutiny")
+	_arm.visible = mutinies.is_empty()
+	_quell.visible = not mutinies.is_empty()
+	_repairs.visible = mutinies.is_empty()  # Nobody repairs anything now, and the row needs the room.
+	if _quell.visible:
+		_quell.text = "Quell mutiny (%d%% odds)" % roundi(100.0 * battle.ships[mutinies[0]].quell_odds)
+	_quarter.set_pressed_no_signal(ship.quarter)
+	_quarter.text = "Quarter: given" if ship.quarter else "Quarter: refused"
 	_shield.set_value_no_signal(ship.shield_share)
 	_shield_label.text = "Guns %d%%  /  Shields %d%%" % [
 			roundi(100.0 - 100.0 * ship.shield_share), roundi(100.0 * ship.shield_share)]
 	for i in _stances.size():
 		_stances[i].set_pressed_no_signal(ship.stance == i)
-		_stances[i].visible = _moves.visible  # Stances only decide how a ship moves.
+		_stances[i].visible = can_move  # Stances only decide how a ship moves.
 	_repairs.selected = MACHINES.find(ship.repairs) + 1
 	for i in MACHINES.size():
 		_repairs.set_item_disabled(i + 1, not ship.gauges.has(MACHINES[i]))  # Stations have no engines.
@@ -1104,10 +1221,19 @@ func _build_orders() -> void:
 	box.add_child(top)
 	_orders_title = _add_label(top, 16)
 	_orders_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var arm := _button("Arm crew", func() -> void: battle.arm_crew())
-	_tip(arm, "arm_crew", "turn part of the crew into defenders against boarders. They fight less well "
+	_quarter = _button("Quarter: given", func() -> void: battle.toggle_quarter())
+	_quarter.toggle_mode = true
+	_tip(_quarter, "quarter", "spare enemies that surrender, or refuse and keep firing. Refusing costs "
+			+ "you the enemy's good opinion.")
+	top.add_child(_quarter)
+	_arm = _button("Arm crew", func() -> void: battle.arm_crew())
+	_tip(_arm, "arm_crew", "turn part of the crew into defenders against boarders. They fight less well "
 			+ "than trained ones, and guns and repairs miss them.")
-	top.add_child(arm)
+	top.add_child(_arm)
+	_quell = _button("Quell mutiny", func() -> void: battle.quell_mutiny())
+	_tip(_quell, "quell_mutiny", "send the defenders against the mutiny. People die either way. If it "
+			+ "fails or nothing is done, the ship is lost for this battle or worse.")
+	top.add_child(_quell)
 	# A list, because a button for each would take a whole row away from the map.
 	_repairs = OptionButton.new()
 	_repairs.add_item("Crew picks repairs")
@@ -1119,8 +1245,8 @@ func _build_orders() -> void:
 	_tip(_repairs, "repairs", "choose what the crew repairs first. Repairs are much faster out of enemy fire.")
 	top.add_child(_repairs)
 
-	_moves = HFlowContainer.new()
-	box.add_child(_moves)
+	var moves := HFlowContainer.new()
+	box.add_child(moves)
 	for entry: Array in [
 			["Hold orbit", "orbit", func() -> void: battle.order_orbit(),
 				"circle at the current height. Needs almost no thrust, so guns stay accurate."],
@@ -1134,8 +1260,13 @@ func _build_orders() -> void:
 				"head straight out across the boundary."]]:
 		var button := _button(entry[0], entry[2])
 		_tip(button, entry[1], entry[3])
-		_moves.add_child(button)
-	_moves.add_child(_button("Crash...", _ask_crash, "Fly into the nearest planet or moon."))
+		_moves.append(button)
+	_moves.append(_button("Crash...", _ask_crash, "Fly into the nearest planet or moon."))
+	for button in _moves:
+		moves.add_child(button)
+	var give_up := _button("Surrender...", ask_surrender)
+	_tip(give_up, "surrender", "stop fighting for good, to save the crew.")
+	moves.add_child(give_up)
 
 	var settings := HFlowContainer.new()
 	settings.add_theme_constant_override("h_separation", 10)
@@ -1297,11 +1428,34 @@ func _show_overlay(title: String, text: String, buttons: Array) -> void:
 
 func _ask_crash() -> void:
 	battle.paused = true
+	_crash_dialog.dialog_text = "%s will be destroyed with everyone aboard." % _selected_names()
+	_crash_dialog.popup_centered()
+
+
+func ask_surrender() -> void:
+	battle.paused = true
+	_surrender_dialog.dialog_text = "%s will stop fighting for the rest of the battle.\n%s" % [
+			_selected_names(), "The enemy spares ships that surrender."
+			if battle.state.standing.enemy_gives_quarter
+			else "This enemy gives no quarter and will keep firing."]
+	_surrender_dialog.popup_centered()
+
+
+func _selected_names() -> String:
 	var names: Array[String] = []
 	for ship in battle.selected:
 		names.append(battle.ships[ship].name)
-	_crash_dialog.dialog_text = "%s will be destroyed with everyone aboard." % " and ".join(names)
-	_crash_dialog.popup_centered()
+	return " and ".join(names)
+
+
+## A question that has to be answered before `action` happens.
+func _dialog(title: String, yes: String, action: Callable) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = title
+	dialog.ok_button_text = yes
+	dialog.confirmed.connect(action)
+	add_child(dialog)
+	return dialog
 
 
 func _panel(content: Control, parent: Control = self) -> PanelContainer:

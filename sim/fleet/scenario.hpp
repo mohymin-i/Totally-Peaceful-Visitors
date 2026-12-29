@@ -41,6 +41,8 @@ struct Scenario {
   std::vector<ShipSetup> ships;
   // Without one, there is no AI and the script alone drives the battle.
   std::optional<Objective> objective;
+  // Neutral unless the scenario says otherwise.
+  Standing standing;
   // Ordered by tick.
   std::vector<ScriptedCommand> script;
 };

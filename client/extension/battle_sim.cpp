@@ -8,6 +8,7 @@
 #include "sim/fleet/condition.hpp"
 #include "sim/fleet/gunnery.hpp"
 #include "sim/fleet/points.hpp"
+#include "sim/fleet/surrender.hpp"
 
 namespace client {
 namespace {
@@ -33,8 +34,8 @@ std::optional<double> to_heading(const Variant& value) {
 }
 
 String status_name(sim::ShipStatus status) {
-  constexpr std::array kNames{"not_arrived", "active", "disabled",
-                              "destroyed",   "seized", "departed"};
+  constexpr std::array kNames{"not_arrived", "active",   "disabled",    "destroyed",
+                              "seized",      "departed", "surrendered", "mutinied"};
   return kNames[static_cast<std::size_t>(status)];
 }
 
@@ -43,8 +44,28 @@ String event_name(sim::EventKind kind) {
       "arrived",       "salvo",        "disabled",     "destroyed",         "departed",
       "party_started", "party_won",    "party_lost",   "fighters_launched", "fighters_landed",
       "fighters_lost", "shields_down", "shields_restored", "gauge_failed", "gauge_restored",
-      "air_lost"};
+      "air_lost",      "wavering",     "steadied",     "surrendered",       "mutiny",
+      "mutiny_quelled", "mutiny_lost", "quarter_refused", "scuttled"};
   return kNames[static_cast<std::size_t>(kind)];
+}
+
+String unrest_name(sim::Unrest unrest) {
+  constexpr std::array kNames{"none", "wavering", "mutiny"};
+  return kNames[static_cast<std::size_t>(unrest)];
+}
+
+// What the two sides think of each other, and what follows from it.
+Dictionary describe_standing(const sim::Battle& battle) {
+  const sim::Standing& standing = battle.standing();
+  const sim::SurrenderRules& rules = battle.rules().surrender;
+  Dictionary result;
+  result["opinion"] = standing.opinion;
+  result["reputation"] = standing.reputation;
+  result["enemy_never_surrenders"] = sim::never_surrenders(sim::Side::kEnemy, standing, rules);
+  result["enemy_gives_up_at"] = sim::giving_up_share(sim::Side::kEnemy, standing, rules);
+  result["enemy_gives_quarter"] = sim::enemy_gives_quarter(standing);
+  result["own_crews_mutiny"] = sim::would_mutiny(sim::Side::kPlayer, standing, rules);
+  return result;
 }
 
 String order_name(const sim::Order& order) {
@@ -142,6 +163,8 @@ Dictionary BattleSim::get_setup() const {
   setup["boarding_leash"] = rules.boarding.leash;
   setup["broadside_arc"] = rules.gunnery.broadside_arc;
   setup["rest_delay_seconds"] = rules.power.rest_delay_seconds;
+  setup["warning_seconds"] = rules.surrender.warning_seconds;
+  setup["mutiny_below"] = rules.surrender.despised_below;
   setup["bow_arc"] = rules.gunnery.bow_arc;
   return setup;
 }
@@ -160,6 +183,7 @@ Dictionary BattleSim::get_state() const {
   state["held_without_survivors"] = battle.held_without_survivors();
   state["enemy_weakness"] = battle.enemy_weakness();
   state["enemy_points_lost"] = battle.points_lost(sim::Side::kEnemy);
+  state["standing"] = describe_standing(battle);
   Array parties;
   for (const sim::BoardingParty& party : battle.boarding_parties()) {
     Dictionary entry;
@@ -227,6 +251,17 @@ Array BattleSim::get_ships() const {
     entry["air_seconds"] =
         (ship.air_lost ? condition.vital_crew_seconds : condition.air_reserve_seconds) -
         ship.airless_seconds;
+    const sim::SurrenderRules& surrender = battle.rules().surrender;
+    entry["unrest"] = unrest_name(ship.unrest);
+    // Until a wavering crew gives up, or until mutineers have the ship.
+    entry["unrest_seconds"] = (ship.unrest == sim::Unrest::kMutiny ? surrender.mutiny_seconds
+                                                                   : surrender.warning_seconds) -
+                              ship.unrest_seconds;
+    entry["quell_odds"] = sim::quell_odds(ship, surrender);
+    entry["quarter"] = ship.quarter;
+    entry["betrayed"] = ship.betrayed;
+    entry["deserted"] = ship.deserted;
+    entry["captives"] = ship.captives;
     entry["shield_share"] = ship.shield_share;
     entry["stance"] = static_cast<int64_t>(ship.stance);
     entry["order"] = order_name(ship.order);
@@ -366,10 +401,21 @@ String BattleSim::set_repairs(int64_t ship, const String& gauge) {
 
 String BattleSim::arm_crew(int64_t ship) { return submit(sim::ArmCrew{to_ship(ship)}); }
 
+String BattleSim::surrender(int64_t ship) { return submit(sim::Surrender{to_ship(ship)}); }
+
+String BattleSim::quell_mutiny(int64_t ship) { return submit(sim::QuellMutiny{to_ship(ship)}); }
+
+String BattleSim::set_quarter(int64_t ship, bool give) {
+  return submit(sim::SetQuarter{to_ship(ship), give});
+}
+
 void BattleSim::_bind_methods() {
   using godot::ClassDB;
   ClassDB::bind_method(D_METHOD("set_repairs", "ship", "gauge"), &BattleSim::set_repairs);
   ClassDB::bind_method(D_METHOD("arm_crew", "ship"), &BattleSim::arm_crew);
+  ClassDB::bind_method(D_METHOD("surrender", "ship"), &BattleSim::surrender);
+  ClassDB::bind_method(D_METHOD("quell_mutiny", "ship"), &BattleSim::quell_mutiny);
+  ClassDB::bind_method(D_METHOD("set_quarter", "ship", "give"), &BattleSim::set_quarter);
   ClassDB::bind_method(D_METHOD("launch_fighters", "ship", "target", "share"),
                        &BattleSim::launch_fighters);
   ClassDB::bind_method(D_METHOD("recall_fighters", "ship"), &BattleSim::recall_fighters);
