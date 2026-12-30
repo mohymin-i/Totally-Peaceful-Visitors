@@ -796,7 +796,7 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 
 ### Star map
 
-*The simulation is built, without an interface.*
+*Built.*
 
 **[Decided]**
 
@@ -814,7 +814,11 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 - Most trade between east and west passes the Yellow stronghold. Slower routes lead around it to the north and south. The Greens and Purples share no route, so their war runs through other people's systems.
 - Orders to distant fleets and systems are carried by couriers, and take effect when they arrive. Fleets are never faster than couriers, and weather can slow them by up to a quarter.
 - A fleet between two systems can only turn at the next one.
-- The player gives orders and then advances the date. It stops for arrivals, news and decisions.
+- The player gives orders and then advances the date. It stops for arrivals, news and decisions. News about others only goes into the log.
+- Each ruler has a shape on the map as well as a color, and every system shows how old the news from it is.
+- Sending a fleet asks first and names the travel time, because it can only turn at the next system.
+- The player is asked to command every battle of theirs, however far away. Left to the captains, its result comes home as news. Key battles cannot be left to them.
+- Leaving a battle halfway returns to the moment before it, with the same luck.
 
 ### Travel time [Decided]
 
@@ -847,7 +851,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 ### Factions and reputation
 
-*The simulation is built, without an interface.* The campaign remembers opinions and passes them on to battles.
+*Built.* The campaign remembers opinions and passes them on to battles.
 
 **[Decided]**
 
@@ -886,7 +890,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 ### Independent worlds and pirates
 
-*The simulation is built, without an interface.*
+*Built.*
 
 **[Decided]**
 
@@ -905,7 +909,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 ### Winning systems
 
-*The simulation is built, without an interface.*
+*Built.*
 
 **[Decided]** A system can join the player through a revolt, a treaty, conquest, purchase or favors, or a referendum. A few major battles make several systems give in without a fight. Some independent worlds become allies or stay neutral instead.
 
@@ -928,7 +932,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 ### Prisoners and reclaimed ships
 
-*The simulation is built, without an interface.*
+*Built.*
 
 **[Decided]** Ships captured by an enemy who takes prisoners can be reclaimed later, possibly at the cost of a victory elsewhere.
 
@@ -975,7 +979,7 @@ Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
 
 ### The enemy plan [Proposed]
 
-*The simulation is built, without an interface.*
+*Built.*
 
 - **Headquarters** of each faction plan once a month, by what they have heard. They defend their systems, retake lost ones and pursue a few war aims. Their orders travel by courier.
 - **Captains** decide by what they see: attack what they can beat, repair, or take an undefended system that their faction wants.
@@ -1006,7 +1010,7 @@ Goal: players should prefer to continue after a bad result, not reload.
 
 ### Campaign premise
 
-*The simulation is built, without an interface.* The text and battles are in `data/campaign/story.json`.
+*Built.* The text and battles are in `data/campaign/story.json`.
 
 **[Decided]**
 
@@ -1132,7 +1136,7 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 ### Milestone 2: Campaign
 The star map, the first three factions and their opinions, independent worlds, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code. **Status:** the paper test is done, in `CAMPAIGN_PAPER.md`.
 
-The whole story in section 7 is playable, with plain text and placeholder art. **So far:** the simulation can be played from the first battle to the peace, but only by a program. The interface and the balancing are next.
+The whole story in section 7 is playable, with plain text and placeholder art. **So far:** the campaign can be played from the main menu, from the first battle to the peace. Balancing is next: automatic players rarely get past the second act.
 
 **Done when:** a player can recover from a defeat and can lose through costly victories.
 

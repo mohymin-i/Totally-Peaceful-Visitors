@@ -5,6 +5,7 @@
 // nothing can be known too early.
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "sim/campaign/campaign.hpp"
@@ -48,15 +49,17 @@ void Campaign::record_history() {
     views[i].support = system.support;
     views[i].in_revolt = system.revolt_ends.has_value();
   }
+  for (std::size_t i = 1; i < state_.parties.size(); ++i) {
+    if (content_.parties[i].kind == PartyKind::kBand) continue;
+    const PartyState& ruler = state_.parties[i];
+    views[ruler.seat.index].attitudes.push_back({{i}, ruler.opinion, ruler.ally});
+  }
   for (const Fleet& fleet : state_.fleets) {
     if (!fleet.in_port()) continue;
     // Bands hide in their lairs, and nobody there will talk about it.
     const Party& owner = content_.parties[fleet.owner.index];
     if (owner.kind == PartyKind::kBand && owner.capital == fleet.at) continue;
-    SeenFleet seen{fleet.id, fleet.owner, {}};
-    for (const CampaignShip& ship : fleet.ships)
-      seen.ships.push_back({ship.name, ship.ship_class, seen_points(ship)});
-    views[fleet.at.index].fleets.push_back(std::move(seen));
+    views[fleet.at.index].fleets.push_back(see(fleet));
   }
   int slowest = 0;
   for (const auto& row : content_.days_between) slowest = std::max(slowest, std::ranges::max(row));
@@ -73,29 +76,127 @@ void Campaign::record_history() {
   }
 }
 
-void Campaign::spread_news() {
-  for (std::size_t i = 0; i < state_.parties.size(); ++i) {
-    // Nobody hears anything between systems, only when calling at one.
-    const Seat here = seat({i});
-    const bool passing = PartyId{i} == kPlayer && called_at_ && here.day > state_.day;
-    if (here.day > state_.day && !passing) continue;
-    const SystemId at = passing ? *called_at_ : here.at;
-    for (std::size_t j = 0; j < state_.systems.size(); ++j) {
-      Sighting& known = state_.parties[i].known[j];
-      const int day = state_.day - content_.courier_days({j}, at);
-      if (day < known.day) continue;  // Going away from a place does not make news of it older.
-      known.day = day;
-      for (const Sighting& past : state_.history[j]) {
-        if (past.day <= day) known.view = past.view;
-      }
+void Campaign::update_known(PartyId party) {
+  // Nobody hears anything between systems, only when calling at one.
+  const Seat here = seat(party);
+  const bool passing = party == kPlayer && called_at_ && here.day > state_.day;
+  if (here.day > state_.day && !passing) return;
+  const SystemId at = passing ? *called_at_ : here.at;
+  for (std::size_t j = 0; j < state_.systems.size(); ++j) {
+    Sighting& known = state_.parties[party.index].known[j];
+    const int day = state_.day - content_.courier_days({j}, at);
+    if (day < known.day) continue;  // Going away from a place does not make news of it older.
+    known.day = day;
+    for (const Sighting& past : state_.history[j]) {
+      if (past.day <= day) known.view = past.view;
     }
   }
+}
+
+SeenFleet Campaign::see(const Fleet& fleet) const {
+  SeenFleet seen{fleet.id, fleet.owner, {}};
+  for (const CampaignShip& ship : fleet.ships) {
+    const double hull = 100.0 * ship.condition.hull / ship_class(ship).hull;
+    seen.ships.push_back({ship.number, ship.name, ship.ship_class,
+                          static_cast<int>(std::lround(hull)), ship.dock_until, seen_points(ship)});
+  }
+  return seen;
+}
+
+std::optional<Dispatch> Campaign::note(PartyId from, const Command& command) const {
+  const auto* move = std::get_if<MoveFleet>(&command);
+  if (!(from == kPlayer) || move == nullptr) return std::nullopt;
+  Dispatch dispatch{move->fleet, move->to, state_.day, {}};
+  for (const FleetReport& report : own_fleets()) {
+    if (report.id == move->fleet) dispatch.ships = report.ships;
+  }
+  return dispatch;
+}
+
+void Campaign::remember(const std::optional<Dispatch>& note) {
+  if (!note) return;
+  std::erase_if(state_.dispatches, [&](const Dispatch& old) { return old.fleet == note->fleet; });
+  state_.dispatches.push_back(*note);
+}
+
+std::vector<Campaign::FleetReport> Campaign::own_fleets() const {
+  std::vector<FleetReport> reports;
+  const auto entry = [&](FleetId id) -> FleetReport& {
+    const auto found = std::ranges::find(reports, id, &FleetReport::id);
+    if (found != reports.end()) return *found;
+    FleetReport report;
+    report.id = id;
+    const auto sent = std::ranges::find(state_.dispatches, id, &Dispatch::fleet);
+    if (sent != state_.dispatches.end()) report.sent = *sent;
+    reports.push_back(std::move(report));
+    return reports.back();
+  };
+  for (const Fleet& fleet : state_.fleets) {
+    if (!(fleet.owner == kPlayer) || std::ranges::none_of(fleet.ships, &CampaignShip::flagship)) {
+      continue;
+    }
+    FleetReport& report = entry(fleet.id);
+    report.has_admiral = true;
+    report.seen_day = state_.day;
+    report.ships = see(fleet).ships;
+    if (fleet.in_port()) {
+      report.seen_at = fleet.at;
+    } else {
+      report.next = fleet.path.front();
+      report.arrives_day = fleet.arrives_day;
+    }
+  }
+  for (std::size_t i = 0; i < state_.systems.size(); ++i) {
+    const Sighting& sighting = known(kPlayer, {i});
+    for (const SeenFleet& fleet : sighting.view.fleets) {
+      if (!(fleet.owner == kPlayer)) continue;
+      FleetReport& report = entry(fleet.id);
+      if (report.has_admiral || (report.seen_at && report.seen_day >= sighting.day)) continue;
+      report.seen_at = SystemId{i};
+      report.seen_day = sighting.day;
+      report.ships = fleet.ships;
+    }
+  }
+  // Fleets on their way somewhere, as far as anyone has heard.
+  for (const Dispatch& dispatch : state_.dispatches) {
+    const Fleet* fleet = find_fleet(dispatch.fleet);
+    const bool exists = fleet != nullptr && fleet->owner == kPlayer;
+    if (exists || unheard_disappearance(kPlayer, dispatch.fleet.number) != nullptr) {
+      FleetReport& report = entry(dispatch.fleet);
+      if (report.ships.empty()) report.ships = dispatch.ships;
+    }
+  }
+  return reports;
+}
+
+std::optional<Campaign::Mood> Campaign::known_mood(PartyId ruler) const {
+  // Rulers can move, so the latest news from any seat of theirs counts.
+  std::optional<Mood> latest;
+  for (const Sighting& sighting : state_.parties[kPlayer.index].known) {
+    if (latest && latest->day >= sighting.day) continue;
+    const auto found = std::ranges::find(sighting.view.attitudes, ruler, &Attitude::ruler);
+    if (found != sighting.view.attitudes.end()) {
+      latest = Mood{found->opinion, found->ally, sighting.day};
+    }
+  }
+  return latest;
+}
+
+void Campaign::spread_news() {
+  for (std::size_t i = 0; i < state_.parties.size(); ++i) update_known({i});
 
   std::erase_if(state_.mail, [&](const Message& message) {
     if (!has_heard(message.reader, message.event.at, message.event.day)) return false;
     news_.push_back(message);
+    if (message.reader == kPlayer) state_.log.push_back({state_.day, message.event});
     return true;
   });
+
+  constexpr std::size_t kLongestLog = 400;
+  if (state_.log.size() > kLongestLog) {
+    state_.log.erase(state_.log.begin(),
+                     state_.log.end() - static_cast<std::ptrdiff_t>(kLongestLog));
+  }
 
   for (Act& act : state_.acts) {
     std::erase_if(act.unaware, [&](PartyId party) {

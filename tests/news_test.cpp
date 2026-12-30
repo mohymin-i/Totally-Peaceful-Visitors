@@ -376,3 +376,96 @@ TEST_CASE("a long campaign stays small and in order") {
   CHECK(game.state().mail.size() < 100);
   CHECK(campaign::save(game).size() < 2'000'000);
 }
+
+// --- What the player knows of their own fleets ---
+
+TEST_CASE("the player follows distant fleets only as far as news allows") {
+  auto game = settled();
+  const auto near = place("rathe_stead");
+  const auto far = place("lief_cot");
+  game.submit(kPlayer, campaign::TransferShip{ship_named(game, "Mild Concern"), {}});
+  const auto frigate = fleet_with(game, "Mild Concern");
+  const auto report = [&]() -> std::optional<campaign::Campaign::FleetReport> {
+    for (const auto& fleet : game.own_fleets()) {
+      if (fleet.id == frigate) return fleet;
+    }
+    return std::nullopt;
+  };
+  // Beside the admiral, everything shows at once.
+  REQUIRE(game.own_fleets().size() == 2);
+  CHECK(game.own_fleets()[0].has_admiral);
+  REQUIRE(report());
+  CHECK(report()->seen_at == near);
+  CHECK(report()->ships.at(0).hull == 100);
+
+  REQUIRE(game.submit(kPlayer, campaign::MoveFleet{frigate, far}) == Result::kAccepted);
+  CHECK_FALSE(report()->seen_at);
+  REQUIRE(report()->sent);
+  CHECK(report()->sent->to == far);
+  CHECK(report()->ships.size() == 1);  // They remember whom they sent.
+
+  while (!game.find_fleet(frigate)->in_port()) REQUIRE(game.step());
+  CHECK_FALSE(report()->seen_at);
+  const int days = content().courier_days(near, far);
+  wait(game, days - 1);
+  CHECK_FALSE(report()->seen_at);
+  wait(game, 1);
+  CHECK(report()->seen_at == far);
+  CHECK(report()->seen_day == game.day() - days);
+
+  // Lost far away. Nothing changes for the player until the news is there.
+  auto state = game.state();
+  const auto theirs = fleet_with(game, "Rightful Owner");
+  std::ranges::find(state.fleets, theirs, &campaign::Fleet::id)->at = far;
+  game = campaign::Campaign(content(), state);
+  auto result = quiet_result(game, frigate, theirs);
+  result.holds_field = Side::kEnemy;
+  result_of(result, "Mild Concern").status = ShipStatus::kSurrendered;
+  game.conclude_battle(frigate, theirs, result);
+  for (int i = 0; i < days; ++i) {
+    REQUIRE(report());
+    REQUIRE(report()->seen_at == far);
+    wait(game, 1);
+  }
+  CHECK_FALSE(report());
+}
+
+TEST_CASE("the admiral's name survives saving") {
+  auto game = start();
+  game.set_admiral({"Quill", {"they", "them", "their"}, true});
+  const auto copy = campaign::load(content(), campaign::save(game));
+  CHECK(copy.state().admiral.name == "Quill");
+  CHECK(copy.state().admiral.pronouns.size() == 3);
+  CHECK(copy.state().admiral.relaxed);
+}
+
+TEST_CASE("the player learns what a distant ruler thinks only once a ship could have told them") {
+  auto game = settled();
+  const auto purples = game.content().find_party("purples");
+  const auto seat = game.seat(purples).at;
+  const int days = game.content().courier_days(seat, game.seat(kPlayer).at);
+  REQUIRE(days > 1);
+  auto state = game.state();
+  state.parties[purples.index].opinion = 33.0;
+  game = campaign::Campaign(content(), state);
+  REQUIRE(game.step());
+  const int changed = game.day();
+  REQUIRE(game.known_mood(purples));
+  while (game.day() < changed + days) {
+    CHECK(game.known_mood(purples)->opinion != 33.0);
+    REQUIRE(game.step());
+  }
+  CHECK(game.known_mood(purples)->opinion == 33.0);
+  CHECK(game.known_mood(purples)->day == changed);
+  CHECK_FALSE(game.known_mood(game.content().find_party("good_cheer")));
+}
+
+TEST_CASE("the news the player has heard is kept, with both dates") {
+  campaign::Campaign game(full_content(), sim::Random(3));
+  while (game.state().log.empty()) REQUIRE(game.step());
+  const auto& first = game.state().log.front();
+  CHECK(first.day == game.day());
+  CHECK(first.event.day <= first.day);
+  const auto copy = campaign::load(full_content(), campaign::save(game));
+  CHECK(copy.state().log.size() == game.state().log.size());
+}

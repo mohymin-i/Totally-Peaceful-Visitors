@@ -4,7 +4,7 @@
 
 A single-player-first sci-fi war game about fleet battles among the failed descendants of a better age. Boarding actions are a smaller game inside those battles.
 
-**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, is in progress.
+**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, can be played but is not balanced yet.
 
 ## Build and test
 
@@ -83,7 +83,7 @@ The first import can crash on exit because of [a Godot bug](https://github.com/g
 The game opens on a menu:
 
 - **Tutorial** teaches the game in 16 short lessons, in a real battle against a practice station. Lessons wait for the player and can be skipped.
-- **Campaign** is the story. It is not ready yet.
+- **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. It is not balanced yet, and probably too hard.
 - **Challenges** are separate battles with no story, at any of five difficulties.
 - **Settings** covers text size, contrast, motion and controls.
 
@@ -100,9 +100,9 @@ Open the settings from the menu, or press Escape during a battle. They are saved
 
 `F1` shows the briefing and controls again during a battle, and `J` every message so far.
 
-The whole game can be played by keyboard alone, or with a single mouse button through the Map panel, at speeds down to a quarter, and paused at any time. `T` opens a written report of the battle. Your ships are orange and the enemy's are blue, which stay distinct with common kinds of color blindness, and enemies also carry a ◆.
+The whole game can be played by keyboard alone, or with a single mouse button through the Map panel, at speeds down to a quarter, and paused at any time. `T` opens a written report of the battle or the campaign. On the star map, every ruler has a shape as well as a color. Your ships are orange and the enemy's are blue, which stay distinct with common kinds of color blindness, and enemies also carry a ◆.
 
-**Known gaps:** controls have names for screen readers, but no one has tried the game with one yet, and the map itself is only described by the report. There is no controller support. No disabled players have tested the game yet.
+**Known gaps:** controls have names for screen readers, but no one has tried the game with one yet, and the maps themselves are only described by the report and the list of systems. There is no controller support. No disabled players have tested the game yet.
 
 ## Layout
 

@@ -2,11 +2,14 @@
 #include <godot_cpp/godot.hpp>
 
 #include "client/extension/battle_sim.hpp"
+#include "client/extension/campaign_sim.hpp"
 
 namespace {
 
 void initialize(godot::ModuleInitializationLevel level) {
-  if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) GDREGISTER_CLASS(client::BattleSim);
+  if (level != godot::MODULE_INITIALIZATION_LEVEL_SCENE) return;
+  GDREGISTER_CLASS(client::CampaignSim);  // First, because battles refer to it.
+  GDREGISTER_CLASS(client::BattleSim);
 }
 
 void terminate(godot::ModuleInitializationLevel) {}

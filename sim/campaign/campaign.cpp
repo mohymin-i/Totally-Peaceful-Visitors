@@ -276,6 +276,7 @@ Result Campaign::submit(PartyId from, const Command& command) {
   if (from.index >= state_.parties.size()) return Result::kUnknownParty;
   const Result result = check(from, command);
   if (result != Result::kAccepted) return result;
+  const std::optional<Dispatch> noted = note(from, command);
 
   // Where the order has to go, and when it can be carried out there at the earliest.
   bool aboard = false;  // Whether it goes to the fleet that the admiral is with.
@@ -311,10 +312,18 @@ Result Campaign::submit(PartyId from, const Command& command) {
   if (sent <= state_.day || by_letter) {
     const Result done = execute(from, command);
     record_history();
+    // Whoever gives an order in person sees it carried out.
+    update_known(from);
+    if (done == Result::kAccepted) remember(noted);
     return done;
   }
   // The admiral can change the course of their own fleet at once, for when it gets there.
-  if (aboard && std::holds_alternative<MoveFleet>(command)) return execute(from, command);
+  if (aboard && std::holds_alternative<MoveFleet>(command)) {
+    const Result done = execute(from, command);
+    if (done == Result::kAccepted) remember(noted);
+    return done;
+  }
+  remember(noted);
   state_.couriers.push_back({from, command, target, std::max(sent, ready_day)});
   return Result::kAccepted;
 }

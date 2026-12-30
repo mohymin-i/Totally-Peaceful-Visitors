@@ -84,6 +84,34 @@ class Campaign {
   bool knows_key_battle() const;
   bool is_story_force(FleetId fleet) const { return state_.story.force == fleet; }
 
+  // What the player knows about one of their own fleets.
+  struct FleetReport {
+    FleetId id;
+    // Where it was last seen in port, and when. Nothing if it has left since.
+    std::optional<SystemId> seen_at;
+    int seen_day = 0;
+    std::optional<Dispatch> sent;
+    // Whether the admiral is aboard, and so knows everything.
+    bool has_admiral = false;
+    // For the admiral's own fleet between systems: the next one, and when it gets there.
+    std::optional<SystemId> next;
+    int arrives_day = 0;
+    std::vector<SeenShip> ships;  // As last seen.
+  };
+  // The admiral's own fleet first. Never shows anything the player has not heard.
+  std::vector<FleetReport> own_fleets() const;
+
+  // What the player last heard that a ruler thinks of them, and when. Nothing for bands, who do not
+  // write letters.
+  struct Mood {
+    double opinion = 0.0;
+    bool ally = false;
+    int day = 0;
+  };
+  std::optional<Mood> known_mood(PartyId ruler) const;
+
+  void set_admiral(Admiral admiral) { state_.admiral = std::move(admiral); }
+
   // The player has won once peace is signed, and lost once both the flagship and the last system
   // are gone.
   Outcome outcome() const;
@@ -201,6 +229,9 @@ class Campaign {
   // Breaks any alliance and starts a war, with what that does to opinions.
   void start_hostilities(PartyId from, PartyId victim, SystemId at);
   void drop_stale_encounters();
+  // What the player will remember about this order, if it moves a fleet.
+  std::optional<Dispatch> note(PartyId from, const Command& command) const;
+  void remember(const std::optional<Dispatch>& note);
   bool in_battle(FleetId fleet) const;
   void after_victory(PartyId winner, PartyId loser, SystemId at, double value_lost);
   bool has_dock(PartyId party, SystemId system) const;
@@ -211,6 +242,9 @@ class Campaign {
   void record_history();
   // Brings every party up to date with whatever can have reached it.
   void spread_news();
+  // The same for one party's picture of the map.
+  void update_known(PartyId party);
+  SeenFleet see(const Fleet& fleet) const;
   // Something the player did, at the place where they are.
   void add_act(SystemId at, int day, PartyId victim, double amount);
   void add_act(SystemId at, int day, PartyId victim, double amount, double others);

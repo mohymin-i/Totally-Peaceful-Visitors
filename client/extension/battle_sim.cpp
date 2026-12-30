@@ -79,12 +79,37 @@ String BattleSim::start(const String& data_dir, const String& scenario, int64_t 
                         const String& difficulty) {
   try {
     scenario_ = sim::load_scenario(data_dir.utf8().get_data(), scenario.utf8().get_data());
+  } catch (const std::exception& error) {
+    return error.what();
+  }
+  return begin(data_dir, static_cast<std::uint64_t>(seed), difficulty);
+}
+
+String BattleSim::start_campaign_battle(const String& data_dir,
+                                        const godot::Ref<CampaignSim>& campaign,
+                                        const String& difficulty) {
+  if (campaign.is_null()) return "there is no campaign";
+  try {
+    scenario_ = campaign->battle_scenario();
+  } catch (const std::exception& error) {
+    return error.what();
+  }
+  if (!scenario_) return "no battle is waiting";
+  return begin(data_dir, campaign->battle_seed(), difficulty);
+}
+
+void BattleSim::conclude(const godot::Ref<CampaignSim>& campaign) const {
+  if (campaign.is_valid() && runner_) campaign->conclude(runner_->battle());
+}
+
+String BattleSim::begin(const String& data_dir, std::uint64_t seed, const String& difficulty) {
+  try {
     const auto levels = sim::load_difficulties(data_dir.utf8().get_data());
     const auto level =
         std::ranges::find(levels, std::string(difficulty.utf8().get_data()), &sim::Difficulty::id);
     if (level == levels.end()) return "unknown difficulty: " + difficulty;
-    runner_.emplace(*scenario_, sim::Random(static_cast<std::uint64_t>(seed)),
-                    sim::PlayerControl::kHuman, sim::Tactic::kStandard, level->commander);
+    runner_.emplace(*scenario_, sim::Random(seed), sim::PlayerControl::kHuman,
+                    sim::Tactic::kStandard, level->commander);
     constexpr int kMaxTicksPerFrame = 40;
     clock_.emplace(scenario_->rules.tick_seconds, kMaxTicksPerFrame);
   } catch (const std::exception& error) {
@@ -421,6 +446,9 @@ void BattleSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("recall_fighters", "ship"), &BattleSim::recall_fighters);
   ClassDB::bind_method(D_METHOD("start", "data_dir", "scenario", "seed", "difficulty"),
                        &BattleSim::start);
+  ClassDB::bind_method(D_METHOD("start_campaign_battle", "data_dir", "campaign", "difficulty"),
+                       &BattleSim::start_campaign_battle);
+  ClassDB::bind_method(D_METHOD("conclude", "campaign"), &BattleSim::conclude);
   ClassDB::bind_method(D_METHOD("list_difficulties", "data_dir"), &BattleSim::list_difficulties);
   ClassDB::bind_method(D_METHOD("advance", "seconds"), &BattleSim::advance);
   ClassDB::bind_method(D_METHOD("get_setup"), &BattleSim::get_setup);

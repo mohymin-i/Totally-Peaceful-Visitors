@@ -49,6 +49,8 @@ var click_mode := "select"
 var tutorial: Tutorial
 
 var _drawing := false
+## Whether the result of this battle has been shown.
+var _is_over := false
 var _draw_start := Vector2.ZERO
 var _prediction_age := 0.0
 var _seed := 0
@@ -60,11 +62,13 @@ var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").si
 
 @onready var map: BattleMap = $Map
 @onready var hud: Hud = $Layer/Hud
+var campaign: CampaignView
 
 
 ## Runs before the map and the panels start, and they need both of these.
 func _enter_tree() -> void:
 	settings.load_saved()
+	campaign = $Campaign
 	$Map.battle = self
 	$Layer/Hud.battle = self
 
@@ -114,15 +118,17 @@ func new_battle(battle_seed: int) -> void:
 	sim = BattleSim.new()
 	difficulties = sim.list_difficulties(data_dir)
 	difficulty = _find_difficulty()
-	if scenario == TUTORIAL and not difficulties.is_empty():
+	if scenario == TUTORIAL and not campaign.fighting and not difficulties.is_empty():
 		difficulty = difficulties[0]  # Lessons should not depend on the player's usual level.
-	var error := sim.start(data_dir, scenario, battle_seed, difficulty.get("id", ""))
+	var error := sim.start_campaign_battle(data_dir, campaign.sim, difficulty.get("id", "")) \
+			if campaign.fighting else sim.start(data_dir, scenario, battle_seed, difficulty.get("id", ""))
 	if error != "":
 		printerr(error)
 		close_battle()
 		hud.show_error(error)
 		return
 	setup = sim.get_setup()
+	_is_over = false
 	paused = true
 	speed = 1.0
 	# Numbers from the last battle mean other ships here, or none.
@@ -132,7 +138,7 @@ func new_battle(battle_seed: int) -> void:
 	_refresh()
 	select([_player_ships()[0]])
 	map.reset()
-	var lessons: Array = _read_scenario(scenario).get("tutorial", [])
+	var lessons: Array = [] if campaign.fighting else _read_scenario(scenario).get("tutorial", [])
 	tutorial = null if lessons.is_empty() else Tutorial.new(self, lessons)
 	if tutorial != null:
 		tutorial.begin()
@@ -189,7 +195,10 @@ func _process(delta: float) -> void:
 		map.queue_redraw()
 		hud.refresh()
 		return
-	if not paused and not state.finished:
+	# Orders can end a battle too, such as a surrender while it is paused.
+	if state.finished and not _is_over:
+		_finish()
+	elif not paused and not state.finished:
 		var objective_before: String = state.objective_status
 		var events := sim.advance(delta * speed)
 		_refresh()
@@ -204,9 +213,7 @@ func _process(delta: float) -> void:
 			if settings.pause_on_events:
 				paused = true
 		if state.finished:
-			if tutorial == null:
-				settings.record_score(scenario, difficulty.id, state.score)
-			hud.show_result()
+			_finish()
 	if tutorial != null:
 		tutorial.update()
 	_prediction_age += delta
@@ -214,6 +221,13 @@ func _process(delta: float) -> void:
 		update_predictions()
 	map.queue_redraw()
 	hud.refresh()
+
+
+func _finish() -> void:
+	_is_over = true
+	if tutorial == null and not campaign.fighting:
+		settings.record_score(scenario, difficulty.id, state.score)
+	hud.show_result()
 
 
 func _refresh() -> void:
@@ -376,6 +390,8 @@ func ship_at(screen: Vector2) -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if setup.is_empty():
+		return  # The star map or a menu is open. See CampaignView.
 	if hud.is_blocking():
 		if _drawing:  # Waypoints stay, so that help can be read halfway through placing them.
 			_cancel_drawing()

@@ -204,8 +204,10 @@ void Campaign::answer_offers() {
     if (offer.kind == OfferKind::kRansom && !offer.accepted) {
       add_prisoners({offer.from, offer.to, offer.people, seat(offer.from).at, state_.day});
     }
+    constexpr const char* kNames[] = {"ransom", "prisoners", "ship",       "alliance",
+                                      "treaty", "purchase",  "referendum", "supplies"};
     report(offer.accepted ? EventKind::kOfferAccepted : EventKind::kOfferRefused,
-           seat(offer.from).at, offer.from, offer.from);
+           seat(offer.from).at, offer.from, offer.to, kNames[static_cast<std::size_t>(offer.kind)]);
   }
 }
 

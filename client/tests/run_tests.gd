@@ -26,6 +26,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 	root.add_child(battle)
 	await process_frame
+	battle.campaign.save_dir = "user://test_campaign_%d" % OS.get_process_id()
 	# Without a window, Godot starts with a tiny square one and undoes any earlier change.
 	root.size = Vector2i(1600, 900)
 	await process_frame
@@ -52,7 +53,11 @@ func _initialize() -> void:
 			test_target_panel_fits, test_target_buttons_stay, test_target_buttons_with_large_text,
 			test_steady_layout, test_labels_avoid_panels,
 			test_small_words, test_condition, test_people, test_arm_crew, test_condition_keeps_cards_in_place, test_repairs, test_failures_are_reported,
-			test_surrender, test_quarter, test_mutiny]
+			test_surrender, test_quarter, test_mutiny, test_surrender_while_paused_ends_battle,
+			test_campaign_by_keyboard, test_campaign_opening, test_campaign_battle, test_campaign_far_battle, test_campaign_defeat,
+			test_campaign_saves, test_campaign_relaxed_saves, test_campaign_damaged_save,
+			test_campaign_orders, test_campaign_text_fits, test_campaign_controls_have_names,
+			test_campaign_one_button, test_campaign_shows_only_what_is_known, test_campaign_news_text]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -63,6 +68,8 @@ func _initialize() -> void:
 			continue
 		print(test.get_method())
 		var started := Time.get_ticks_msec()
+		battle.campaign.close()
+		remove_saves()
 		start_battle()
 		await test.call()
 		print("  %d ms" % (Time.get_ticks_msec() - started))
@@ -74,7 +81,17 @@ func _initialize() -> void:
 
 # --- Helpers ---
 
+func remove_saves() -> void:
+	var folder := ProjectSettings.globalize_path(battle.campaign.save_dir)
+	if DirAccess.dir_exists_absolute(folder):
+		for file in DirAccess.get_files_at(folder):
+			DirAccess.remove_absolute(folder.path_join(file))
+		DirAccess.remove_absolute(folder)
+
+
 func remove_files() -> void:
+	battle.campaign.close()
+	remove_saves()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 	var data := OS.get_user_data_dir().path_join("test_data_%d" % OS.get_process_id())
 	for folder: String in [data.path_join("scenarios"), data]:
@@ -99,7 +116,7 @@ func start_battle(battle_seed := 5) -> void:
 
 
 func press_overlay_button(text: String) -> void:
-	var window := battle.hud._overlay_content.find_children("*", "Button", true, false)
+	var window := battle.hud.window_content.find_children("*", "Button", true, false)
 	for button: Button in battle.hud._overlay_buttons.get_children() + window:
 		if button.text == text and not button.is_queued_for_deletion() and not button.disabled:
 			button.pressed.emit()
@@ -579,7 +596,7 @@ func test_bindings_are_complete() -> void:
 
 func test_rebinding() -> void:
 	battle.hud.show_controls()
-	for button: Button in battle.hud._overlay_content.get_children():
+	for button: Button in battle.hud.window_content.get_children():
 		if button.get_meta("action") == "pause":
 			button.pressed.emit()
 	await process_frame
@@ -938,9 +955,9 @@ func test_menu() -> void:
 	press_key(KEY_SPACE)
 	await settle()
 	check(battle.hud.is_blocking() and battle.paused, "nothing gets past the menu")
-	check(battle.hud._overlay_content.get_child(0).has_focus(), "the keyboard starts on the tutorial")
-	for button: Button in battle.hud._overlay_content.find_children("*", "Button", true, false):
-		check(button.disabled == (button.text == "Campaign"), "%s: only the campaign waits" % button.text)
+	check(battle.hud.window_content.get_child(0).has_focus(), "the keyboard starts on the tutorial")
+	for button: Button in battle.hud.window_content.find_children("*", "Button", true, false):
+		check(not button.disabled, "%s can be chosen" % button.text)
 	press_overlay_button("Settings")
 	battle.settings.change(&"text_scale", 1.2)
 	await settle()
@@ -993,7 +1010,7 @@ func test_challenge_list() -> void:
 	loaded.load_saved()
 	check(loaded.best_scores == settings.best_scores, "best scores are saved")
 	battle.hud.show_battles()
-	var labels: Array = battle.hud._overlay_content.find_children("*", "Label", true, false).map(
+	var labels: Array = battle.hud.window_content.find_children("*", "Label", true, false).map(
 			func(label: Label) -> String: return label.text)
 	check(labels.any(func(text: String) -> bool:
 		return "Destroy a supply station." in text and "+5 on Normal" in text), "the list shows both")
@@ -1685,3 +1702,389 @@ func test_mutiny() -> void:
 	check(battle.ships[CRUISER].unrest == "none", "either way it is over")
 	battle.settings.change(&"pause_on_events", false)
 	battle.data_dir = data
+
+
+# --- Campaign ---
+
+func title() -> String:
+	return battle.hud._overlay_title.text
+
+
+func start_campaign(relaxed := false) -> CampaignView:
+	battle.hud.show_menu()
+	battle.campaign.begin("Quill", PackedStringArray(["they", "them", "their"]), relaxed)
+	press_overlay_button("Begin")
+	await settle()
+	return battle.campaign
+
+
+## Lets days pass and closes every window, until a battle is waiting.
+func pass_until_battle(most := 400) -> void:
+	var campaign := battle.campaign
+	for day in most:
+		if not campaign.sim.get_battle().is_empty():
+			break
+		campaign.advance_day()
+		campaign._windows.clear()
+		battle.hud.close_window()
+	campaign._next_window()
+
+
+func test_surrender_while_paused_ends_battle() -> void:
+	battle.paused = true
+	battle.select_all()
+	for ship: int in battle.ships.size():
+		if not battle.ships[ship].enemy:
+			battle.sim.surrender(ship)
+	battle._refresh()
+	check(battle.state.finished, "nobody is left to fight")
+	await settle()
+	check(battle.hud.is_blocking() and title().begins_with("Defeat"), "the result appears: " + title())
+
+
+func test_campaign_by_keyboard() -> void:
+	battle.hud.show_menu()
+	await settle()
+	press_key(KEY_TAB)
+	press_key(KEY_ENTER)
+	await settle()
+	check(title().begins_with("Who commands"), "the keyboard opens the campaign: " + title())
+	for tab in 5:  # Past the name, pronouns, difficulty and saving, to Begin.
+		if root.gui_get_focus_owner() is Button and root.gui_get_focus_owner().text == "Begin":
+			break
+		press_key(KEY_TAB)
+	press_key(KEY_ENTER)
+	await settle()
+	check(battle.campaign.active and battle.campaign.state.admiral == "Quill", "the campaign begins")
+	press_key(KEY_ENTER)
+	await settle()
+	var campaign := battle.campaign
+	check(not battle.hud.is_blocking(), "Enter closes the first window")
+	press_key(KEY_SPACE)
+	check(campaign.running, "space lets days pass")
+	press_key(KEY_SPACE)
+	check(not campaign.running, "and stops them")
+	var before := campaign.system
+	press_key(KEY_E)
+	check(campaign.system == before + 1, "a key steps through the systems")
+	press_key(KEY_M)
+	await settle()
+	check(title().begins_with("Send Kind Regards"), "a key sends the fleet, after asking")
+	press_key(KEY_ENTER)
+	await settle()
+	check(campaign.fleets[0].next >= 0, "the fleet is under way")
+	press_key(KEY_TAB)
+	check(root.gui_get_focus_owner() == campaign.panels._advance, "Tab reaches the panels")
+	press_key(KEY_ESCAPE)
+	press_key(KEY_ESCAPE)
+	check(title() == "Settings", "Escape opens the settings")
+
+
+func test_campaign_opening() -> void:
+	var campaign: CampaignView = await start_campaign()
+	check(not campaign.parties[1].at_war, "the League is no enemy yet")
+	for day in 60:
+		if battle.hud.is_blocking():
+			break
+		campaign.advance_day()
+	check(title() == "The Canceled Election", "the story begins: " + title())
+	check(campaign.systems[0].owner == 0, "the colony has joined")
+	check(campaign.parties[1].at_war, "and the League is an enemy")
+	press_overlay_button("Continue")
+	for day in 60:
+		if battle.hud.is_blocking():
+			break
+		campaign.advance_day()
+	check(title() == "Disobeying Orders", "news of the squadron comes later: " + title())
+	press_overlay_button("Show me")
+	check(campaign.system == 0 and not battle.hud.is_blocking(), "the place is shown")
+	campaign.panels.update()
+	check("Disobeying Orders" in campaign.panels._task.text, "the next battle stays on screen")
+
+
+func test_campaign_battle() -> void:
+	var campaign: CampaignView = await start_campaign()
+	pass_until_battle()
+	check(title() == "Battle: Disobeying Orders", "the battle comes: " + title())
+	var day: int = campaign.state.day
+	check(not campaign.sim.step(), "the date waits for it")
+	press_overlay_button("Take command")
+	check(campaign.fighting and battle.setup.title == "Disobeying Orders", "it is fought in the battle view")
+	check(battle.ships.any(func(ship: Dictionary) -> bool: return ship.name == "Kind Regards"),
+			"with the player's own ships")
+	check(not battle.hud._overlay_buttons.get_children().any(
+			func(button: Button) -> bool: return button.text == "Challenges"), "challenges are elsewhere")
+	press_overlay_button("Begin")
+	battle.select_all()
+	for ship in battle.ships.size():
+		if battle.ships[ship].enemy:
+			battle.engage(ship)
+	run_battle(400)
+	if not battle.state.finished:  # Nothing but the player limits how long it takes.
+		battle.select_all()
+		battle.leave()
+		run_battle(1200)
+	await settle()
+	check(battle.state.finished, "the battle ends")
+	press_overlay_button("Back to the map")
+	await settle()
+	check(campaign.active and not campaign.fighting and campaign.state.day == day, "the map returns")
+	check(campaign.sim.get_battle().is_empty(), "the battle is over there too")
+	check(campaign.fleets.any(func(fleet: Dictionary) -> bool: return fleet.ships.any(
+			func(ship: Dictionary) -> bool: return ship.hull < 100)), "damage stays")
+	check(battle.settings.best_scores.keys().all(
+			func(key: String) -> bool: return key.begins_with("supply_station")), "scores are for challenges")
+
+
+func test_campaign_far_battle() -> void:
+	for commanded: bool in [true, false]:
+		var campaign: CampaignView = await start_campaign()
+		for day in 12:
+			campaign.advance_day()
+			campaign._windows.clear()
+			battle.hud.close_window()
+		campaign.panels.show_ships()
+		press_overlay_button("Send off on its own")
+		battle.hud.close_window()
+		# The frigate goes to Fallow Weald, where the League keeps one of its own.
+		var there := 4
+		var scout: Dictionary = campaign.fleets.filter(
+				func(fleet: Dictionary) -> bool: return not fleet.has_admiral)[0]
+		check(campaign.sim.move_fleet(scout.id, there) == "", "the fleet leaves")
+		# The admiral goes to Halcyon Wick, out of the way of the story.
+		check(campaign.sim.move_fleet(campaign.fleets[0].id, 27) == "", "and so does the admiral")
+		var target: int = -1
+		for day in 120:
+			campaign.advance_day()
+			campaign._windows.clear()
+			battle.hud.close_window()
+			campaign.select_fleet(scout.id)
+			if campaign.fleet_info().at == there or not campaign.sim.get_battle().is_empty():
+				break
+		if campaign.sim.get_battle().is_empty():
+			for fleet: Dictionary in campaign.systems[there].fleets:
+				target = fleet.id
+			check(target >= 0, "the enemy is known")
+			check(campaign.sim.attack(scout.id, target) == "", "an attack can be ordered from afar")
+			for day in 40:
+				if not campaign.sim.get_battle().is_empty():
+					break
+				campaign.advance_day()
+				campaign._windows.clear()
+				battle.hud.close_window()
+		campaign._next_window()
+		check(title() == "Battle: An Unplanned Meeting", "a distant battle waits: " + title())
+		if commanded:
+			press_overlay_button("Take command")
+			press_overlay_button("Begin")
+			battle.paused = true
+			battle.select_all()
+			battle.surrender()
+			await settle()
+			press_overlay_button("Back to the map")
+			await settle()
+			check(campaign.active, "a distant battle can be commanded")
+			continue
+		var day: int = campaign.state.day
+		press_overlay_button("Leave it to your captains")
+		check("news" in campaign.panels._latest.text, "it says when news comes")
+		check(campaign.sim.get_battle().is_empty(), "the captains have fought it")
+		var heard := -1
+		for later in 80:
+			campaign.advance_day()
+			campaign._windows.clear()
+			battle.hud.close_window()
+			if campaign.sim.get_news().any(func(event: Dictionary) -> bool:
+					return event.at == there and event.kind == "battle"):
+				heard = campaign.state.day
+				break
+		check(heard - day == campaign.sim.courier_days(there), "and the news takes as long as a ship")
+
+
+func test_campaign_defeat() -> void:
+	var campaign: CampaignView = await start_campaign()
+	pass_until_battle()
+	press_overlay_button("Take command")
+	press_overlay_button("Begin")
+	battle.paused = true
+	battle.select_all()
+	battle.surrender()
+	await settle()
+	press_overlay_button("Back to the map")
+	await settle()
+	var lost := false
+	for day in 90:
+		if title() == "Disobeying Orders: lost" and battle.hud.is_blocking():
+			lost = true
+		battle.hud.close_window()
+		campaign.advance_day()
+	check(lost, "the defeat is announced")
+	check(campaign.state.outcome == "ongoing", "a lost fleet is not the end")
+	check(campaign.systems[0].owner == 0, "the last system is spared")
+	check(not campaign.fleets.is_empty(), "and it fits out a new ship")
+
+
+func test_campaign_saves() -> void:
+	var campaign: CampaignView = await start_campaign()
+	for day in 5:
+		campaign.advance_day()
+	battle.hud.show_menu()
+	check(not campaign.active and campaign.has_autosave(), "leaving saves")
+	campaign.panels.show_menu()
+	press_overlay_button("Continue")
+	await settle()
+	check(campaign.state.day == 5 and campaign.state.admiral == "Quill", "the campaign goes on")
+	campaign.panels.update()
+	check(not campaign.panels._save.visible, "with one save there is nothing to choose")
+	# A battle left halfway starts again.
+	pass_until_battle()
+	press_overlay_button("Take command")
+	press_overlay_button("Begin")
+	run_battle(20)
+	battle.hud.show_abandon()
+	check("just before" in battle.hud._overlay_text.text, "it says what is lost")
+	press_overlay_button("Main menu")
+	campaign.resume()
+	await settle()
+	check(title().begins_with("Battle:"), "the battle still waits: " + title())
+
+
+func test_campaign_relaxed_saves() -> void:
+	var campaign: CampaignView = await start_campaign(true)
+	campaign.panels.update()
+	check(campaign.panels._save.visible, "a relaxed campaign can be saved freely")
+	campaign.panels.show_saves()
+	press_overlay_button("Save now")
+	check(campaign.list_saves().size() == 1, "one save")
+	battle.hud.close_window()
+	for day in 4:
+		campaign.advance_day()
+	campaign.panels.show_saves()
+	press_overlay_button("Load day 0")
+	await settle()
+	check(campaign.state.day == 0, "loading goes back")
+	campaign.panels.show_saves()
+	press_overlay_button("Delete")
+	check(campaign.list_saves().size() == 1, "deleting asks first")
+	press_overlay_button("Delete")
+	check(campaign.list_saves().is_empty(), "and then deletes")
+
+
+func test_campaign_damaged_save() -> void:
+	await start_campaign()
+	battle.hud.show_menu()
+	FileAccess.open(battle.campaign.save_dir.path_join(CampaignView.AUTOSAVE), FileAccess.WRITE) \
+			.store_string("{ not a campaign")
+	battle.campaign.resume()
+	check(not battle.campaign.active and battle.hud.is_blocking(), "a damaged save opens nothing")
+	check("cannot load" in battle.hud._overlay_text.text, "and says why")
+	press_overlay_button("Main menu")
+	check(title() == "Totally Peaceful Visitors", "the menu still works")
+
+
+func test_campaign_orders() -> void:
+	var campaign: CampaignView = await start_campaign()
+	pass_until_battle(12)  # Rathe Stead joins on the way.
+	battle.hud.close_window()
+	campaign.panels.show_ships()
+	press_overlay_button("Send off on its own")
+	check(campaign.fleets.size() == 2, "a ship can leave the fleet")
+	battle.hud.close_window()
+	campaign.select_fleet(campaign.fleets[1].id)
+	campaign.select_system(1)
+	campaign.panels.ask_send()
+	press_overlay_button("Send")
+	check(campaign.fleet_place(campaign.fleets[1]).begins_with("sent to"), "a distant fleet is out of sight")
+	campaign.select_system(0)
+	campaign.panels.ask_build(0, "light_frigate")
+	press_overlay_button("Build")
+	check("needs a name" in battle.hud._overlay_text.text, "a ship needs a name")
+	battle.hud.window_content.find_children("*", "LineEdit", true, false)[0].text = "Proof of Concept"
+	press_overlay_button("Build")
+	check("cannot afford" in battle.hud._overlay_text.text, "refusals are explained in the window")
+	battle.hud.close_window()
+	campaign.panels.ask_aid(1)
+	press_overlay_button("10 Materiel")
+	check("needs" in campaign.panels._latest.text, "aid travels: " + campaign.panels._latest.text)
+	campaign.panels.ask_cede(0)
+	press_overlay_button("The Purples")
+	press_overlay_button("Give it away")
+	check(campaign.systems[0].owner == 2, "a system can be handed over")
+
+
+func test_campaign_text_fits() -> void:
+	var campaign: CampaignView = await start_campaign()
+	pass_until_battle()
+	battle.hud.close_window()
+	for text_size: float in [0.8, 1.0, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", text_size)
+		campaign.map.open_at(0)
+		await settle()
+		var screen := battle.hud.get_viewport_rect().grow(1.0)
+		for panel: Control in [campaign.panels._top, campaign.panels._left, campaign.panels._right,
+				campaign.panels._log_panel]:
+			check(screen.encloses(panel.get_global_rect()), "%s stays on screen at %d%%"
+					% [panel.name, roundi(100 * text_size)])
+		check(not campaign.panels._left.get_global_rect().intersects(
+				campaign.panels._log_panel.get_global_rect()), "the fleets do not cover the news")
+		for open: Callable in [campaign.panels.show_ships, campaign.panels.show_powers,
+				campaign.panels.show_systems, campaign.panels.show_report, campaign.panels.show_help,
+				campaign.panels.show_party.bind(8), campaign.panels.show_creation]:
+			open.call()
+			await settle()
+			check(screen.encloses(battle.hud._overlay.get_global_rect()), "%s fits at %d%%"
+					% [title(), roundi(100 * text_size)])
+		battle.hud.close_window()
+	battle.settings.change(&"text_scale", 1.0)
+
+
+func test_campaign_controls_have_names() -> void:
+	var campaign: CampaignView = await start_campaign()
+	campaign.advance_day()
+	campaign.panels.update()
+	campaign.panels.show_creation()
+	for place: Control in [campaign.panels, battle.hud._overlay]:
+		for kind: String in ["Button", "LineEdit"]:
+			for control in place.find_children("*", kind, true, false):
+				check((control is Button and control.text != "") or control.accessibility_name != "",
+						"%s has a name" % control.get_path())
+
+
+func test_campaign_one_button() -> void:
+	var campaign: CampaignView = await start_campaign()
+	var at := campaign.map.to_screen(campaign.map._place(1))
+	click(MOUSE_BUTTON_LEFT, at)
+	check(campaign.system == 1, "clicking chooses a system")
+	await settle()
+	var labels := campaign.panels.find_children("*", "Button", true, false).filter(
+			func(button: Button) -> bool: return button.is_visible_in_tree()).map(
+			func(button: Button) -> String: return button.text)
+	for wanted: String in ["Send Kind Regards", "Left", "Zoom in", "Show all", "Advance", "Systems"]:
+		check(labels.any(func(text: String) -> bool: return text.begins_with(wanted)),
+				"there is a button to do this: " + wanted)
+
+
+func test_campaign_shows_only_what_is_known() -> void:
+	var campaign: CampaignView = await start_campaign()
+	for index: int in campaign.systems.size():
+		var days := campaign.sim.courier_days(index)
+		check(campaign.state.day - campaign.systems[index].day == days or campaign.state.day < days,
+				"%s is as old as its news" % campaign.systems[index].name)
+	for party: Dictionary in campaign.parties:
+		if party.kind == "band":
+			check(party.lair == -1 and party.opinion == null, "%s hides" % party.name)
+
+
+func test_campaign_news_text() -> void:
+	var campaign: CampaignView = await start_campaign()
+	for kind: String in ["fleet_arrived", "fleet_lost", "order_failed", "ship_repaired", "ship_built",
+			"militia_raised", "crews_unpaid", "system_changed", "battle", "ship_lost", "ship_captured",
+			"ship_recovered", "ship_returned", "prisoners_taken", "prisoners_returned", "offer_accepted",
+			"offer_refused", "revolt_began", "revolt_crushed", "vote_lost", "raided", "allied",
+			"favor_asked", "favor_done", "band_destroyed", "peace_offered", "peace_signed"]:
+		for who: int in [0, 1]:
+			var event := {kind = kind, day = 3, heard = 5, at = 1, who = who, other = 1 - who,
+					detail = "revolt" if kind == "system_changed" else "Mild Concern"}
+			var line := NewsText.line(campaign, event)
+			check(line.begins_with("Day 5: ") and line.ends_with(", 2 days ago.")
+					and "Something" not in line and "%" not in line, "%s reads well: %s" % [kind, line])

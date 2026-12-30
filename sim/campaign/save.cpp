@@ -98,9 +98,10 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Fleet, id, owner, at, path, arrives_day, ship
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SystemState, owner, joined_day, support, revolt_ends, vote_day,
                                    raided_until)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Purse, materiel, manpower, intel)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SeenShip, name, ship_class, points)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SeenShip, number, name, ship_class, hull, dock_until, points)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SeenFleet, id, owner, ships)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SystemView, owner, fleets, support, in_revolt)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Attitude, ruler, opinion, ally)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SystemView, owner, fleets, attitudes, support, in_revolt)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Sighting, day, view)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Favor, band, materiel, asked_day, until_day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Mission, fleet, to, points, over_day)
@@ -111,6 +112,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Construction, at, owner, ship_class, name, re
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Courier, from, command, to, arrives_day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Event, kind, day, at, who, other, detail)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Message, reader, event)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(HeardNews, day, event)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Act, at, day, victim, amount, others, unaware)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Prisoners, holder, people_of, people, at, day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Offer, kind, from, to, price, people, ship, answered, accepted,
@@ -121,16 +123,19 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Encounter, attacker, defender)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Rumor, at, day, support, abandons, joins, certain)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Story, act, battle, attempt, phase, next_day, force,
                                    force_attacks, at, day)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Admiral, name, pronouns, relaxed)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Dispatch, fleet, to, day, ships)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(State, day, random, next_number, systems, parties, fleets,
                                    constructions, couriers, history, mail, acts, prisoners, offers,
-                                   lost_ships, disappearances, encounters, rumors, story)
+                                   lost_ships, disappearances, encounters, rumors, story, admiral,
+                                   dispatches, log)
 
 namespace {
 
 using Json = nlohmann::json;
 
 // Raise this whenever the saved state changes shape.
-constexpr int kVersion = 4;
+constexpr int kVersion = 5;
 
 template <typename Items>
 std::vector<std::string> ids(const Items& items) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -7,6 +8,7 @@
 #include <godot_cpp/variant/string.hpp>
 #include <optional>
 
+#include "client/extension/campaign_sim.hpp"
 #include "sim/core/fixed_step_clock.hpp"
 #include "sim/fleet/scenario_runner.hpp"
 
@@ -22,6 +24,13 @@ class BattleSim : public godot::RefCounted {
   // method requires a successful start.
   godot::String start(const godot::String& data_dir, const godot::String& scenario, int64_t seed,
                       const godot::String& difficulty);
+
+  // The same for the battle that a campaign is waiting for.
+  godot::String start_campaign_battle(const godot::String& data_dir,
+                                      const godot::Ref<CampaignSim>& campaign,
+                                      const godot::String& difficulty);
+  // Tells the campaign how that battle ended.
+  void conclude(const godot::Ref<CampaignSim>& campaign) const;
 
   // Every difficulty from easiest to hardest, or nothing if the data could not be loaded, which
   // start() then explains.
@@ -71,6 +80,8 @@ class BattleSim : public godot::RefCounted {
   static void _bind_methods();
 
  private:
+  godot::String begin(const godot::String& data_dir, std::uint64_t seed,
+                      const godot::String& difficulty);
   godot::String submit(const sim::Command& command);
 
   std::optional<sim::Scenario> scenario_;

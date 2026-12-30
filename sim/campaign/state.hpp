@@ -58,8 +58,12 @@ struct Purse {
 
 // What a traveler can see in a system: who rules it, and the fleets in port.
 struct SeenShip {
+  ShipNumber number;
   std::string name;
   std::size_t ship_class = 0;
+  // In whole percent.
+  int hull = 100;
+  int dock_until = 0;
   // What it still seems to be worth, because damage shows. Zero if it cannot fight.
   double points = 0.0;
   friend bool operator==(const SeenShip&, const SeenShip&) = default;
@@ -70,9 +74,17 @@ struct SeenFleet {
   std::vector<SeenShip> ships;
   friend bool operator==(const SeenFleet&, const SeenFleet&) = default;
 };
+// What the ruler who sits in a system thinks of the player.
+struct Attitude {
+  PartyId ruler;
+  double opinion = 0.0;
+  bool ally = false;
+  friend bool operator==(const Attitude&, const Attitude&) = default;
+};
 struct SystemView {
   PartyId owner;
   std::vector<SeenFleet> fleets;
+  std::vector<Attitude> attitudes;
   double support = 0.0;
   bool in_revolt = false;
   friend bool operator==(const SystemView&, const SystemView&) = default;
@@ -194,6 +206,12 @@ struct Message {
   Event event;
 };
 
+// An event, and the day the player heard of it.
+struct HeardNews {
+  int day = 0;
+  Event event;
+};
+
 // Something the player did that changes opinions once people hear of it.
 struct Act {
   SystemId at;
@@ -277,6 +295,23 @@ struct Disappearance {
   int day = 0;
 };
 
+// Whom the player plays, and how.
+struct Admiral {
+  std::string name;
+  // Subject, object and possessive, such as "they", "them" and "their".
+  std::vector<std::string> pronouns;
+  // Whether this campaign can be saved freely. The rules are the same.
+  bool relaxed = false;
+};
+
+// Where the player last sent a fleet, which is all they know until somebody sees it there.
+struct Dispatch {
+  FleetId fleet;
+  SystemId to;
+  int day = 0;
+  std::vector<SeenShip> ships;  // As last seen at the time.
+};
+
 enum class StoryPhase {
   kWaiting,  // The next key battle has not come up yet.
   kNotice,   // The squadron is getting ready to attack.
@@ -320,6 +355,10 @@ struct State {
   std::vector<Encounter> encounters;
   std::vector<Rumor> rumors;
   Story story;
+  Admiral admiral;
+  std::vector<Dispatch> dispatches;
+  // The latest news that reached the player, oldest first.
+  std::vector<HeardNews> log;
 };
 
 }  // namespace sim::campaign

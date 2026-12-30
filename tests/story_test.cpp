@@ -331,6 +331,7 @@ TEST_CASE("the League strikes back once the player's ships are worn down") {
   for (const bool worn : {false, true}) {
     auto game = only_war(
         [&](campaign::State& state) {
+          state.parties[greens.index].at_war = true;
           state.systems[place("nemorous_holt").index].owner = kPlayer;
           auto& fleet = player_fleet(state);
           fleet.at = place("nemorous_holt");
@@ -416,4 +417,21 @@ TEST_CASE("a ship can be broken up, unless the admiral is aboard") {
   CHECK(game.purse(kPlayer).materiel > before.materiel);
   CHECK(game.purse(kPlayer).manpower == Approx(before.manpower + 8.0));
   CHECK(-game.monthly_materiel(kPlayer) < upkeep);
+}
+
+TEST_CASE("the League is no enemy until the player disobeys, and they hear why at once") {
+  campaign::Campaign game(full_content(), sim::Random(4));
+  const auto greens = party("greens");
+  CHECK_FALSE(game.state().parties[greens.index].at_war);
+  bool told = false;
+  while (!told) {
+    REQUIRE(game.step());
+    const bool joined = game.state().systems[place("rathe_stead").index].owner == kPlayer;
+    for (const auto& message : game.news()) {
+      told = told ||
+             (message.reader == kPlayer && message.event.kind == campaign::EventKind::kActBegan);
+    }
+    CHECK(joined == told);
+    CHECK(game.state().parties[greens.index].at_war == told);
+  }
 }

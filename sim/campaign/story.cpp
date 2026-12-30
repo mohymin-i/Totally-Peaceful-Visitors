@@ -70,7 +70,9 @@ void Campaign::open_key_battle(const KeyBattle& battle) {
     state_.parties[act.against.index].ally = false;
     state_.parties[act.against.index].strikes_from_day = state_.day + content_.powers.regroup_days;
     for (const PartyId party : act.truce) state_.parties[party.index].at_war = false;
-    report(EventKind::kActBegan, start, kPlayer, act.against, act.id);
+    // A revolt is news from the colony itself, and anything else comes from the enemy.
+    const SystemId origin = battle.rises.empty() ? start : battle.rises.front();
+    report(EventKind::kActBegan, origin, kPlayer, act.against, act.id);
   }
   for (const SystemId system : battle.rises) {
     if (!(state_.systems[system.index].owner == kPlayer)) join(system, kPlayer, Way::kRevolt);

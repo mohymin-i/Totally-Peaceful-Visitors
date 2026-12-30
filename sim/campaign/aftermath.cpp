@@ -253,6 +253,7 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
   }
   if (key_battle_fought) settle_key_battle(result.holds_field == Side::kPlayer);
   record_history();
+  update_known(kPlayer);
 }
 
 }  // namespace sim::campaign

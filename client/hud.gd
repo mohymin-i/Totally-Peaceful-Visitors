@@ -97,7 +97,7 @@ var _overlay: PanelContainer
 var _overlay_title: Label
 var _overlay_text: Label
 var _overlay_scroll: ScrollContainer
-var _overlay_content: VBoxContainer
+var window_content: VBoxContainer
 var _overlay_buttons: HFlowContainer
 var _crash_dialog: ConfirmationDialog
 var _surrender_dialog: ConfirmationDialog
@@ -120,6 +120,7 @@ func _ready() -> void:
 		battle.order(func(ship: int) -> String: return battle.sim.crash_into_planet(ship)))
 	_surrender_dialog = _dialog("Surrender?", "Surrender", battle.surrender)
 	battle.settings.changed.connect(apply_settings)
+	battle.campaign.panels.build(self)
 	apply_settings()
 
 
@@ -128,7 +129,7 @@ func apply_settings() -> void:
 	theme = _make_theme()
 	_labels = _labels.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]))
 	for entry in _labels:
-		entry[0].add_theme_font_size_override("font_size", _scaled(entry[1]))
+		entry[0].add_theme_font_size_override("font_size", scaled(entry[1]))
 	for entry in _tips:
 		entry[0].tooltip_text = "%s: %s" % [battle.settings.input_name(entry[1]), entry[2]]
 		entry[0].accessibility_description = entry[0].tooltip_text
@@ -136,9 +137,10 @@ func apply_settings() -> void:
 	_revealed = -1  # Another text size moves everything.
 	if not battle.ships.is_empty():
 		_rebuild_fleet()
+	battle.campaign.panels.apply_settings()
 
 
-func _scaled(size: float) -> int:
+func scaled(size: float) -> int:
 	return roundi(size * battle.settings.text_scale)
 
 
@@ -153,15 +155,15 @@ func _lay_out() -> void:
 	var side := side_width()
 	var orders := minf(680.0 * text, view.x * 0.66)
 	# As wide as their longest texts, so the bar does not shift under the mouse.
-	_clock.custom_minimum_size.x = _scaled(60)
-	_pause.custom_minimum_size.x = _scaled(76)
-	_hide.custom_minimum_size.x = _scaled(110)
+	_clock.custom_minimum_size.x = scaled(60)
+	_pause.custom_minimum_size.x = scaled(76)
+	_hide.custom_minimum_size.x = scaled(110)
 	_log_box.custom_minimum_size.x = minf(400.0 * text, view.x - orders - 40.0)
-	_fit(_orders_scroll, orders, view.y * 0.4)
+	fit(_orders_scroll, orders, view.y * 0.4)
 	var lesson := _lesson.size.y + 8.0 if _lesson.visible else 0.0
 	var room := view.y - _top.size.y - lesson - maxf(_orders_scroll.custom_minimum_size.y,
 			_log_box.get_combined_minimum_size().y) - 48.0
-	_fit(_left_scroll, side, room)
+	fit(_left_scroll, side, room)
 	# The right column runs the full height if the orders leave room beside them, so that everything
 	# about a target shows at once. With large text it has to stay above them.
 	var beside := _log_box.custom_minimum_size.x + orders + side + 56.0 <= view.x
@@ -172,15 +174,15 @@ func _lay_out() -> void:
 	# when an enemy is chosen, and move the button under the mouse to another row.
 	_right_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if beside \
 			else ScrollContainer.SCROLL_MODE_RESERVE
-	_fit(_right_scroll, side, view.y - _top.size.y - lesson - 32.0 if beside else room)
+	fit(_right_scroll, side, view.y - _top.size.y - lesson - 32.0 if beside else room)
 	if _overlay.visible:
-		_fit(_overlay_scroll, minf(680.0 * text, view.x - 60.0),
+		fit(_overlay_scroll, minf(680.0 * text, view.x - 60.0),
 				view.y - _overlay_buttons.size.y - _overlay_title.size.y - 100.0)
 		_overlay_buttons.custom_minimum_size.x = _overlay_scroll.custom_minimum_size.x
 
 
 ## Gives a scrolling area the height of its content, up to a limit.
-func _fit(scroll: ScrollContainer, width: float, most: float) -> void:
+func fit(scroll: ScrollContainer, width: float, most: float) -> void:
 	var content: Control = scroll.get_child(0)
 	var height := minf(content.get_combined_minimum_size().y, maxf(most, 60.0))
 	scroll.custom_minimum_size = Vector2(width, height)
@@ -209,7 +211,10 @@ func _input(event: InputEvent) -> void:
 				and get_viewport().gui_get_focus_owner() == null:
 			# Godot only moves the keyboard on from a control that already has it.
 			get_viewport().set_input_as_handled()
-			_pause.grab_focus()
+			if battle.campaign.active:
+				battle.campaign.panels.focus_first()
+			else:
+				_pause.grab_focus()
 
 
 ## Backs out of one thing at a time, then opens the settings.
@@ -223,6 +228,10 @@ func _on_escape() -> void:
 		get_viewport().gui_release_focus()
 	elif not battle.cancel_course():
 		show_settings()
+
+
+func hide_panels() -> void:
+	_panels.hide()
 
 
 func toggle_panels() -> void:
@@ -272,33 +281,35 @@ func _is_asking() -> bool:
 
 ## The first screen.
 func show_menu() -> void:
+	battle.campaign.close()
 	battle.close_battle()
 	_panels.hide()
 	if battle.difficulties.is_empty():
 		show_error("The files in %s are missing or damaged." % battle.data_dir, false)
 		return
-	_show_overlay("Totally Peaceful Visitors", "We come in peace. Please disregard the railguns.",
+	show_window("Totally Peaceful Visitors", "We come in peace. Please disregard the railguns.",
 			[["Quit", func() -> void: get_tree().quit()]])
 	for entry: Array in [
 			["Tutorial", "Learn to play, one step at a time.", battle.start_tutorial],
-			["Campaign", "The story. Not ready yet.", Callable()],
+			["Campaign", "The story, from one battle to the next.", battle.campaign.panels.show_menu],
 			["Challenges", "Separate battles with no story, in any order.", show_battles],
 			["Settings", "Text size, contrast, motion, controls and more.",
 				show_settings.bind(show_menu)]]:
-		var button := _add_choice(entry[0], entry[2])
+		var button := add_choice(entry[0], entry[2])
 		button.accessibility_description = entry[1]
-		button.disabled = not entry[2].is_valid()
-		if button.disabled:
-			button.focus_mode = Control.FOCUS_NONE
-		var help := _add_label(_overlay_content, 14)
+		var help := add_label(window_content, 14)
 		help.text = entry[1]
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_overlay_content.get_child(0).grab_focus()
+	window_content.get_child(0).grab_focus()
 
 
 ## Asks first, because a battle cannot be continued later.
 func show_abandon() -> void:
-	_show_overlay("Leave for the main menu?", "This battle ends here and is not saved.",
+	if battle.campaign.active:
+		show_menu()  # It is saved on the way out.
+		return
+	show_window("Leave for the main menu?", "This battle is not saved. The campaign will go on from "
+			+ "just before it." if battle.campaign.fighting else "This battle ends here and is not saved.",
 			[["Main menu", show_menu], ["Back", show_settings]])
 
 
@@ -321,8 +332,9 @@ func show_briefing() -> void:
 				% [key.call("pause"), key.call("help")]
 		buttons.insert(1, ["How to play", show_help.bind(show_briefing)])
 		buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
-		buttons.insert(4, ["Challenges", show_battles])
-	_show_overlay(battle.setup.title, text, buttons)
+		if not battle.campaign.fighting:
+			buttons.insert(4, ["Challenges", show_battles])
+	show_window(battle.setup.title, text, buttons)
 
 
 func _how_to_play() -> String:
@@ -371,7 +383,7 @@ func show_help(back := Callable()) -> void:
 	battle.paused = true
 	var close: Array = ["Back", back] if back.is_valid() else ["Close", func() -> void: pass]
 	var standing := _standing_text()
-	_show_overlay("Help: %s" % battle.setup.title, "Now: %s.\n\n%s\n\n%s\n\n%s" % [
+	show_window("Help: %s" % battle.setup.title, "Now: %s.\n\n%s\n\n%s\n\n%s" % [
 			_objective_text(), battle.setup.briefing + ("\n\n" + standing if standing != "" else ""),
 			_how_to_play(),
 			"Page Up and Page Down scroll windows like this one."],
@@ -384,7 +396,7 @@ func show_messages(back := Callable()) -> void:
 	battle.paused = true
 	var lines := _log_lines.duplicate()
 	lines.reverse()
-	_show_overlay("Messages", "\n".join(lines) if not lines.is_empty() else "None yet.",
+	show_window("Messages", "\n".join(lines) if not lines.is_empty() else "None yet.",
 			[["Help", show_help.bind(back)],
 			["Back", back] if back.is_valid() else ["Close", func() -> void: pass]])
 
@@ -397,11 +409,11 @@ func show_settings(back := Callable()) -> void:
 	if not back.is_valid():
 		buttons.append(["Main menu", show_abandon])
 	buttons.append(["Back" if back.is_valid() else "Close", close])
-	_show_overlay("Settings", "Changes apply at once and are saved.", buttons)
+	show_window("Settings", "Changes apply at once and are saved.", buttons)
 	var settings := battle.settings
 	var row := HFlowContainer.new()
-	_overlay_content.add_child(row)
-	var title := _add_label(row, 15)
+	window_content.add_child(row)
+	var title := add_label(row, 15)
 	var slider := _slider(row, "Text size", Settings.MIN_TEXT, Settings.MAX_TEXT, 0.1)
 	slider.value = settings.text_scale
 	title.text = "Text size %d%%" % roundi(100.0 * settings.text_scale)
@@ -418,7 +430,7 @@ func show_settings(back := Callable()) -> void:
 			[&"pause_on_events", "Pause when something important happens",
 				"Arrivals, ships put out of action, boarding results, your crews about to give up and "
 				+ "changes to the objective."]]:
-		var box := _button("", func() -> void: pass)
+		var box := make_button("", func() -> void: pass)
 		box.toggle_mode = true
 		box.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		box.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -431,14 +443,14 @@ func show_settings(back := Callable()) -> void:
 		box.toggled.connect(func(on: bool) -> void:
 			settings.change(entry[0], on)
 			describe.call())
-		_overlay_content.add_child(box)
-		var help := _add_label(_overlay_content, 14)
+		window_content.add_child(box)
+		var help := add_label(window_content, 14)
 		help.text = entry[2]
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func show_controls(back := Callable()) -> void:
-	_show_overlay("Controls", "Choose an action, then press the key or mouse button for it. If "
+	show_window("Controls", "Choose an action, then press the key or mouse button for it. If "
 			+ "another action has it, the two swap. Escape cancels. Escape, Tab and the mouse wheel "
 			+ "cannot be changed.", [
 			["Restore defaults", func() -> void:
@@ -448,7 +460,7 @@ func show_controls(back := Callable()) -> void:
 				show_controls(back)],
 			["Back", show_settings.bind(back)]])
 	for action: String in Settings.ACTIONS:
-		var button := _button("", func() -> void: pass)
+		var button := make_button("", func() -> void: pass)
 		button.set_meta("action", action)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.pressed.connect(func() -> void:
@@ -456,12 +468,12 @@ func show_controls(back := Callable()) -> void:
 			# Wait for the press that chose this row to end, or it would bind itself.
 			await get_tree().process_frame
 			_capturing = action)
-		_overlay_content.add_child(button)
+		window_content.add_child(button)
 	_name_controls()
 
 
 func _name_controls() -> void:
-	for button in _overlay_content.get_children():
+	for button in window_content.get_children():
 		if button.has_meta("action"):
 			var action: String = button.get_meta("action")
 			button.text = "%s: %s" % [Settings.ACTIONS[action][0], battle.settings.input_name(action)]
@@ -512,7 +524,7 @@ func show_report() -> void:
 	for party: Dictionary in battle.state.parties:
 		lines.append("Party from %s aboard %s, %d seconds left." % [_name_of(party.ship),
 				_name_of(party.target), ceili(party.seconds_remaining)])
-	_show_overlay("Report", "\n".join(lines), [["Close", func() -> void: pass]])
+	show_window("Report", "\n".join(lines), [["Close", func() -> void: pass]])
 
 
 func describe_ship(index: int) -> String:
@@ -609,31 +621,31 @@ func show_difficulties() -> void:
 				else "", entry.description])
 		buttons.append([entry.name, func() -> void: battle.choose_difficulty(entry.id)])
 	buttons.append(["Back", show_battles if battle.setup.is_empty() else show_briefing])
-	_show_overlay("Difficulty", "\n\n".join(lines), buttons)
+	show_window("Difficulty", "\n\n".join(lines), buttons)
 
 
 ## Separate battles, chosen from the menu.
 func show_battles() -> void:
 	battle.close_battle()
 	_panels.hide()
-	_show_overlay("Challenges", "Play them in any order. The first is a good place to start.", [
+	show_window("Challenges", "Play them in any order. The first is a good place to start.", [
 			["Difficulty: %s" % battle.difficulty.name, show_difficulties], ["Back", show_menu]])
 	for entry: Array in battle.list_battles():
-		var button := _add_choice(entry[1], func() -> void: battle.choose_battle(entry[0]))
+		var button := add_choice(entry[1], func() -> void: battle.choose_battle(entry[0]))
 		var best := battle.best_result(entry[0])
-		var help := _add_label(_overlay_content, 14)
+		var help := add_label(window_content, 14)
 		help.text = entry[2] + ("  " + best if best != "" else "")
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.accessibility_description = help.text
-	_overlay_content.get_child(0).grab_focus()
+	window_content.get_child(0).grab_focus()
 
 
 ## A large button inside a window. Choosing it closes the window.
-func _add_choice(text: String, action: Callable) -> Button:
-	var button := _button(text, func() -> void:
+func add_choice(text: String, action: Callable) -> Button:
+	var button := make_button(text, func() -> void:
 		_overlay.hide()
 		action.call())
-	_overlay_content.add_child(button)
+	window_content.add_child(button)
 	return button
 
 
@@ -658,7 +670,7 @@ func show_result() -> void:
 		lines.append("\nThe enemy's opinion of you: %+d" % roundi(battle.state.standing.opinion))
 	if battle.tutorial != null:
 		var is_met: bool = battle.state.objective_status == "met"
-		_show_overlay("Orientation complete" if is_met else "Orientation is over",
+		show_window("Orientation complete" if is_met else "Orientation is over",
 				"That is everything you need. Challenges are the place to practice, and Easy is a "
 				+ "fair place to start." if is_met else "Your ships are gone or home, but the "
 				+ "station was not taken. Try again whenever you like.", [
@@ -666,7 +678,12 @@ func show_result() -> void:
 			["Repeat the tutorial", battle.start_tutorial],
 			["Main menu", show_menu]])
 		return
-	_show_overlay("%s: %+d" % [title, roundi(score)], "\n".join(lines), [
+	if battle.campaign.fighting:
+		lines.append("\nWrecks, prisoners and stragglers are sorted out over the next days.")
+		show_window("%s: %+d" % [title, roundi(score)], "\n".join(lines),
+				[["Back to the map", battle.campaign.finish_battle]])
+		return
+	show_window("%s: %+d" % [title, roundi(score)], "\n".join(lines), [
 		["New battle", func() -> void: battle.new_battle(int(Time.get_unix_time_from_system()))],
 		["Replay this one", func() -> void: battle.replay()],
 		["Challenges", show_battles],
@@ -691,7 +708,7 @@ func _fate(ship: Dictionary) -> String:
 
 func show_error(message: String, has_menu := true) -> void:
 	_panels.hide()
-	_show_overlay("Cannot start the battle", message, [["Main menu", show_menu]] if has_menu
+	show_window("Cannot start the battle", message, [["Main menu", show_menu]] if has_menu
 			else [["Quit", func() -> void: get_tree().quit()]])
 
 
@@ -1078,13 +1095,13 @@ func _build_layout() -> void:
 	_middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	main.add_child(_middle)
-	_left_scroll = _scroll(_middle)
+	_left_scroll = make_scroll(_middle)
 	_left_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_middle.add_child(gap)
-	_right_scroll = _scroll(_middle)
+	_right_scroll = make_scroll(_middle)
 	_right_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_bottom = HBoxContainer.new()
 	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1096,51 +1113,51 @@ func _build_layout() -> void:
 func _build_top_bar() -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 12)
-	_top = _panel(row, _panels)
+	_top = make_panel(row, _panels)
 	_panels.move_child(_top, 0)
-	_clock = _add_label(row, 20)
+	_clock = add_label(row, 20)
 	_clock.accessibility_name = "Battle time"
-	_pause = _button("Pause", func() -> void: battle.toggle_pause())
-	_tip(_pause, "pause", "Orders work while paused.")
+	_pause = make_button("Pause", func() -> void: battle.toggle_pause())
+	add_tip(_pause, "pause", "Orders work while paused.")
 	row.add_child(_pause)
 	for value in BattleView.SPEEDS:
-		var button := _button("%sx" % str(value).trim_suffix(".0"), func() -> void: battle.speed = value)
+		var button := make_button("%sx" % str(value).trim_suffix(".0"), func() -> void: battle.speed = value)
 		button.accessibility_name = "Speed %s times" % str(value).trim_suffix(".0")
 		button.toggle_mode = true
 		_speeds.append(button)
 		row.add_child(button)
-	var report := _button("Report", show_report)
-	_tip(report, "report", "Pause and read the whole situation in words.")
+	var report := make_button("Report", show_report)
+	add_tip(report, "report", "Pause and read the whole situation in words.")
 	row.add_child(report)
-	var help := _button("Help", show_help)
-	_tip(help, "help", "Pause and read the briefing and controls again.")
+	var help := make_button("Help", show_help)
+	add_tip(help, "help", "Pause and read the briefing and controls again.")
 	row.add_child(help)
-	var settings := _button("Settings", func() -> void: show_settings(),
+	var settings := make_button("Settings", func() -> void: show_settings(),
 			"Escape: text size, contrast, motion, controls and more.")
 	row.add_child(settings)
-	_hide = _button("Hide panels", toggle_panels)
-	_tip(_hide, "hide_panels", "Show more of the map, or bring the panels back.")
+	_hide = make_button("Hide panels", toggle_panels)
+	add_tip(_hide, "hide_panels", "Show more of the map, or bring the panels back.")
 	row.add_child(_hide)
-	_objective = _add_label(row, 15)
-	_score = _add_label(row, 15)
-	_reinforcements = _add_label(row, 15)
+	_objective = add_label(row, 15)
+	_score = add_label(row, 15)
+	_reinforcements = add_label(row, 15)
 
 
 ## Lessons span the window, so that they stay short even with large text.
 func _build_lesson() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
-	_lesson = _panel(row, _panels)
+	_lesson = make_panel(row, _panels)
 	_panels.move_child(_lesson, 1)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(words)
-	_lesson_title = _add_label(words, 18)
-	_lesson_text = _add_label(words, 16)
+	_lesson_title = add_label(words, 18)
+	_lesson_text = add_label(words, 16)
 	for label: Label in [_lesson_title, _lesson_text]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.set(&"accessibility_live", LIVE_POLITE)
-	_lesson_button = _button("Skip", func() -> void:
+	_lesson_button = make_button("Skip", func() -> void:
 		if battle.tutorial.is_stuck():
 			battle.start_tutorial()
 		else:
@@ -1159,8 +1176,8 @@ func _build_fleet_and_log() -> void:
 	_log_box.size_flags_vertical = Control.SIZE_SHRINK_END
 	_log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom.add_child(_log_box)
-	_log = _add_label(_log_box, 15)
-	_latest = _add_label(_log_box, 15)
+	_log = add_label(_log_box, 15)
+	_latest = add_label(_log_box, 15)
 	for label: Label in [_log, _latest]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_constant_override("outline_size", 5)
@@ -1178,7 +1195,7 @@ func _rebuild_fleet() -> void:
 			continue
 		var box := VBoxContainer.new()
 		var title := "%d  %s" % [_cards.size() + 1, ship.name]
-		var button := _button(title, func() -> void:
+		var button := make_button(title, func() -> void:
 			battle.select([i], battle.settings.click_adds or Input.is_key_pressed(KEY_SHIFT)))
 		button.toggle_mode = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1190,7 +1207,7 @@ func _rebuild_fleet() -> void:
 		# Every meter would crowd the panel, so the card names the worst problems and opens on request.
 		var details := VBoxContainer.new()
 		details.visible = false
-		var condition := _button("Everything works", func() -> void: details.visible = not details.visible)
+		var condition := make_button("Everything works", func() -> void: details.visible = not details.visible)
 		condition.toggle_mode = true
 		condition.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		# Always one line. Wrapping would push the cards below it around during a battle.
@@ -1200,38 +1217,38 @@ func _rebuild_fleet() -> void:
 		var gauges: Dictionary = {}
 		for gauge: String in ship.gauges:
 			gauges[gauge] = _meter(details, gauge.capitalize(), &"player", 118)
-		var details_text := _add_label(details, 14)
+		var details_text := add_label(details, 14)
 		details_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var status := _add_label(box, 14)
+		var status := add_label(box, 14)
 		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status.add_theme_color_override("font_color", battle.settings.color(&"dim"))
-		_panel(box, _fleet)
+		make_panel(box, _fleet)
 		_cards[i] = {title = title, button = button, hull = hull, power = power, fighters = fighters,
 				condition = condition, details = details, gauges = gauges,
 				details_text = details_text, status = status}
 
 
 func _build_orders() -> void:
-	_orders_scroll = _scroll(_bottom)
+	_orders_scroll = make_scroll(_bottom)
 	_orders_scroll.size_flags_vertical = Control.SIZE_SHRINK_END
 	var box := VBoxContainer.new()
-	_orders = _panel(box, _orders_scroll)
+	_orders = make_panel(box, _orders_scroll)
 	_orders.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var top := HBoxContainer.new()
 	box.add_child(top)
-	_orders_title = _add_label(top, 16)
+	_orders_title = add_label(top, 16)
 	_orders_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quarter = _button("Quarter: given", func() -> void: battle.toggle_quarter())
+	_quarter = make_button("Quarter: given", func() -> void: battle.toggle_quarter())
 	_quarter.toggle_mode = true
-	_tip(_quarter, "quarter", "spare enemies that surrender, or refuse and keep firing. Refusing costs "
+	add_tip(_quarter, "quarter", "spare enemies that surrender, or refuse and keep firing. Refusing costs "
 			+ "you the enemy's good opinion.")
 	top.add_child(_quarter)
-	_arm = _button("Arm crew", func() -> void: battle.arm_crew())
-	_tip(_arm, "arm_crew", "turn part of the crew into defenders against boarders. They fight less well "
+	_arm = make_button("Arm crew", func() -> void: battle.arm_crew())
+	add_tip(_arm, "arm_crew", "turn part of the crew into defenders against boarders. They fight less well "
 			+ "than trained ones, and guns and repairs miss them.")
 	top.add_child(_arm)
-	_quell = _button("Quell mutiny", func() -> void: battle.quell_mutiny())
-	_tip(_quell, "quell_mutiny", "send the defenders against the mutiny. People die either way. If it "
+	_quell = make_button("Quell mutiny", func() -> void: battle.quell_mutiny())
+	add_tip(_quell, "quell_mutiny", "send the defenders against the mutiny. People die either way. If it "
 			+ "fails or nothing is done, the ship is lost for this battle or worse.")
 	top.add_child(_quell)
 	# A list, because a button for each would take a whole row away from the map.
@@ -1242,7 +1259,7 @@ func _build_orders() -> void:
 	_repairs.item_selected.connect(func(index: int) -> void:
 		_repairs.release_focus()
 		battle.order_repairs("" if index == 0 else MACHINES[index - 1]))
-	_tip(_repairs, "repairs", "choose what the crew repairs first. Repairs are much faster out of enemy fire.")
+	add_tip(_repairs, "repairs", "choose what the crew repairs first. Repairs are much faster out of enemy fire.")
 	top.add_child(_repairs)
 
 	var moves := HFlowContainer.new()
@@ -1258,14 +1275,14 @@ func _build_orders() -> void:
 				"act on stance."],
 			["Leave battle", "leave", func() -> void: battle.leave(),
 				"head straight out across the boundary."]]:
-		var button := _button(entry[0], entry[2])
-		_tip(button, entry[1], entry[3])
+		var button := make_button(entry[0], entry[2])
+		add_tip(button, entry[1], entry[3])
 		_moves.append(button)
-	_moves.append(_button("Crash...", _ask_crash, "Fly into the nearest planet or moon."))
+	_moves.append(make_button("Crash...", _ask_crash, "Fly into the nearest planet or moon."))
 	for button in _moves:
 		moves.add_child(button)
-	var give_up := _button("Surrender...", ask_surrender)
-	_tip(give_up, "surrender", "stop fighting for good, to save the crew.")
+	var give_up := make_button("Surrender...", ask_surrender)
+	add_tip(give_up, "surrender", "stop fighting for good, to save the crew.")
 	moves.add_child(give_up)
 
 	var settings := HFlowContainer.new()
@@ -1274,9 +1291,9 @@ func _build_orders() -> void:
 	_shield = _slider(settings, "Share of power for shields", 0.0, 1.0, 0.05)
 	_shield.value_changed.connect(func(value: float) -> void:
 		battle.order(func(ship: int) -> String: return battle.sim.set_shield_share(ship, value)))
-	_shield_label = _add_label(settings, 14)
+	_shield_label = add_label(settings, 14)
 	for i in STANCES.size():
-		var button := _button(STANCES[i], func() -> void:
+		var button := make_button(STANCES[i], func() -> void:
 			battle.order(func(ship: int) -> String: return battle.sim.set_stance(ship, i)),
 				STANCE_HELP[i])
 		button.toggle_mode = true
@@ -1289,29 +1306,29 @@ func _build_orders() -> void:
 	var share := _slider(hangar, "Share of fighters to launch", 0.25, 1.0, 0.25)
 	share.value = 0.5
 	share.value_changed.connect(func(value: float) -> void: battle.launch_share = value)
-	_fighters_label = _add_label(hangar, 14)
-	_launch = _button("", func() -> void: battle.launch(battle.focus))
-	_tip(_launch, "launch", "attack the enemy shown at the top right, or guard if there is none.")
+	_fighters_label = add_label(hangar, 14)
+	_launch = make_button("", func() -> void: battle.launch(battle.focus))
+	add_tip(_launch, "launch", "attack the enemy shown at the top right, or guard if there is none.")
 	hangar.add_child(_launch)
-	var recall := _button("Recall", func() -> void:
+	var recall := make_button("Recall", func() -> void:
 		battle.order(func(ship: int) -> String: return battle.sim.recall_fighters(ship)))
-	_tip(recall, "recall", "bring fighters home. They must rearm before launching again.")
+	add_tip(recall, "recall", "bring fighters home. They must rearm before launching again.")
 	hangar.add_child(recall)
 
 
 ## Everything the map needs, for players who use only one mouse button and no keyboard.
 func _build_map_panel(parent: Control) -> void:
 	var box := VBoxContainer.new()
-	_panel(box, parent)
-	_add_label(box, 16).text = "Map"
+	make_panel(box, parent)
+	add_label(box, 16).text = "Map"
 	var modes := HFlowContainer.new()
 	box.add_child(modes)
 	for mode in CLICK_MODES:
-		var button := _button(mode[1], func() -> void: battle.set_click_mode(mode[0]), mode[2])
+		var button := make_button(mode[1], func() -> void: battle.set_click_mode(mode[0]), mode[2])
 		button.toggle_mode = true
 		_click_modes.append(button)
 		modes.add_child(button)
-	_follow = _button("", func() -> void: battle.follow_waypoints(),
+	_follow = make_button("", func() -> void: battle.follow_waypoints(),
 			"Send the selected ships along the waypoints.")
 	box.add_child(_follow)
 	var view := HFlowContainer.new()
@@ -1329,8 +1346,8 @@ func _build_map_panel(parent: Control) -> void:
 			["Show all", "reset_view", func() -> void: battle.map.reset()],
 			["Next enemy", "next_target", func() -> void: battle.cycle_target(1)],
 			["All ships", "fleet", func() -> void: battle.select_all()]]:
-		var button := _button(entry[0], entry[2])
-		_tip(button, entry[1], Settings.ACTIONS[entry[1]][0].to_lower() + ".")
+		var button := make_button(entry[0], entry[2])
+		add_tip(button, entry[1], Settings.ACTIONS[entry[1]][0].to_lower() + ".")
 		view.add_child(button)
 
 
@@ -1341,26 +1358,26 @@ func _build_target() -> void:
 	_right_scroll.add_child(column)
 	_build_map_panel(column)
 	var box := VBoxContainer.new()
-	_target = _panel(box, column)
+	_target = make_panel(box, column)
 	_target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_target_title = _add_label(box, 16)
-	_range_label = _add_label(box, 14)
+	_target_title = add_label(box, 16)
+	_range_label = add_label(box, 14)
 	_range = _slider(box, "Range to hold", 5.0, 110.0, 1.0)
 	_range.value = 50
 	_range.value_changed.connect(func(value: float) -> void: battle.engage_range = value)
-	var engage := _button("Engage at this range", func() -> void: battle.engage(battle.focus))
-	_tip(engage, "engage",
+	var engage := make_button("Engage at this range", func() -> void: battle.engage(battle.focus))
+	add_tip(engage, "engage",
 			"hold this distance and fire on this ship. Also finishes off a disabled ship.")
-	var close := _button("Close in to board", func() -> void: battle.close_in())
-	_tip(close, "close_in",
+	var close := make_button("Close in to board", func() -> void: battle.close_in())
+	add_tip(close, "close_in",
 			"come alongside and match speed, without finishing off a disabled ship.")
-	_board = _button("", send_party)
-	_tip(_board, "board", "send boarders to the ship shown here.")
+	_board = make_button("", send_party)
+	add_tip(_board, "board", "send boarders to the ship shown here.")
 	for button: Button in [engage, close, _board]:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(button)
 	# Below the buttons, because this text grows and shrinks during a battle and would move them.
-	_target_info = _add_label(box, 14)
+	_target_info = add_label(box, 14)
 	for label: Label in [_target_title, _range_label, _target_info]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -1377,14 +1394,14 @@ func send_party() -> void:
 func _build_overlay() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
-	_overlay = _panel(box)
+	_overlay = make_panel(box)
 	_overlay.theme_type_variation = &"WindowPanel"
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_overlay.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_overlay_title = _add_label(box, 26)
+	_overlay_title = add_label(box, 26)
 	_overlay_title.set(&"accessibility_live", LIVE_POLITE)
-	_overlay_scroll = _scroll(box)
+	_overlay_scroll = make_scroll(box)
 	var inside := VBoxContainer.new()
 	# Leaves room for the keyboard frame, which the scrolling area would cut off.
 	var edge := MarginContainer.new()
@@ -1393,37 +1410,92 @@ func _build_overlay() -> void:
 		edge.add_theme_constant_override("margin_" + side, 3)
 	edge.add_child(inside)
 	_overlay_scroll.add_child(edge)
-	_overlay_text = _add_label(inside, 16)
+	_overlay_text = add_label(inside, 16)
 	_overlay_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_overlay_text.set(&"accessibility_live", LIVE_POLITE)
-	_overlay_content = VBoxContainer.new()
-	inside.add_child(_overlay_content)
+	window_content = VBoxContainer.new()
+	inside.add_child(window_content)
 	_overlay_buttons = HFlowContainer.new()
 	box.add_child(_overlay_buttons)
 	_overlay.visibility_changed.connect(func() -> void:
 		# Tab must not wander behind an open window.
 		_panels.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _overlay.visible \
-				else Control.FOCUS_BEHAVIOR_INHERITED)
+				else Control.FOCUS_BEHAVIOR_INHERITED
+		battle.campaign.panels.set_blocked(_overlay.visible))
 	_overlay.hide()
 
 
-func _show_overlay(title: String, text: String, buttons: Array) -> void:
+func show_window(title: String, text: String, buttons: Array) -> void:
 	_capturing = ""
 	_overlay_title.text = title
 	_overlay_text.text = text
-	for parent: Control in [_overlay_buttons, _overlay_content]:
+	for parent: Control in [_overlay_buttons, window_content]:
 		for child in parent.get_children():
 			parent.remove_child(child)
 			child.queue_free()
 	for entry: Array in buttons:
 		var action: Callable = entry[1]
-		_overlay_buttons.add_child(_button(entry[0], func() -> void:
+		_overlay_buttons.add_child(make_button(entry[0], func() -> void:
 			_overlay.hide()
 			action.call()))
 	_overlay_scroll.scroll_vertical = 0
 	_overlay.show()
 	if not buttons.is_empty():
 		_overlay_buttons.get_child(0).grab_focus()
+
+
+## Lets the keyboard start at the first choice inside the window instead of at the buttons below.
+func focus_window() -> void:
+	for control in window_content.find_children("*", "Button", true, false):
+		control.grab_focus()
+		return
+
+
+func close_window() -> void:
+	_overlay.hide()
+
+
+func set_window_text(text: String) -> void:
+	_overlay_text.text = text
+
+
+## Gives a button of the window an action that may leave the window open.
+func replace_button(text: String, action: Callable) -> void:
+	for button: Button in _overlay_buttons.get_children():
+		if button.text == text:
+			var changed := make_button(text, action)
+			button.add_sibling(changed)
+			_overlay_buttons.remove_child(button)
+			button.queue_free()
+			return
+
+
+## A line with a name and something to fill in, inside the window.
+func _add_field(title: String, field: Control) -> void:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 12)
+	window_content.add_child(row)
+	var label := add_label(row, 15)
+	label.text = title
+	label.custom_minimum_size.x = scaled(190)
+	field.set(&"accessibility_name", title)
+	field.custom_minimum_size.x = scaled(280)
+	row.add_child(field)
+
+
+func add_input(title: String, text: String) -> LineEdit:
+	var field := LineEdit.new()
+	field.text = text
+	_add_field(title, field)
+	return field
+
+
+func add_options(title: String, options: Array) -> OptionButton:
+	var field := OptionButton.new()
+	for option: String in options:
+		field.add_item(option)
+	_add_field(title, field)
+	return field
 
 
 func _ask_crash() -> void:
@@ -1458,7 +1530,7 @@ func _dialog(title: String, yes: String, action: Callable) -> ConfirmationDialog
 	return dialog
 
 
-func _panel(content: Control, parent: Control = self) -> PanelContainer:
+func make_panel(content: Control, parent: Control = self) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_child(content)
 	parent.add_child(panel)
@@ -1466,7 +1538,7 @@ func _panel(content: Control, parent: Control = self) -> PanelContainer:
 
 
 ## A scrolling area that follows the keyboard.
-func _scroll(parent: Control) -> ScrollContainer:
+func make_scroll(parent: Control) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -1474,9 +1546,11 @@ func _scroll(parent: Control) -> ScrollContainer:
 	return scroll
 
 
-func _add_label(parent: Control, size: int) -> Label:
+func add_label(parent: Control, size: int) -> Label:
 	var label := Label.new()
-	label.add_theme_font_size_override("font_size", _scaled(size))
+	label.add_theme_font_size_override("font_size", scaled(size))
+	if _labels.size() > 400:  # Most of these belong to windows and panels that are gone.
+		_labels = _labels.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]))
 	_labels.append([label, size])
 	parent.add_child(label)
 	return label
@@ -1497,7 +1571,7 @@ func _slider(parent: Control, title: String, least: float, most: float, step: fl
 	return slider
 
 
-func _button(text: String, action: Callable, help := "") -> Button:
+func make_button(text: String, action: Callable, help := "") -> Button:
 	var button := Button.new()
 	button.text = text
 	button.tooltip_text = help
@@ -1511,7 +1585,7 @@ func _button(text: String, action: Callable, help := "") -> Button:
 
 
 ## Explains a button together with whatever key its action has now.
-func _tip(button: Button, action: String, help: String) -> void:
+func add_tip(button: Button, action: String, help: String) -> void:
 	_tips.append([button, action, help])
 
 
@@ -1519,15 +1593,15 @@ func _tip(button: Button, action: String, help: String) -> void:
 func _meter(parent: Control, title: String, color: StringName, label_width := 92) -> ProgressBar:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
-	var label := _add_label(row, 14)
+	var label := add_label(row, 14)
 	label.text = title
-	label.custom_minimum_size.x = _scaled(label_width)
+	label.custom_minimum_size.x = scaled(label_width)
 	var bar := ProgressBar.new()
 	bar.accessibility_name = title
 	bar.max_value = 1.0
 	bar.step = 0.001
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, _scaled(8))
+	bar.custom_minimum_size = Vector2(0, scaled(8))
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_theme_stylebox_override("fill", _box(battle.settings.color(color), 0))
@@ -1559,7 +1633,7 @@ func _make_theme() -> Theme:
 	var dim := settings.color(&"dim")
 	var edge := settings.color(&"edge")
 	var result := Theme.new()
-	result.default_font_size = _scaled(15)
+	result.default_font_size = scaled(15)
 	var panel := Color(settings.color(&"panel"), 1.0 if settings.high_contrast else 0.94)
 	result.set_stylebox("panel", "PanelContainer", _box(panel, 10, edge))
 	# Windows hide what is behind them, because the map would show through their text.
@@ -1586,6 +1660,11 @@ func _make_theme() -> Theme:
 		result.set_color(state, "PopupMenu", text)
 	result.set_color("font_disabled_color", "PopupMenu", dim)
 	result.set_stylebox("focus", "HSlider", focus)
+	result.set_stylebox("normal", "LineEdit", _box(settings.color(&"track"), 7, edge))
+	result.set_stylebox("focus", "LineEdit", focus)
+	result.set_color("font_color", "LineEdit", text)
+	result.set_color("caret_color", "LineEdit", text)
+	result.set_color("selection_color", "LineEdit", settings.color(&"pressed"))
 	result.set_stylebox("panel", "TooltipPanel", _box(settings.color(&"panel"), 8, edge))
 	result.set_color("font_color", "TooltipLabel", text)
 	return result

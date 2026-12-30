@@ -7,7 +7,7 @@
   },
   "factions": [
     { "id": "greens", "name": "The League of Free Worlds", "opinion": -20, "capital": "eath_ham",
-      "support": 45, "at_war": true,
+      "support": 45,
       "enemies": ["purples"], "aims": ["yare_ford", "caliginous_shaw", "murrey_garth"],
       "ship_names": ["For Your Own Good", "Reasonable Force", "Public Order", "Subject to Approval", "In Triplicate", "Provisional Government", "Strongly Worded", "Due Process", "Voluntary Contribution", "Spirit of Unity", "Previously Agreed", "Pending Review"],
       "quarter": 0.7, "custody": 0.5, "return": 0.3, "materiel": 300, "manpower": 60 },
