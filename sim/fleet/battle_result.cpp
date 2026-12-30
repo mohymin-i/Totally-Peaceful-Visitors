@@ -26,6 +26,7 @@ ShipResult ship_result(const Battle& battle, ShipId id) {
   const bool crewed = working || ship.status == ShipStatus::kSeized;
   result.can_sail = crewed && ship.can_maneuver() && !ship.failed[Gauge::kEngines] &&
                     !ship.failed[Gauge::kAir] && !ship.air_lost;
+  result.air_lost = ship.air_lost;
   result.deserted = ship.deserted;
   result.captives = ship.captives;
   return result;

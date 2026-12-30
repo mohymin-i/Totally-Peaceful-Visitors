@@ -15,6 +15,9 @@ class Random {
 
   std::uint64_t next();
 
+  // Continues the same sequence when passed to the constructor.
+  std::uint64_t state() const { return state_; }
+
   // Uniform in [low, high).
   double uniform(double low, double high);
 

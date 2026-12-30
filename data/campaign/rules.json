@@ -1,0 +1,29 @@
+{
+  "days_per_month": 30,
+  "travel": { "worst_weather": 1.25 },
+  "economy": {
+    "minimum_materiel": 15,
+    "minimum_manpower": 1,
+    "administration": 0.25,
+    "settling_days": 180,
+    "upkeep": { "heavy_cruiser": 6, "light_frigate": 2.5 },
+    "shipyards": { "light_frigate": { "materiel": 150, "manpower": 8, "days": 90 } },
+    "unpaid_days": 90,
+    "lowest_morale": 0.4,
+    "militia_class": "light_frigate",
+    "militia_days": 60
+  },
+  "repairs": {
+    "cost_share": 0.5,
+    "hull_weight": 0.75,
+    "days": 120,
+    "field_limit": 0.8,
+    "smallest_hull": 0.1
+  },
+  "aftermath": {
+    "salvage": 0.2,
+    "drifting_crew": 0.5,
+    "prize_crew": 0.1,
+    "intel_per_boarding": 1
+  }
+}

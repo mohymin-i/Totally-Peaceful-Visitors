@@ -1,0 +1,138 @@
+#include "sim/campaign/save.hpp"
+
+#include <algorithm>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+
+namespace nlohmann {
+
+// Empty values are saved as null.
+template <typename T>
+struct adl_serializer<std::optional<T>> {
+  static void to_json(json& out, const std::optional<T>& value) {
+    out = value ? json(*value) : json(nullptr);
+  }
+  static void from_json(const json& in, std::optional<T>& value) {
+    if (in.is_null()) {
+      value.reset();
+    } else {
+      value = in.get<T>();
+    }
+  }
+};
+
+}  // namespace nlohmann
+
+namespace sim {
+
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PerGauge<double>, values)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(ShipCondition, hull, gauges, population, fighters,
+                                   boarding_craft)
+
+namespace campaign {
+
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SystemId, index)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PartyId, index)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(FleetId, number)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(ShipNumber, number)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(MoveFleet, fleet, to)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TransferShip, ship, to)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(RepairShip, ship, share)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BuildShip, at, ship_class, name)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(NameFlagship, ship)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CedeSystem, system, to)
+}  // namespace campaign
+}  // namespace sim
+
+namespace nlohmann {
+
+// Commands are saved as [kind, content], where kind is the place in the list of commands.
+template <>
+struct adl_serializer<sim::campaign::Command> {
+  static void to_json(json& out, const sim::campaign::Command& command) {
+    std::visit([&](const auto& order) { out = json::array({command.index(), order}); }, command);
+  }
+  static void from_json(const json& in, sim::campaign::Command& command) { read<0>(in, command); }
+
+ private:
+  template <std::size_t kKind>
+  static void read(const json& in, sim::campaign::Command& command) {
+    if constexpr (kKind == std::variant_size_v<sim::campaign::Command>) {
+      throw std::runtime_error("unknown order");
+    } else if (in.at(0).get<std::size_t>() == kKind) {
+      command = in.at(1).get<std::variant_alternative_t<kKind, sim::campaign::Command>>();
+    } else {
+      read<kKind + 1>(in, command);
+    }
+  }
+};
+
+}  // namespace nlohmann
+
+namespace sim::campaign {
+
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(CampaignShip, number, name, ship_class, condition, flagship,
+                                   dock_until, repaired_share, taken_from)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Fleet, id, owner, at, path, arrives_day, ships)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SystemState, owner, joined_day)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Purse, materiel, manpower, intel)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PartyState, purse, opinion, seat, unpaid_days,
+                                   days_without_ships)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Construction, at, owner, ship_class, name, ready_day)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Courier, from, command, to, arrives_day)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(State, day, random, next_number, systems, parties, fleets,
+                                   constructions, couriers)
+
+namespace {
+
+using Json = nlohmann::json;
+
+// Raise this whenever the saved state changes shape.
+constexpr int kVersion = 1;
+
+template <typename Items>
+std::vector<std::string> ids(const Items& items) {
+  std::vector<std::string> list;
+  for (const auto& item : items) list.push_back(item.id);
+  return list;
+}
+
+// A saved state refers to systems, parties and classes by number, so those must be the same.
+Json fingerprint(const Content& content) {
+  return {{"systems", ids(content.systems)},
+          {"parties", ids(content.parties)},
+          {"ship_classes", ids(content.ship_classes)}};
+}
+
+}  // namespace
+
+std::string save(const Campaign& campaign) {
+  return Json{{"version", kVersion},
+              {"content", fingerprint(campaign.content())},
+              {"state", campaign.state()}}
+      .dump();
+}
+
+Campaign load(Content content, const std::string& text) {
+  try {
+    const Json json = Json::parse(text);
+    if (json.at("version").get<int>() != kVersion) {
+      throw std::runtime_error("it comes from another version of the game");
+    }
+    if (json.at("content") != fingerprint(content)) {
+      throw std::runtime_error("it was saved with other game data");
+    }
+    State state = json.at("state").get<State>();
+    if (state.systems.size() != content.systems.size() ||
+        state.parties.size() != content.parties.size()) {
+      throw std::runtime_error("parts of it are missing");
+    }
+    return {std::move(content), std::move(state)};
+  } catch (const std::exception& error) {
+    throw std::runtime_error(std::string("cannot load the campaign: ") + error.what());
+  }
+}
+
+}  // namespace sim::campaign

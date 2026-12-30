@@ -1,0 +1,20 @@
+{
+  "fleets": [
+    { "owner": "player", "system": "rathe_stead", "ships": [
+      { "name": "Kind Regards", "class": "heavy_cruiser", "flagship": true },
+      { "name": "Mild Concern", "class": "light_frigate" } ] },
+    { "owner": "greens", "system": "eath_ham", "ships": [
+      { "name": "Rightful Owner", "class": "heavy_cruiser" },
+      { "name": "Second Notice", "class": "light_frigate" },
+      { "name": "Final Notice", "class": "light_frigate" } ] },
+    { "owner": "purples", "system": "orgulous_burh", "ships": [
+      { "name": "Unquestioned Lineage", "class": "heavy_cruiser" },
+      { "name": "Lesser Cousin", "class": "heavy_cruiser" },
+      { "name": "By Invitation Only", "class": "light_frigate" },
+      { "name": "Knave's Errand", "class": "light_frigate" } ] },
+    { "owner": "yellows", "system": "adamantine_ward", "ships": [
+      { "name": "Limited Liability", "class": "heavy_cruiser" },
+      { "name": "Terms and Conditions", "class": "heavy_cruiser" },
+      { "name": "Handling Fee", "class": "light_frigate" } ] }
+  ]
+}

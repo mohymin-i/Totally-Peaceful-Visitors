@@ -796,7 +796,7 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 
 ### Star map
 
-*Not built yet.*
+*The simulation is built, without an interface.*
 
 **[Decided]**
 
@@ -805,7 +805,17 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 - The player can have several fleets.
 - The player commands the story battles and any others they choose. The automatic commander fights the rest by the same rules, and the player hears the result once the news arrives.
 
-**[Proposed]** The player gives orders and then advances the date. It stops for arrivals, news and decisions.
+- **Names:** every planet has an official designation built from its star's, such as ARC 4967-III for the third planet of the star ARC 4967. Its everyday name is only a nickname: a rare or archaic adjective with an Old English noun, such as Rathe Stead or Caliginous Shaw.
+- **Variety:** not every system is like Earth's. Stars range from dwarfs to giants, some systems have two or three, and worlds differ as much.
+
+**[Proposed]**
+
+- ARC stands for the Arm Registry Catalogue. In a system with several stars, a letter shows which ones the planet circles, such as B-III or AB-II.
+- Star and world types are description only for now.
+- Most trade between east and west passes the Yellow stronghold. Slower routes lead around it to the north and south. The Greens and Purples share no route, so their war runs through other people's systems.
+- Orders to distant fleets and systems are carried by couriers, and take effect when they arrive. Fleets are never faster than couriers, and weather can slow them by up to a quarter.
+- A fleet between two systems can only turn at the next one.
+- The player gives orders and then advances the date. It stops for arrivals, news and decisions.
 
 ### Travel time [Decided]
 
@@ -851,7 +861,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 |---|---|
 | Greens: **the League of Free Worlds** | A corrupt, illiberal democracy with a colonial empire. Its systems here are colonies with little say, and their people are eager to rebel |
 | Purples: simply **the Purples** | A feudal empire |
-| Yellows: name **[Open]** | A conglomerate of mining, manufacturing and farming corporations. It cracks down on piracy near its holdings |
+| Yellows: **the Amalgamated Concern** **[Proposed]** | A conglomerate of mining, manufacturing and farming corporations. It cracks down on piracy near its holdings |
 
 - The Greens and Purples are at war with each other. The Yellows supply both, in a tenuous alliance with each.
 - Two of the four Yellow systems are the largest centers of industry and population in the region. The third is a stronghold on the main routes in and out, which most trade passes. The fourth is large and sparsely populated, and grows much of the region's food.
@@ -916,7 +926,11 @@ A rudimentary economy for building the fleet, boarding squads, gear and speciali
 - Heavy cruisers are relics and cannot be built, only captured, salvaged or retaken. Light frigates are modern and can be.
 - Whoever holds the field after a battle recovers the disabled ships and the wrecks. Ships usually come home either nearly whole or not at all, so this matters more than wear.
 - A new system starts to pay after six months, and administration costs rise with every system held.
-- Repairing a disabled ship costs half its value, and Manpower to replace half its crew.
+- Repairing a disabled ship costs half its value, and Manpower to replace half its crew. Ships in dock can neither move nor fight.
+- Recovered ships are patched up just enough to sail home, because docks are only found in systems of one's own.
+- Crews without pay lose heart over 90 days, and recover once they are paid.
+- Whoever holds a system but has no ships is given a militia frigate after 60 days.
+- A lost flagship can be replaced by naming another ship.
 
 Intel comes only from boarding, so that boarding stays worthwhile even though it is not the main focus.
 
@@ -978,7 +992,7 @@ Goal: players should prefer to continue after a bad result, not reload.
 - A colony militia frigate joins the first battle, which gives the player the usual three ships.
 - Losing a key battle leads to a costlier second attempt instead of ending the story.
 
-**[Open]** The names of the home colony, the Yellow conglomerate and the other systems, what the peace changes in the worlds the Greens keep, and whether the admiral has a rival.
+**[Open]** What the peace changes in the worlds the Greens keep, and whether the admiral has a rival.
 
 ---
 
@@ -1115,7 +1129,6 @@ Scope this only after the single-player game is solid.
 
 | Decision | Needed before |
 |---|---|
-| Names of the Yellow conglomerate, its systems and the home colony | Winning systems, in Milestone 2 |
 | What the peace changes in Green worlds, and whether the admiral has a rival | The story acts, in Milestone 2 |
 | The remaining four factions, history and final aesthetic | Milestone 6 |
 

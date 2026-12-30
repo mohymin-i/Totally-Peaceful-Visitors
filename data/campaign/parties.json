@@ -1,0 +1,21 @@
+{
+  "player": {
+    "name": "The Free Fleet", "opinion": 0,
+    "quarter": 0.6, "custody": 0.5, "return": 0.5,
+    "materiel": 100, "manpower": 20
+  },
+  "factions": [
+    { "id": "greens", "name": "The League of Free Worlds", "opinion": -20, "capital": "eath_ham",
+      "quarter": 0.7, "custody": 0.5, "return": 0.3, "materiel": 300, "manpower": 60 },
+    { "id": "purples", "name": "The Purples", "opinion": 0, "capital": "orgulous_burh",
+      "quarter": 0.5, "custody": 0.3, "return": 0.5, "materiel": 400, "manpower": 80 },
+    { "id": "yellows", "name": "The Amalgamated Concern", "opinion": -10, "capital": "lucriferous_cheap",
+      "quarter": 0.4, "custody": 0.6, "return": 0.3, "materiel": 600, "manpower": 60 }
+  ],
+  "independents": {
+    "opinion": 0, "quarter": 0.6, "custody": 0.5, "return": 0.5, "materiel": 60, "manpower": 10
+  },
+  "pirates": {
+    "opinion": 0, "quarter": 0.4, "custody": 0.3, "return": 0.2, "materiel": 80, "manpower": 15
+  }
+}

@@ -18,6 +18,8 @@ struct ShipResult {
   ShipCondition condition;
   // Whether it can leave under its own power: engines and air work, and someone is at the helm.
   bool can_sail = false;
+  // Only its vital crew is left, so it is lost even if it gets home.
+  bool air_lost = false;
   // Lost to a mutiny for good.
   bool deserted = false;
   // Crew taken alive when the ship was seized.

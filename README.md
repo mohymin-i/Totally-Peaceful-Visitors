@@ -22,6 +22,7 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 |---|---|
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
 | `battle`, `condition`, `fighter`, `objective`, `people`, `scenario`, `surrender` | Each battle rule, and errors in data files |
+| `carry_over`, `campaign` | Ships that go from battle to battle, and everything between battles |
 | `regression` | Bugs that were fixed and must not return |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
@@ -111,7 +112,7 @@ The whole game can be played by keyboard alone, or with a single mouse button th
 | `docs/CAMPAIGN_PAPER.md` | The campaign's economy, tested on paper |
 | `docs/IDEAS.md` | Suggestions waiting for review |
 | `docs/concepts/` | Concept art for ships, colors and the boarding view |
-| `sim/` | Simulation library, with no graphics or engine code |
+| `sim/` | Simulation libraries for battles and the campaign, with no graphics or engine code |
 | `data/` | Tuning values and scenarios |
 | `client/` | Godot project, and the C++ extension that connects it to the simulation |
 | `tools/` | Command-line programs, such as the scenario runner |

@@ -52,9 +52,18 @@ add_library(sim
 target_include_directories(sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
 
+# Depends on the battle simulation, never the reverse. A target of its own makes the build enforce
+# that.
+add_library(campaign
+  sim/campaign/aftermath.cpp
+  sim/campaign/campaign.cpp
+  sim/campaign/content.cpp
+  sim/campaign/save.cpp)
+target_link_libraries(campaign PUBLIC sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
+
 option(TPV_BUILD_CLIENT "Build the Godot extension used by client/" OFF)
 if(TPV_BUILD_CLIENT)
-  set_target_properties(sim PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(sim campaign PROPERTIES POSITION_INDEPENDENT_CODE ON)
   add_subdirectory(client/extension)
 endif()
 
@@ -75,6 +84,7 @@ if(BUILD_TESTING)
   add_executable(sim_tests
     tests/battle_test.cpp
     tests/boundary_test.cpp
+    tests/campaign_test.cpp
     tests/carry_over_test.cpp
     tests/condition_test.cpp
     tests/core_test.cpp
@@ -86,7 +96,7 @@ if(BUILD_TESTING)
     tests/scenario_test.cpp
     tests/soak_test.cpp
     tests/surrender_test.cpp)
-  target_link_libraries(sim_tests PRIVATE sim project_warnings Catch2::Catch2WithMain)
+  target_link_libraries(sim_tests PRIVATE campaign sim project_warnings Catch2::Catch2WithMain)
   target_compile_definitions(sim_tests PRIVATE TPV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   catch_discover_tests(sim_tests)
 
