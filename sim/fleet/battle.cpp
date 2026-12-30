@@ -41,14 +41,21 @@ Battle::Battle(const Scenario& scenario, Random random)
       ship.motion.position.y += random_.uniform(-scatter, scatter);
     }
     ship.status = setup.arrives_at_seconds > 0.0 ? ShipStatus::kNotArrived : ShipStatus::kActive;
-    ship.hull = setup.ship_class.hull;
-    ship.gauges = setup.ship_class.gauges;
-    ship.population = setup.ship_class.population;
+    const ShipCondition condition = setup.condition.value_or(new_condition(setup.ship_class));
+    ship.hull = condition.hull;
+    ship.gauges = condition.gauges;
+    ship.population = condition.population;
+    ship.boarding_craft = condition.boarding_craft;
+    ship.fighters = condition.fighters;
     ship.power = setup.ship_class.power_capacity;
-    ship.boarding_craft = setup.ship_class.boarding_craft;
-    ship.fighters = setup.ship_class.fighters;
+    for (const Gauge gauge : kGauges) {
+      // Anything too worn to restart does not work at the start either.
+      ship.failed[gauge] = ship.ship_class.gauges[gauge] > 0.0 &&
+                           ship.gauge_fraction(gauge) < restart_share(gauge, rules_);
+    }
     ship.reloads.assign(setup.ship_class.batteries.size(), 0.0);
     ship.hold_position = ship.motion.position;
+    start_points_.push_back(current_points(ship, 0.0, rules_.points));
     ships_.push_back(ship);
   }
 }

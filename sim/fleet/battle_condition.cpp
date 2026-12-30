@@ -43,9 +43,7 @@ void Battle::drain(Ship& ship, Gauge gauge, double amount) {
 void Battle::restore(Ship& ship, Gauge gauge, double amount, double limit) {
   const double most = limit * ship.ship_class.gauges[gauge];
   ship.gauges[gauge] = std::max(ship.gauges[gauge], std::min(most, ship.gauges[gauge] + amount));
-  const double needed =
-      gauge == Gauge::kMorale ? rules_.people.rally_share : rules_.condition.restart_share;
-  if (!ship.failed[gauge] || ship.gauge_fraction(gauge) < needed) return;
+  if (!ship.failed[gauge] || ship.gauge_fraction(gauge) < restart_share(gauge, rules_)) return;
   ship.failed[gauge] = false;
   events_.push_back({.kind = EventKind::kGaugeRestored,
                      .ship = id_of(ship),

@@ -2,52 +2,16 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
-#include <nlohmann/json.hpp>
-#include <numbers>
 #include <span>
-#include <stdexcept>
+#include <utility>
 
+#include "sim/core/json_reader.hpp"
 #include "sim/fleet/points.hpp"
 
 namespace sim {
 namespace {
 
-using Json = nlohmann::json;
-
-void require(bool condition, const std::string& message) {
-  if (!condition) throw std::runtime_error(message);
-}
-
-double positive(const Json& json, const char* key) {
-  const double value = json.at(key).get<double>();
-  require(value > 0.0, std::string(key) + " must be positive");
-  return value;
-}
-
-double not_negative(const Json& json, const char* key) {
-  const double value = json.at(key).get<double>();
-  require(value >= 0.0, std::string(key) + " must not be negative");
-  return value;
-}
-
-// A share, chance or other value from 0 to 1.
-double share(const Json& json, const char* key) {
-  const double value = json.at(key).get<double>();
-  require(value >= 0.0 && value <= 1.0, std::string(key) + " must be from 0 to 1");
-  return value;
-}
-
-int count(const Json& json, const char* key) {
-  const int value = json.at(key).get<int>();
-  require(value >= 0, std::string(key) + " must not be negative");
-  return value;
-}
-
-// Data files use degrees because they are easier to read and edit.
-double radians(const Json& json, const char* key) {
-  return json.at(key).get<double>() * std::numbers::pi / 180.0;
-}
+using namespace json_reader;
 
 // One value for each of `kinds`, and none for anything else.
 PerGauge<double> gauges(const Json& json, const char* key, std::span<const Gauge> kinds) {
@@ -56,25 +20,6 @@ PerGauge<double> gauges(const Json& json, const char* key, std::span<const Gauge
   for (const Gauge gauge : kinds) values[gauge] = not_negative(entry, name(gauge));
   require(entry.size() == kinds.size(), std::string(key) + " lists something unknown");
   return values;
-}
-
-Vec2 vec2(const Json& value) {
-  require(value.is_array() && value.size() == 2, "expected [x, y]");
-  return {value[0].get<double>(), value[1].get<double>()};
-}
-
-Vec2 vec2(const Json& json, const char* key) { return vec2(json.at(key)); }
-
-// Parses a file and passes it to `read`, adding the file name to any error.
-template <typename Read>
-auto read_file(const std::filesystem::path& path, Read read) {
-  try {
-    std::ifstream file(path);
-    require(file.is_open(), "cannot open file");
-    return read(Json::parse(file));
-  } catch (const std::exception& error) {
-    throw std::runtime_error(path.string() + ": " + error.what());
-  }
 }
 
 // From -100, the worst, to 100.
@@ -428,6 +373,13 @@ void check_start(const ShipSetup& setup, const Scenario& scenario) {
   }
 }
 
+void add_ship(Scenario& scenario, const ShipSetup& setup) {
+  require(std::ranges::find(scenario.ships, setup.name, &ShipSetup::name) == scenario.ships.end(),
+          "duplicate ship name: " + setup.name);
+  check_start(setup, scenario);
+  scenario.ships.push_back(setup);
+}
+
 Scenario read_scenario(const Json& json, const Rules& rules,
                        const std::vector<ShipClass>& classes) {
   const auto to_ticks = [&](double seconds) { return std::llround(seconds / rules.tick_seconds); };
@@ -454,8 +406,6 @@ Scenario read_scenario(const Json& json, const Rules& rules,
   for (const Json& ship : json.at("ships")) {
     ShipSetup setup;
     setup.name = ship.at("name").get<std::string>();
-    require(std::ranges::find(scenario.ships, setup.name, &ShipSetup::name) == scenario.ships.end(),
-            "duplicate ship name: " + setup.name);
     setup.side = read_side(ship.at("side").get<std::string>());
     setup.ship_class = find_by_id(classes, ship.at("class").get<std::string>(), "ship class");
     setup.motion = {vec2(ship, "position"), vec2(ship, "velocity")};
@@ -463,8 +413,7 @@ Scenario read_scenario(const Json& json, const Rules& rules,
     if (ship.contains("arrives_at_seconds")) {
       setup.arrives_at_seconds = positive(ship, "arrives_at_seconds");
     }
-    check_start(setup, scenario);
-    scenario.ships.push_back(setup);
+    add_ship(scenario, setup);
   }
   scenario.standing.enemy = rules.surrender.neutral;
   if (json.contains("standing")) {
@@ -482,6 +431,30 @@ Scenario read_scenario(const Json& json, const Rules& rules,
   // Stable, so commands listed for the same tick keep their order in the file.
   std::ranges::stable_sort(scenario.script, {}, &ScriptedCommand::tick);
   return scenario;
+}
+
+std::vector<StartPlace> read_places(const Json& json, const char* key) {
+  std::vector<StartPlace> places;
+  for (const Json& place : json.at(key)) {
+    places.push_back(
+        {{vec2(place, "position"), vec2(place, "velocity")}, radians(place, "heading_degrees")});
+  }
+  require(!places.empty(), std::string(key) + " must not be empty");
+  return places;
+}
+
+// Puts ships in the first free places, in order.
+void add_fleet(Scenario& scenario, Side side, const std::vector<StartPlace>& places,
+               std::span<const FleetShip> fleet) {
+  require(!fleet.empty(), "each side needs a ship");
+  require(fleet.size() <= places.size(), "the battle has too few places for this fleet");
+  for (std::size_t i = 0; i < fleet.size(); ++i) {
+    const FleetShip& ship = fleet[i];
+    require(ship.condition.hull > 0.0 && ship.condition.gauges[Gauge::kCrew] > 0.0,
+            ship.name + " is in no state to fight");
+    add_ship(scenario, {ship.name, side, ship.ship_class, places[i].motion, places[i].heading, 0.0,
+                        ship.condition});
+  }
 }
 
 // Each level lists only what differs from the commander in rules.json.
@@ -511,14 +484,53 @@ std::vector<Difficulty> load_difficulties(const std::filesystem::path& data_dir)
                    [&](const Json& json) { return read_difficulties(json, base); });
 }
 
-Scenario load_scenario(const std::filesystem::path& data_dir, const std::string& name) {
-  const Rules rules = read_file(data_dir / "rules.json", read_rules);
+Rules load_rules(const std::filesystem::path& data_dir) {
+  return read_file(data_dir / "rules.json", read_rules);
+}
+
+std::vector<ShipClass> load_ship_classes(const std::filesystem::path& data_dir) {
+  const PointsRules points = load_rules(data_dir).points;
   const auto weapons = read_file(data_dir / "weapons.json", read_weapons);
-  const auto classes = read_file(data_dir / "ship_classes.json", [&](const Json& json) {
-    return read_ship_classes(json, weapons, rules.points);
-  });
+  return read_file(data_dir / "ship_classes.json",
+                   [&](const Json& json) { return read_ship_classes(json, weapons, points); });
+}
+
+Scenario load_scenario(const std::filesystem::path& data_dir, const std::string& name) {
+  const Rules rules = load_rules(data_dir);
+  const auto classes = load_ship_classes(data_dir);
   return read_file(data_dir / "scenarios" / (name + ".json"),
                    [&](const Json& json) { return read_scenario(json, rules, classes); });
+}
+
+BattleTemplate load_battle_template(const std::filesystem::path& file,
+                                    const std::filesystem::path& data_dir) {
+  const Rules rules = load_rules(data_dir);
+  const auto classes = load_ship_classes(data_dir);
+  return read_file(file, [&](const Json& json) {
+    BattleTemplate battle{read_scenario(json, rules, classes), read_places(json, "player_places"),
+                          read_places(json, "enemy_places")};
+    // Any class may be sent anywhere, so every place has to suit all of those that can fly.
+    for (const ShipClass& ship_class : classes) {
+      if (ship_class.max_acceleration <= 0.0) continue;
+      for (const auto* places : {&battle.player_places, &battle.enemy_places}) {
+        for (const StartPlace& place : *places) {
+          check_start({ship_class.id, Side::kPlayer, ship_class, place.motion, place.heading, 0.0,
+                       std::nullopt},
+                      battle.scenario);
+        }
+      }
+    }
+    return battle;
+  });
+}
+
+Scenario build_scenario(const BattleTemplate& battle, std::span<const FleetShip> player,
+                        std::span<const FleetShip> enemy, const Standing& standing) {
+  Scenario scenario = battle.scenario;
+  scenario.standing = standing;
+  add_fleet(scenario, Side::kPlayer, battle.player_places, player);
+  add_fleet(scenario, Side::kEnemy, battle.enemy_places, enemy);
+  return scenario;
 }
 
 }  // namespace sim

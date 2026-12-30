@@ -57,6 +57,15 @@ struct Attack {
   double seconds_ago = 0.0;
 };
 
+// What a ship keeps between battles. Its power is always restored by then.
+struct ShipCondition {
+  double hull = 0.0;
+  PerGauge<double> gauges;
+  double population = 0.0;
+  double fighters = 0.0;
+  int boarding_craft = 0;
+};
+
 struct Ship {
   std::string name;
   Side side = Side::kPlayer;

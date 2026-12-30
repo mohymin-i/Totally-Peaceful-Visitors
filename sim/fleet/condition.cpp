@@ -33,6 +33,15 @@ const char* name(Gauge gauge) {
   return "";
 }
 
+ShipCondition new_condition(const ShipClass& ship_class) {
+  return {ship_class.hull, ship_class.gauges, ship_class.population, ship_class.fighters,
+          ship_class.boarding_craft};
+}
+
+double restart_share(Gauge gauge, const Rules& rules) {
+  return gauge == Gauge::kMorale ? rules.people.rally_share : rules.condition.restart_share;
+}
+
 PerGauge<double> hit_weights(const PerGauge<double>& effects, HitSide side,
                              const ConditionRules& rules) {
   const PerGauge<double>& exposure = rules.exposure[static_cast<std::size_t>(side)];

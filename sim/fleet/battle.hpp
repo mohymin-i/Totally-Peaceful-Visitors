@@ -102,7 +102,7 @@ class Battle {
 
   // Worth of a ship in its present condition.
   double points(ShipId id) const;
-  // Share of a side's points lost so far, counting damage and ships still to arrive.
+  // Share of a side's points at the start that it has lost, counting ships still to arrive.
   double points_lost(Side side) const;
 
   // Whether no player ship is working or got away. Stations do not count, and neither do ships that
@@ -238,6 +238,8 @@ class Battle {
   std::uint64_t parties_sent_ = 0;
   std::int64_t tick_ = 0;
   std::vector<Ship> ships_;
+  // What each ship was worth when the battle began. Old damage is not lost in this battle.
+  std::vector<double> start_points_;
   std::vector<BoardingParty> parties_;
   std::vector<Swarm> swarms_;
   std::vector<Event> events_;

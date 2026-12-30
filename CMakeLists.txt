@@ -36,6 +36,7 @@ add_library(sim
   sim/fleet/battle_fighters.cpp
   sim/fleet/battle_objective.cpp
   sim/fleet/battle_people.cpp
+  sim/fleet/battle_result.cpp
   sim/fleet/battle_surrender.cpp
   sim/fleet/command.cpp
   sim/fleet/commander.cpp
@@ -74,6 +75,7 @@ if(BUILD_TESTING)
   add_executable(sim_tests
     tests/battle_test.cpp
     tests/boundary_test.cpp
+    tests/carry_over_test.cpp
     tests/condition_test.cpp
     tests/core_test.cpp
     tests/fighter_test.cpp

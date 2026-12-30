@@ -98,7 +98,7 @@ double Battle::points_lost(Side side) const {
   double left = 0.0;
   for (const Ship& ship : ships_) {
     if (ship.side != side) continue;
-    full += full_points(ship.ship_class, rules_.points);
+    full += start_points_[id_of(ship).index];
     left += points(id_of(ship));
   }
   // Fighters can land on another ship, so guard against a rounding error below zero.

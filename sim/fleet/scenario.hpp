@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,8 @@ struct ShipSetup {
   Motion motion;
   double heading = 0.0;
   double arrives_at_seconds = 0.0;
+  // As good as new without one.
+  std::optional<ShipCondition> condition = std::nullopt;
 };
 
 struct ScriptedCommand {
@@ -46,6 +49,37 @@ struct Scenario {
   // Ordered by tick.
   std::vector<ScriptedCommand> script;
 };
+
+struct StartPlace {
+  Motion motion;
+  double heading = 0.0;
+};
+
+// A battle that any two fleets can fight. The scenario already holds the ships that are always
+// there, such as a station.
+struct BattleTemplate {
+  Scenario scenario;
+  std::vector<StartPlace> player_places;
+  std::vector<StartPlace> enemy_places;
+};
+
+struct FleetShip {
+  std::string name;
+  ShipClass ship_class;
+  ShipCondition condition;
+};
+
+Rules load_rules(const std::filesystem::path& data_dir);
+std::vector<ShipClass> load_ship_classes(const std::filesystem::path& data_dir);
+
+// Reads a template from `file`, and the shared files it depends on from `data_dir`. Throws like
+// load_scenario.
+BattleTemplate load_battle_template(const std::filesystem::path& file,
+                                    const std::filesystem::path& data_dir);
+
+// Throws std::runtime_error if the fleets do not fit the battle or cannot fight.
+Scenario build_scenario(const BattleTemplate& battle, std::span<const FleetShip> player,
+                        std::span<const FleetShip> enemy, const Standing& standing);
 
 // Reads `data_dir`/scenarios/`name`.json and the shared files it depends on.
 // Throws std::runtime_error naming the file if anything is missing or invalid.

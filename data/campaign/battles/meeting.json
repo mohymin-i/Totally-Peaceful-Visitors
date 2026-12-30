@@ -1,0 +1,30 @@
+{
+  "title": "An Unplanned Meeting",
+  "briefing": "Two fleets have found each other. Put every enemy ship out of action, or get your own away.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 },
+    { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
+    { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
+  ],
+  "objective": { "type": "defeat" },
+  "ships": [],
+  "player_places": [
+    { "position": [-185, 0], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "position": [-185, 30], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "position": [-185, -30], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "position": [-185, 60], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "position": [-185, -60], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "position": [-185, 90], "velocity": [0.3, 0], "heading_degrees": 0 }
+  ],
+  "enemy_places": [
+    { "position": [185, 0], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "position": [185, 30], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "position": [185, -30], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "position": [185, 60], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "position": [185, -60], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "position": [185, 90], "velocity": [-0.3, 0], "heading_degrees": 180 }
+  ],
+  "script": []
+}

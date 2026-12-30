@@ -10,6 +10,12 @@ namespace sim {
 
 // Pure rules for what happens to a ship as its gauges run down. Battle applies the results.
 
+// Undamaged and fully crewed.
+ShipCondition new_condition(const ShipClass& ship_class);
+
+// A gauge that has failed works again from this share.
+double restart_share(Gauge gauge, const Rules& rules);
+
 // How likely each gauge is to be damaged by a hit, relative to ConditionRules::untouched.
 PerGauge<double> hit_weights(const PerGauge<double>& effects, HitSide side,
                              const ConditionRules& rules);
