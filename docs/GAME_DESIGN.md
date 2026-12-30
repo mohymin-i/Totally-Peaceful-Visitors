@@ -804,7 +804,6 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 - The first campaign takes place in a backwater arm of the galaxy with 39 systems: 10 Green, 13 Purple, 4 Yellow and 12 independent.
 - The player can have several fleets.
 - The player commands the story battles and any others they choose. The automatic commander fights the rest by the same rules, and the player hears the result once the news arrives.
-
 - **Names:** every planet has an official designation built from its star's, such as ARC 4967-III for the third planet of the star ARC 4967. Its everyday name is only a nickname: a rare or archaic adjective with an Old English noun, such as Rathe Stead or Caliginous Shaw.
 - **Variety:** not every system is like Earth's. Stars range from dwarfs to giants, some systems have two or three, and worlds differ as much.
 
@@ -837,16 +836,18 @@ Implementation is **[Proposed]**:
 
 - It applies only to the story's campaign layer, between star systems. It never affects sensors, orders or communication during a battle.
 - Standalone battles and multiplayer do not use it.
-- Messages and orders are carried by ships and can be delayed, intercepted or lost.
+- Messages and orders are carried by ships and can be delayed. That they can also be intercepted or lost is *not built yet*.
 - Each faction stores its own last-known state of every system, with the date of that information.
 - The campaign map shows what the player **knows**, including its age.
 - The enemy campaign AI follows the same rule and never reads the true campaign state.
+- An admiral hears nothing between systems, and catches up when passing through one.
+- Orders for a fleet that was lost far away are accepted until the news arrives. Refusing them would give the loss away.
 
 Consequences: intel loses value over time, a raid can succeed because no warning arrived, and shipyard orders take effect only after the message arrives.
 
 ### Factions and reputation
 
-*Not built yet.* Battles already follow an opinion and a reputation, and a scenario file can set both. What is missing is a campaign that remembers them.
+*The simulation is built, without an interface.* The campaign remembers opinions and passes them on to battles.
 
 **[Decided]**
 
@@ -902,7 +903,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 ### Prisoners and reclaimed ships
 
-*Not built yet.*
+*The simulation is built, without an interface.*
 
 **[Decided]** Ships captured by an enemy who takes prisoners can be reclaimed later, possibly at the cost of a victory elsewhere.
 
@@ -910,6 +911,9 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 - Prisoners can be released, ransomed, held, or pressed into the Holds. Pressing them gives Manpower at once and worsens every opinion.
 - A lost ship can be bought back, or retaken in a raid.
+- Releasing prisoners raises the opinion of their party by 0.5 for each thousand, and pressing them lowers it by 1. Neither changes it by more than 30 at once. Ransom changes nothing.
+- A ransom or purchase is offered by letter, so it takes a courier both ways. Whoever buys sends the price along, and gets it back if the holder refuses.
+- Holders less willing to give things back ask for more. The least willing never sell, so a bad reputation can cost a ship for good.
 
 ### Economy
 

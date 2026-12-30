@@ -24,6 +24,7 @@ Battle::Battle(const Scenario& scenario, Random random)
       outline_(boundary_outline(scenario.bodies, kOutlinePoints)),
       objective_(scenario.objective),
       standing_(scenario.standing),
+      start_opinion_(scenario.standing.opinion),
       random_(random),
       boarding_seed_(random_.next()) {
   const double scatter = scenario.start_scatter;

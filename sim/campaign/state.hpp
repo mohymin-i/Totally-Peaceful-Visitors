@@ -49,6 +49,30 @@ struct Purse {
   double intel = 0.0;
 };
 
+// What a traveler can see in a system: who rules it, and the fleets in port.
+struct SeenShip {
+  std::string name;
+  std::size_t ship_class = 0;
+  friend bool operator==(const SeenShip&, const SeenShip&) = default;
+};
+struct SeenFleet {
+  FleetId id;
+  PartyId owner;
+  std::vector<SeenShip> ships;
+  friend bool operator==(const SeenFleet&, const SeenFleet&) = default;
+};
+struct SystemView {
+  PartyId owner;
+  std::vector<SeenFleet> fleets;
+  friend bool operator==(const SystemView&, const SystemView&) = default;
+};
+
+// How a system looked on a certain day.
+struct Sighting {
+  int day = 0;
+  SystemView view;
+};
+
 struct PartyState {
   Purse purse;
   // What it thinks of the player.
@@ -57,6 +81,8 @@ struct PartyState {
   SystemId seat;
   int unpaid_days = 0;
   int days_without_ships = 0;
+  // The latest news from every system. A party knows nothing that happened later than its date.
+  std::vector<Sighting> known;
 };
 
 // A ship under construction.
@@ -89,6 +115,11 @@ enum class EventKind {
   kShipLost,
   kShipCaptured,
   kShipRecovered,
+  kShipReturned,
+  kPrisonersTaken,
+  kPrisonersReturned,
+  kOfferAccepted,
+  kOfferRefused,
 };
 
 struct Event {
@@ -103,6 +134,66 @@ struct Event {
   std::string detail = {};
 };
 
+// An event on its way to someone who cares about it.
+struct Message {
+  PartyId reader;
+  Event event;
+};
+
+// Something the player did that changes opinions once people hear of it.
+struct Act {
+  SystemId at;
+  int day = 0;
+  PartyId victim;
+  double amount = 0.0;
+  // Parties that have not heard of it yet.
+  std::vector<PartyId> unaware;
+};
+
+struct Prisoners {
+  PartyId holder;
+  PartyId people_of;
+  double people = 0.0;
+  // Where and when the last of them were taken.
+  SystemId at;
+  int day = 0;
+};
+
+enum class OfferKind { kRansom, kBuyPrisoners, kBuyShip };
+
+// Travels to the other party, and then back with the answer.
+struct Offer {
+  OfferKind kind = OfferKind::kRansom;
+  PartyId from;
+  PartyId to;
+  double price = 0.0;
+  double people = 0.0;
+  ShipNumber ship;
+  bool answered = false;
+  bool accepted = false;
+  int arrives_day = 0;
+};
+
+// A ship that was captured, which its former owner may want back.
+struct LostShip {
+  ShipNumber number;
+  std::string name;
+  std::size_t ship_class = 0;
+  PartyId lost_by;
+  PartyId taken_by;
+  SystemId at;
+  int day = 0;
+};
+
+// A fleet or ship that no longer answers to its owner. Orders for it are accepted until the owner
+// hears of this, or the refusal would give the news away.
+struct Disappearance {
+  std::int64_t number = 0;
+  PartyId owner;
+  SystemId at;
+  int day = 0;
+};
+
 // Everything that changes during a campaign, and nothing else, so that saving it saves the
 // campaign.
 struct State {
@@ -114,6 +205,14 @@ struct State {
   std::vector<Fleet> fleets;
   std::vector<Construction> constructions;
   std::vector<Courier> couriers;
+  // How each system has looked, oldest first, as far back as news still on its way needs.
+  std::vector<std::vector<Sighting>> history;
+  std::vector<Message> mail;
+  std::vector<Act> acts;
+  std::vector<Prisoners> prisoners;
+  std::vector<Offer> offers;
+  std::vector<LostShip> lost_ships;
+  std::vector<Disappearance> disappearances;
 };
 
 }  // namespace sim::campaign

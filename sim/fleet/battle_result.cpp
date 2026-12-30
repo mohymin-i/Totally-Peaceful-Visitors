@@ -27,6 +27,7 @@ ShipResult ship_result(const Battle& battle, ShipId id) {
   result.can_sail = crewed && ship.can_maneuver() && !ship.failed[Gauge::kEngines] &&
                     !ship.failed[Gauge::kAir] && !ship.air_lost;
   result.air_lost = ship.air_lost;
+  result.betrayed = ship.betrayed;
   result.deserted = ship.deserted;
   result.captives = ship.captives;
   return result;
@@ -38,7 +39,7 @@ BattleResult battle_result(const Battle& battle) {
   BattleResult result;
   result.score = battle.score();
   result.objective = battle.objective_status();
-  result.opinion = battle.standing().opinion;
+  result.opinion_change = battle.standing().opinion - battle.start_opinion();
   double player = 0.0;
   double enemy = 0.0;
   for (std::size_t i = 0; i < battle.ships().size(); ++i) {

@@ -25,5 +25,18 @@
     "drifting_crew": 0.5,
     "prize_crew": 0.1,
     "intel_per_boarding": 1
+  },
+  "opinions": {
+    "others_share": 0.5,
+    "release_per_thousand": 0.5,
+    "press_per_thousand": -1,
+    "largest_change": 30
+  },
+  "prisoners": {
+    "ransom_per_thousand": 2,
+    "press_manpower_per_thousand": 0.5,
+    "price_without_return": 1.5,
+    "ship_price_share": 0.5,
+    "smallest_return": 0.1
   }
 }

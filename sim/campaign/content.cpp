@@ -156,6 +156,19 @@ void read_rules(const Json& json, Content& content) {
                        not_negative(aftermath, "intel_per_boarding")};
   require(content.aftermath.drifting_crew > 0.0 && content.aftermath.prize_crew > 0.0,
           "a recovered ship needs some crew");
+
+  const Json& opinions = json.at("opinions");
+  content.opinions = {
+      share(opinions, "others_share"), not_negative(opinions, "release_per_thousand"),
+      opinions.at("press_per_thousand").get<double>(), not_negative(opinions, "largest_change")};
+  require(content.opinions.press_per_thousand <= 0.0, "pressing prisoners must not please anyone");
+
+  const Json& prisoners = json.at("prisoners");
+  content.prisoners = {not_negative(prisoners, "ransom_per_thousand"),
+                       not_negative(prisoners, "press_manpower_per_thousand"),
+                       positive(prisoners, "price_without_return"),
+                       share(prisoners, "ship_price_share"), share(prisoners, "smallest_return")};
+  require(content.prisoners.price_without_return >= 1.0, "prices must not be negative");
 }
 
 void read_start(const Json& json, Content& content) {

@@ -24,6 +24,12 @@ double machinery_left(const CampaignShip& ship, const ShipClass& ship_class) {
   return left / kinds;
 }
 
+template <typename Order>
+constexpr bool concerns_prisoners =
+    std::is_same_v<Order, ReleasePrisoners> || std::is_same_v<Order, PressPrisoners> ||
+    std::is_same_v<Order, RansomPrisoners> || std::is_same_v<Order, BuyBackPrisoners> ||
+    std::is_same_v<Order, BuyBackShip>;
+
 }  // namespace
 
 const char* describe(Result result) {
@@ -64,6 +70,10 @@ const char* describe(Result result) {
       return "another ship has that name";
     case Result::kOnlyFlagship:
       return "it is already the flagship";
+    case Result::kNoPrisoners:
+      return "there are no such prisoners";
+    case Result::kAlreadyOffered:
+      return "an earlier offer has not been answered yet";
   }
   return "";
 }
@@ -87,6 +97,16 @@ Campaign::Campaign(Content content, Random random) : content_(std::move(content)
       fleet.ships.push_back(new_ship(ship.ship_class, ship.name));
       fleet.ships.back().flagship = ship.flagship;
       if (ship.flagship) state_.parties[kPlayer.index].seat = start.at;
+    }
+  }
+  // Nothing has changed for a long time, so old news is good news.
+  state_.history.resize(state_.systems.size());
+  record_history();
+  for (std::size_t i = 0; i < state_.parties.size(); ++i) {
+    for (std::size_t j = 0; j < state_.systems.size(); ++j) {
+      Sighting sighting = state_.history[j].front();
+      sighting.day = -content_.courier_days({j}, seat({i}).at);
+      state_.parties[i].known.push_back(sighting);
     }
   }
 }
@@ -205,7 +225,14 @@ Result Campaign::submit(PartyId from, const Command& command) {
         using Order = std::decay_t<decltype(order)>;
         if constexpr (std::is_same_v<Order, BuildShip>) return {order.at, state_.day};
         if constexpr (std::is_same_v<Order, CedeSystem>) return {order.system, state_.day};
+        if constexpr (concerns_prisoners<Order>) return {seat(from).at, state_.day};
         const Fleet* fleet = recipient(from, command);
+        if (fleet == nullptr) {  // It is gone, but the news has not arrived yet.
+          std::int64_t number = 0;
+          if constexpr (requires { order.ship; }) number = order.ship.number;
+          if constexpr (requires { order.fleet; }) number = order.fleet.number;
+          return {unheard_disappearance(from, number)->at, state_.day};
+        }
         aboard = from == kPlayer && std::ranges::any_of(fleet->ships, &CampaignShip::flagship);
         if (aboard) return {seat(from).at, seat(from).day};
         // Messages for a fleet on its way wait where it is going.
@@ -218,8 +245,15 @@ Result Campaign::submit(PartyId from, const Command& command) {
       },
       command);
   const Seat here = seat(from);
+  const bool by_letter = std::visit(
+      [](const auto& order) { return concerns_prisoners<std::decay_t<decltype(order)>>; }, command);
   const int sent = here.day + content_.courier_days(here.at, target);
-  if (sent <= state_.day) return execute(from, command);
+  // Prisoners are kept where their holder is, even between systems.
+  if (sent <= state_.day || by_letter) {
+    const Result done = execute(from, command);
+    record_history();
+    return done;
+  }
   // The admiral can change the course of their own fleet at once, for when it gets there.
   if (aboard && std::holds_alternative<MoveFleet>(command)) return execute(from, command);
   state_.couriers.push_back({from, command, target, std::max(sent, ready_day)});
@@ -234,7 +268,10 @@ Result Campaign::check(PartyId from, const Command& command) const {
         if constexpr (std::is_same_v<Order, MoveFleet>) {
           if (!known_system(order.to)) return Result::kUnknownSystem;
           const Fleet* fleet = find_fleet(order.fleet);
-          if (fleet == nullptr || !(fleet->owner == from)) return Result::kUnknownFleet;
+          if ((fleet == nullptr || !(fleet->owner == from)) &&
+              unheard_disappearance(from, order.fleet.number) == nullptr) {
+            return Result::kUnknownFleet;
+          }
         } else if constexpr (std::is_same_v<Order, BuildShip>) {
           if (!known_system(order.at)) return Result::kUnknownSystem;
           if (order.ship_class >= content_.ship_classes.size() || order.name.empty()) {
@@ -245,8 +282,26 @@ Result Campaign::check(PartyId from, const Command& command) const {
           if (!known_system(order.system)) return Result::kUnknownSystem;
           if (order.to.index >= state_.parties.size()) return Result::kUnknownParty;
           if (order.to == from) return Result::kInvalidValue;
+        } else if constexpr (std::is_same_v<Order, BuyBackPrisoners>) {
+          if (order.holder.index >= state_.parties.size()) return Result::kUnknownParty;
+          // The player decides such things in person, so nobody can ask it of them by letter.
+          if (order.holder == from || order.holder == kPlayer) return Result::kInvalidValue;
+        } else if constexpr (std::is_same_v<Order, BuyBackShip>) {
+          const LostShip* ship = find_lost_ship(from, order.lost);
+          if (ship == nullptr || !has_heard(from, ship->at, ship->day)) {
+            return Result::kUnknownShip;
+          }
+          if (ship->taken_by == kPlayer) return Result::kInvalidValue;
+        } else if constexpr (concerns_prisoners<Order>) {
+          if (order.people_of.index >= state_.parties.size()) return Result::kUnknownParty;
+          if (std::is_same_v<Order, RansomPrisoners> && order.people_of == kPlayer) {
+            return Result::kInvalidValue;
+          }
         } else {
-          if (own_fleet_of(from, order.ship) == nullptr) return Result::kUnknownShip;
+          if (own_fleet_of(from, order.ship) == nullptr &&
+              unheard_disappearance(from, order.ship.number) == nullptr) {
+            return Result::kUnknownShip;
+          }
           if constexpr (std::is_same_v<Order, RepairShip>) {
             if (!(order.share > 0.0 && order.share <= 1.0)) return Result::kInvalidValue;
           }
@@ -263,6 +318,14 @@ Result Campaign::execute(PartyId from, const Command& command) {
   // Time has passed since the order was given, so nothing about it is certain anymore.
   const Result result = check(from, command);
   if (result != Result::kAccepted) return result;
+  // An order for something that is gone was only accepted to keep up appearances.
+  const bool for_fleet = std::visit(
+      [](const auto& order) { return requires { order.ship; } || requires { order.fleet; }; },
+      command);
+  if (for_fleet && recipient(from, command) == nullptr) {
+    return std::holds_alternative<MoveFleet>(command) ? Result::kUnknownFleet
+                                                      : Result::kUnknownShip;
+  }
   return std::visit([&](const auto& order) { return apply(from, order); }, command);
 }
 
@@ -367,12 +430,17 @@ Result Campaign::apply(PartyId from, const CedeSystem& command) {
 
 void Campaign::step() {
   events_.clear();
+  news_.clear();
+  called_at_.reset();
   ++state_.day;
   move_fleets();
   deliver_orders();
+  answer_offers();
   finish_work();
   pay_everyone();
   raise_militia();
+  record_history();
+  spread_news();
 }
 
 void Campaign::depart(Fleet& fleet) {
@@ -391,6 +459,7 @@ void Campaign::move_fleets() {
     fleet.path.erase(fleet.path.begin());
     if (std::ranges::any_of(fleet.ships, &CampaignShip::flagship)) {
       state_.parties[fleet.owner.index].seat = fleet.at;
+      called_at_ = fleet.at;
     }
     if (fleet.in_port()) {
       report(EventKind::kFleetArrived, fleet.at, fleet.owner, fleet.owner);
@@ -563,7 +632,11 @@ CampaignShip Campaign::new_ship(std::size_t ship_class, const std::string& name)
 }
 
 void Campaign::remove_empty_fleets() {
-  std::erase_if(state_.fleets, [](const Fleet& fleet) { return fleet.ships.empty(); });
+  std::erase_if(state_.fleets, [&](const Fleet& fleet) {
+    if (!fleet.ships.empty()) return false;
+    state_.disappearances.push_back({fleet.id.number, fleet.owner, fleet.at, state_.day});
+    return true;
+  });
 }
 
 void Campaign::change_owner(SystemId system, PartyId owner) {
@@ -579,10 +652,6 @@ void Campaign::change_owner(SystemId system, PartyId owner) {
           static_cast<std::size_t>(other - state_.systems.begin())};
     }
   }
-}
-
-void Campaign::report(EventKind kind, SystemId at, PartyId who, PartyId other, std::string detail) {
-  events_.push_back({kind, state_.day, at, who, other, std::move(detail)});
 }
 
 RepairEstimate Campaign::estimate_repairs(const CampaignShip& ship, double share) const {

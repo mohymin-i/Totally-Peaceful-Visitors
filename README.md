@@ -22,7 +22,7 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 |---|---|
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
 | `battle`, `condition`, `fighter`, `objective`, `people`, `scenario`, `surrender` | Each battle rule, and errors in data files |
-| `carry_over`, `campaign` | Ships that go from battle to battle, and everything between battles |
+| `carry_over`, `campaign`, `news` | Ships that go from battle to battle, and everything between battles |
 | `regression` | Bugs that were fixed and must not return |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |

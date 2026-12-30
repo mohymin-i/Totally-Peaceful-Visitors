@@ -113,6 +113,7 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
   report(EventKind::kBattle, at, winner, loser);
 
   double salvage = 0.0;
+  double opinion_change = result.opinion_change;
   std::vector<CampaignShip> captured[2];  // By the side that now has them.
   for (const ShipResult& ship : result.ships) {
     const int side = index(ship.side);
@@ -124,6 +125,8 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
     const PartyId other = parties[1 - side];
     const ShipClass& type = ship_class(*found);
     found->condition = ship.condition;
+    const double crew_left =
+        type.crew * ship.condition.gauges[Gauge::kCrew] / type.gauges[Gauge::kCrew];
     const auto keep_crew = [&](double most) {
       for (const Gauge gauge : {Gauge::kCrew, Gauge::kDefenders}) {
         found->condition.gauges[gauge] =
@@ -149,8 +152,27 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
         CampaignShip prize = std::move(*found);
         ships.erase(found);
         prize.flagship = false;
-        prize.taken_from = owner;
+        state_.disappearances.push_back({prize.number.number, owner, at, state_.day});
+        std::erase_if(state_.lost_ships,
+                      [&](const LostShip& lost) { return lost.number == prize.number; });
+        if (prize.taken_from == other) {
+          prize.taken_from.reset();  // It is back where it belongs.
+        } else {
+          prize.taken_from = owner;
+          state_.lost_ships.push_back(
+              {prize.number, prize.name, prize.ship_class, owner, other, at, state_.day});
+        }
         captured[1 - side].push_back(std::move(prize));
+        // Whoever surrendered lives. Of those found on a wreck, it depends on the captor.
+        double captives = 0.0;
+        if (ship.status == ShipStatus::kSeized) captives = ship.captives;
+        if (ship.status == ShipStatus::kSurrendered) captives = crew_left;
+        if (ship.status == ShipStatus::kDisabled) captives = crew_left * custody(other, owner);
+        add_prisoners({other, owner, captives, at, state_.day});
+        if (captives >= 1.0) report(EventKind::kPrisonersTaken, at, other, owner);
+        if (ship.status == ShipStatus::kSurrendered && !ship.betrayed && other == kPlayer) {
+          opinion_change += content_.battle_rules.surrender.spared_opinion;
+        }
         if (ship.status == ShipStatus::kSeized) {
           state_.parties[other.index].purse.intel += content_.aftermath.intel_per_boarding;
         }
@@ -162,6 +184,9 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
         if (!ship.deserted) {
           salvage += content_.aftermath.salvage * full_points(type, content_.battle_rules.points);
         }
+        state_.disappearances.push_back({found->number.number, owner, at, state_.day});
+        std::erase_if(state_.lost_ships,
+                      [&](const LostShip& lost) { return lost.number == found->number; });
         ships.erase(found);
         report(EventKind::kShipLost, at, owner, other, ship.name);
         break;
@@ -190,6 +215,8 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
   if (flagship_present && !flagship_left) {
     state_.parties[kPlayer.index].seat = nearest_home(kPlayer, at).value_or(at);
   }
+  if (parties[0] == kPlayer) add_act(at, state_.day, parties[1], opinion_change);
+  record_history();
 }
 
 }  // namespace sim::campaign

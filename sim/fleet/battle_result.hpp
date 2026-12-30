@@ -20,6 +20,8 @@ struct ShipResult {
   bool can_sail = false;
   // Only its vital crew is left, so it is lost even if it gets home.
   bool air_lost = false;
+  // Fired on after it had surrendered.
+  bool betrayed = false;
   // Lost to a mutiny for good.
   bool deserted = false;
   // Crew taken alive when the ship was seized.
@@ -33,8 +35,8 @@ struct BattleResult {
   // The side with more points left in working ships, wherever they are now. It can come back for
   // wrecks and disabled ships. Nobody if neither has any left.
   std::optional<Side> holds_field;
-  // What the enemy thinks of the player after what it saw.
-  double opinion = 0.0;
+  // How much the enemy's opinion of the player rose or fell because of what it saw.
+  double opinion_change = 0.0;
   // In the order of Battle::ships().
   std::vector<ShipResult> ships;
 };

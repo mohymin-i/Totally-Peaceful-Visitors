@@ -137,6 +137,7 @@ class Battle {
   }
   // What the enemy thinks of the player can change during the battle.
   const Standing& standing() const { return standing_; }
+  double start_opinion() const { return start_opinion_; }
   std::span<const Ship> ships() const { return ships_; }
   const Ship& ship(ShipId id) const { return ships_[id.index]; }
   std::span<const BoardingParty> boarding_parties() const { return parties_; }
@@ -230,6 +231,7 @@ class Battle {
   std::vector<Vec2> outline_;
   std::optional<Objective> objective_;
   Standing standing_;
+  double start_opinion_ = 0.0;
   double held_seconds_ = 0.0;
   // Set once a target was held or protected for long enough.
   bool secured_ = false;

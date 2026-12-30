@@ -119,6 +119,27 @@ struct AftermathRules {
   double intel_per_boarding = 0.0;
 };
 
+struct OpinionRules {
+  // How much an act counts for everyone it was not done to.
+  double others_share = 0.0;
+  // For each thousand prisoners released or pressed into the Holds.
+  double release_per_thousand = 0.0;
+  double press_per_thousand = 0.0;
+  // No treatment of prisoners changes an opinion by more than this at once.
+  double largest_change = 0.0;
+};
+
+struct PrisonerRules {
+  double ransom_per_thousand = 0.0;  // In Materiel.
+  double press_manpower_per_thousand = 0.0;
+  // Holders ask for this many times the value, less their willingness to give things back.
+  double price_without_return = 0.0;
+  // A captured ship is priced at this share of its value when new.
+  double ship_price_share = 0.0;
+  // Holders less willing than this never give anything back.
+  double smallest_return = 0.0;
+};
+
 struct StartShip {
   std::string name;
   std::size_t ship_class = 0;
@@ -142,6 +163,8 @@ struct Content {
   EconomyRules economy;
   RepairRules repairs;
   AftermathRules aftermath;
+  OpinionRules opinions;
+  PrisonerRules prisoners;
 
   // Days the fastest ship needs, by the shortest way.
   int courier_days(SystemId from, SystemId to) const;

@@ -56,8 +56,30 @@ struct CedeSystem {
   PartyId to;
 };
 
+// What to do with everyone held from one party. Releasing them pleases all, and pressing them into
+// the Holds gives Manpower but angers all.
+struct ReleasePrisoners {
+  PartyId people_of;
+};
+struct PressPrisoners {
+  PartyId people_of;
+};
+// Offers them to their own party for Materiel. They stay put until it answers.
+struct RansomPrisoners {
+  PartyId people_of;
+};
+
+// Both send the price along, and get it back if the holder refuses.
+struct BuyBackPrisoners {
+  PartyId holder;
+};
+struct BuyBackShip {
+  ShipNumber lost;
+};
+
 using Command =
-    std::variant<MoveFleet, TransferShip, RepairShip, BuildShip, NameFlagship, CedeSystem>;
+    std::variant<MoveFleet, TransferShip, RepairShip, BuildShip, NameFlagship, CedeSystem,
+                 ReleasePrisoners, PressPrisoners, RansomPrisoners, BuyBackPrisoners, BuyBackShip>;
 
 enum class Result {
   kAccepted,
@@ -78,6 +100,8 @@ enum class Result {
   kCannotBeBuilt,
   kNameTaken,
   kOnlyFlagship,
+  kNoPrisoners,
+  kAlreadyOffered,
 };
 
 // In plain words, for players and logs.
