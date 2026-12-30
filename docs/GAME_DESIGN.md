@@ -63,6 +63,7 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 
 - Grimy pirates and the failed descendants of a far better age, fighting over its scraps.
 - Not driven by hope or ideology. Wars are fought over resources and power at least as much as belief.
+- The player's admiral is the exception: someone with real ideals in a cynical world.
 - A grimy, used future. Not gothic, and with few lasers.
 
 ### Humor
@@ -139,8 +140,7 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 
 - What are the republic and its old rivals called?
 - How long ago did the collapse happen, and what caused it?
-- Who are the seven factions, and which claim descent from the old powers?
-- Who is the player?
+- Who are the four factions outside the first campaign, and which of the seven claim descent from the old powers?
 
 ---
 
@@ -365,7 +365,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 **[Proposed]**
 
 - In-world terms: these areas are **the Holds**, and the people there are **bound crew**. Use only in-world terms like these in game text, code, data files and documents.
-- The player's own ships are no better. Treat this as an ordinary fact of the setting.
+- The player's own ships are somewhat better. People in their Holds are still bound, but have more rights and better treatment from the start. **[Decided]**
 - Show conditions through places: stacked bunks, ration queues, barred hatches, gang markings and improvised shrines. Imply abuse, and never depict it graphically or as a reward.
 - The Holds make it easier for squads to go to ground.
 - **Unrest:** an optional single value per ship. High unrest helps enemy boarding parties and hidden squads. Leave it out of the first versions. It would describe the Holds, while morale describes the crew.
@@ -794,9 +794,18 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 
 ## 7. Campaign layer
 
-### Star map [Decided]
+### Star map
 
-*Not built yet.* The campaign is played on a star map, and fleets travel between its systems.
+*Not built yet.*
+
+**[Decided]**
+
+- The campaign is played on a star map, and fleets travel between its systems.
+- The first campaign takes place in a backwater arm of the galaxy with 39 systems: 10 Green, 13 Purple, 4 Yellow and 12 independent.
+- The player can have several fleets.
+- The player commands the story battles and any others they choose. The automatic commander fights the rest by the same rules, and the player hears the result once the news arrives.
+
+**[Proposed]** The player gives orders and then advances the date. It stops for arrivals, news and decisions.
 
 ### Travel time [Decided]
 
@@ -836,6 +845,16 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 - Each has its own opinion of the player, from -100 to 100. Lower is worse.
 - How the player treats one faction also changes what every other faction thinks, though somewhat less.
 - Mercy is the better choice in the long term. Cruelty gains something quickly and does lasting harm.
+- Only the Greens, Purples and Yellows appear in the first campaign. All three are loose federations rather than unified states, and most of their strength lies outside this arm.
+
+| Faction | Character |
+|---|---|
+| Greens: **the League of Free Worlds** | A corrupt, illiberal democracy with a colonial empire. Its systems here are colonies with little say, and their people are eager to rebel |
+| Purples: simply **the Purples** | A feudal empire |
+| Yellows: name **[Open]** | A conglomerate of mining, manufacturing and farming corporations. It cracks down on piracy near its holdings |
+
+- The Greens and Purples are at war with each other. The Yellows supply both, in a tenuous alliance with each.
+- Two of the four Yellow systems are the largest centers of industry and population in the region. The third is a stronghold on the main routes in and out, which most trade passes. The fourth is large and sparsely populated, and grows much of the region's food.
 
 **[Proposed]**
 
@@ -843,7 +862,33 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 - An act counts in full for the faction it was done to, and about half for the others, once the news reaches them.
 - Black ships need a light outline, or they would vanish against space. As with every color, shapes and labels carry the same information.
 
-**[Open]** The name and character of each faction, and its humaneness.
+- Starting values. Surrender is accepted from a quarter of 0.5, so the Yellows and pirates refuse it at a neutral opinion, and the Purples after any bad act:
+
+| | Quarter | Custody | Return |
+|---|---:|---:|---:|
+| Greens | 0.7 | 0.5 | 0.3 |
+| Purples | 0.5 | 0.3 | 0.5 |
+| Yellows | 0.4 | 0.6 | 0.3 |
+| Pirates | 0.4 | 0.3 | 0.2 |
+
+**[Open]** The name and character of the red, blue, black and white factions, and their humaneness.
+
+### Independent worlds and pirates
+
+*Not built yet.*
+
+**[Decided]**
+
+- Worlds that govern themselves are common. Each has its own ruler and its own opinion of the player.
+- Pirates rule at least two of the twelve independent systems.
+- Other pirates are thieves, not heroes. They are rival bands, military defectors and bands tied to independent worlds, and the player fights them for control.
+- Neither independents nor pirates count among the seven factions.
+
+### Winning systems
+
+*Not built yet.*
+
+**[Decided]** A system can join the player through a revolt, a treaty, conquest, purchase or favors, or a referendum. A few major battles make several systems give in without a fight. Some independent worlds become allies or stay neutral instead.
 
 ### Prisoners and reclaimed ships
 
@@ -866,6 +911,13 @@ A rudimentary economy for building the fleet, boarding squads, gear and speciali
 | Manpower | Holding populated worlds, slow recruitment from ship populations, pressing prisoners | Squads and crews |
 | Intel | Boarding objectives only | Locating targets, unlocking special weapons |
 
+**Costs [Proposed]**, tested in `CAMPAIGN_PAPER.md`:
+
+- Heavy cruisers are relics and cannot be built, only captured, salvaged or retaken. Light frigates are modern and can be.
+- Whoever holds the field after a battle recovers the disabled ships and the wrecks. Ships usually come home either nearly whole or not at all, so this matters more than wear.
+- A new system starts to pay after six months, and administration costs rise with every system held.
+- Repairing a disabled ship costs half its value, and Manpower to replace half its crew.
+
 Intel comes only from boarding, so that boarding stays worthwhile even though it is not the main focus.
 
 ### Strategic objectives
@@ -882,6 +934,7 @@ Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
 
 - Larger fleets cost more to maintain.
 - Enemies respond to the player's strength once news of it reaches them.
+- Enemies strike back after a costly victory, while the player's ships are still in repair. Without this, waiting would undo any loss.
 - A minimum income makes recovery from defeat possible.
 
 ### Making losses worth accepting [Proposed]
@@ -896,9 +949,36 @@ Goal: players should prefer to continue after a bad result, not reload.
 - **Two save modes.** Standard mode uses one continuous autosave. A relaxed mode allows free saving. Neither is treated as the lesser way to play.
 - Give each boarding action its own random stream, derived from the battle seed. Reloading and repeating the same choices then gives the same result, even if the timing of other events differs slightly.
 
-### Campaign premise [Open]
+### Campaign premise
 
-**Proposed default:** a pirate captain with one aging relic ship builds a power base among feudal successor states. This suits the tone, gives boarding a clear motive and makes the first ship painful to lose.
+*Not built yet.*
+
+**[Decided]**
+
+- The player is an admiral of the League of Free Worlds who turns pirate for freedom and democracy. The player picks the admiral's name and pronouns.
+- **The defection:** a League colony rebels after its election is canceled and a new governor appointed. The admiral is ordered to fire on it. Much of the crew comes from that colony, so the ship refuses and defends it instead.
+- The player starts with one aging relic heavy cruiser and one light frigate.
+- The story is about building a state: freeing colonies and bringing order and justice to the arm.
+- It takes about 15 battles, in five acts: Greens, Purples, Greens, Yellows, Greens. The Yellows are the "final boss", and their industry gives the player overwhelming force against the Greens.
+- **The ending** is a peace treaty that acknowledges the player's supremacy. The Greens must free some systems and make changes in others. The player accepts because their hold is tenuous, and total war would bring a retribution fleet and cost more lives.
+- The goal is fixed, but the path is free. Fixed key battles lead to the peace. Smaller steps, independents, losses and reputation depend on the player.
+- Defeats are setbacks. The campaign is lost only if the last system and the flagship are lost together.
+
+| Systems | Start | Lost | Gained | End |
+|---|---:|---|---|---:|
+| Greens | 10 | 3 to the player | 3 from the Purples | 10 |
+| Purples | 13 | 6 to the player, 3 to the Greens | | 4 |
+| Yellows | 4 | 4 to the player | | 0 |
+| Player | 0 | | 13, plus independents that join | 13 or more |
+
+**[Proposed]**
+
+- The acts have 3, 3, 3, 4 and 2 battles.
+- One colony is freed in each Green act, the last by the treaty.
+- A colony militia frigate joins the first battle, which gives the player the usual three ships.
+- Losing a key battle leads to a costlier second attempt instead of ending the story.
+
+**[Open]** The names of the home colony, the Yellow conglomerate and the other systems, what the peace changes in the worlds the Greens keep, and whether the admiral has a rival.
 
 ---
 
@@ -990,7 +1070,9 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 **Done when:** testers want to replay it, and winning takes positioning and rotation rather than just more firepower. If not, fix this before building anything else.
 
 ### Milestone 2: Campaign
-The star map, seven factions and their opinions, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code.
+The star map, the first three factions and their opinions, independent worlds, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code. **Status:** the paper test is done, in `CAMPAIGN_PAPER.md`.
+
+The whole story in section 7 is playable, with plain text and placeholder art.
 
 **Done when:** a player can recover from a defeat and can lose through costly victories.
 
@@ -1010,7 +1092,7 @@ Clouds, debris, anomalous points, tolls, and separate interceptors and bombers.
 **Done when:** players sometimes choose to pay a high toll, and can explain why.
 
 ### Milestone 6: Story
-Characters, factions, scripted missions and final art direction.
+Characters, the remaining factions, finished writing and final art direction. The premise and the outline of the first campaign belong to Milestone 2.
 
 ### Milestone 7: Multiplayer
 Scope this only after the single-player game is solid.
@@ -1033,9 +1115,9 @@ Scope this only after the single-player game is solid.
 
 | Decision | Needed before |
 |---|---|
-| Campaign premise | Milestone 2 |
-| Name, character and humaneness of the seven factions | Milestone 2 |
-| History and final aesthetic | Milestone 6 |
+| Names of the Yellow conglomerate, its systems and the home colony | Winning systems, in Milestone 2 |
+| What the peace changes in Green worlds, and whether the admiral has a rival | The story acts, in Milestone 2 |
+| The remaining four factions, history and final aesthetic | Milestone 6 |
 
 ---
 

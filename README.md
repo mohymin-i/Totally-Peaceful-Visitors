@@ -4,7 +4,7 @@
 
 A single-player-first sci-fi war game about fleet battles among the failed descendants of a better age. Boarding actions are a smaller game inside those battles.
 
-**Status:** Milestone 1, one fleet battle, is playable with placeholder art. The campaign comes next.
+**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, is in progress.
 
 ## Build and test
 
@@ -108,6 +108,7 @@ The whole game can be played by keyboard alone, or with a single mouse button th
 | Path | Contents |
 |---|---|
 | `docs/GAME_DESIGN.md` | The design. Start here |
+| `docs/CAMPAIGN_PAPER.md` | The campaign's economy, tested on paper |
 | `docs/IDEAS.md` | Suggestions waiting for review |
 | `docs/concepts/` | Concept art for ships, colors and the boarding view |
 | `sim/` | Simulation library, with no graphics or engine code |

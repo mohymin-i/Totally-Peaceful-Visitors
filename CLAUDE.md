@@ -4,7 +4,7 @@ Read `docs/GAME_DESIGN.md` before planning a feature. It marks every rule as Dec
 
 ## Current milestone
 
-**Milestone 1: One fleet battle.** Everything planned for it is built, and playtesting is postponed. Next comes Milestone 2: the campaign, once the designer has described it. Update this line when a milestone is finished. Build only what the current milestone needs.
+**Milestone 2: Campaign.** Milestone 1 is built, but its playtesting is postponed. Update this line when a milestone is finished. Build only what the current milestone needs.
 
 ## Rules
 
