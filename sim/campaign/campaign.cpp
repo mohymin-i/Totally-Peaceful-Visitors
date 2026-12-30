@@ -32,8 +32,9 @@ constexpr bool concerns_prisoners =
 
 // Handled where the sender is, or by letter from there.
 template <typename Order>
-constexpr bool needs_no_courier = concerns_prisoners<Order> || std::is_same_v<Order, LocateBand> ||
-                                  requires(const Order& order) { order.party; };
+constexpr bool needs_no_courier =
+    concerns_prisoners<Order> || std::is_same_v<Order, LocateBand> ||
+    std::is_same_v<Order, SignPeace> || requires(const Order& order) { order.party; };
 
 }  // namespace
 
@@ -107,6 +108,8 @@ const char* describe(Result result) {
       return "it has not asked for supplies";
     case Result::kAlreadyKnown:
       return "you already know";
+    case Result::kNoPeaceOffered:
+      return "nobody has offered peace";
   }
   return "";
 }
@@ -127,6 +130,7 @@ Campaign::Campaign(Content content, Random random) : content_(std::move(content)
     state.opinion = party.opinion;
     state.seat = party.capital;
     state.at_war = party.at_war;
+    state.strikes_from_day = content_.story.first_day + 1;  // The first act sets the real day.
     // Spread out, so that not everybody asks or attacks at once.
     if (is_independent(party.kind)) {
       state.next_plan_day = static_cast<int>(draw(1.0, content_.favors.pause_days));
@@ -150,6 +154,7 @@ Campaign::Campaign(Content content, Random random) : content_(std::move(content)
       add_militia({i}, content_.parties[i].capital);
     }
   }
+  state_.story.next_day = content_.story.first_day;
   events_.clear();
   state_.mail.clear();
   // Nothing has changed for a long time, so old news is good news.
@@ -256,6 +261,7 @@ Campaign::Seat Campaign::seat(PartyId party) const {
 }
 
 Outcome Campaign::outcome() const {
+  if (state_.story.phase == StoryPhase::kPeace) return Outcome::kWon;
   const bool has_flagship = std::ranges::any_of(state_.fleets, [](const Fleet& fleet) {
     return fleet.owner == kPlayer && std::ranges::any_of(fleet.ships, &CampaignShip::flagship);
   });
@@ -348,6 +354,8 @@ Result Campaign::check(PartyId from, const Command& command) const {
           const bool deals =
               std::is_same_v<Order, OfferPurchase> || std::is_same_v<Order, GrantFavor>;
           if (party.kind == PartyKind::kPirates && !deals) return Result::kPiratesRefuse;
+        } else if constexpr (std::is_same_v<Order, SignPeace>) {
+          // The offer itself is checked when signing.
         } else if constexpr (std::is_same_v<Order, LocateBand>) {
           if (order.band.index >= state_.parties.size()) return Result::kUnknownParty;
           if (!(from == kPlayer) || content_.parties[order.band.index].kind != PartyKind::kBand) {
@@ -473,6 +481,28 @@ Result Campaign::apply(PartyId from, const RepairShip& command) {
   return Result::kAccepted;
 }
 
+Result Campaign::apply(PartyId from, const ScrapShip& command) {
+  Fleet& fleet = *fleet_of(command.ship);
+  const auto ship = std::ranges::find(fleet.ships, command.ship, &CampaignShip::number);
+  if (!fleet.in_port()) return Result::kInTransit;
+  if (!has_dock(from, fleet.at)) return Result::kNotYourSystem;
+  if (ship->dock_until > state_.day) return Result::kInDock;
+  if (ship->flagship) return Result::kOnlyFlagship;
+  const ShipClass& type = ship_class(*ship);
+  Purse& purse = state_.parties[from.index].purse;
+  purse.materiel += content_.aftermath.salvage * full_points(type, content_.battle_rules.points) *
+                    ship->condition.hull / type.hull;
+  constexpr double kPeoplePerManpower = 1000.0;
+  // Not its defenders, or building ships just to break them up would make people out of nothing.
+  purse.manpower += type.crew * ship->condition.gauges[Gauge::kCrew] / type.gauges[Gauge::kCrew] /
+                    kPeoplePerManpower;
+  std::erase_if(state_.lost_ships,
+                [&](const LostShip& lost) { return lost.number == command.ship; });
+  fleet.ships.erase(ship);
+  remove_empty_fleets();
+  return Result::kAccepted;
+}
+
 Result Campaign::apply(PartyId from, const BuildShip& command) {
   if (!(state_.systems[command.at.index].owner == from)) return Result::kNotYourSystem;
   if (!content_.systems[command.at.index].shipyard) return Result::kNoShipyard;
@@ -520,7 +550,10 @@ bool Campaign::step() {
   ++state_.day;
   move_fleets();
   deliver_orders();
+  run_story();
+  run_powers();
   run_bands();
+  send_guards_home();
   answer_offers();
   settle_revolts_and_votes();
   spread_rumors();
@@ -638,7 +671,8 @@ double Campaign::monthly_materiel(PartyId party) const {
   income -= rules.administration * systems * (systems - 1.0);
   double upkeep = 0.0;
   for (const Fleet& fleet : state_.fleets) {
-    if (!(fleet.owner == party)) continue;
+    // Squadrons from outside the arm are paid from there.
+    if (!(fleet.owner == party) || is_story_force(fleet.id)) continue;
     for (const CampaignShip& ship : fleet.ships) upkeep += rules.classes[ship.ship_class].upkeep;
   }
   return std::max(income, rules.minimum_materiel) - upkeep;
@@ -661,7 +695,10 @@ void Campaign::pay_everyone() {
     PartyState& party = state_.parties[i];
     const double month = content_.economy.days_per_month;
     party.purse.manpower += monthly_manpower({i}) / month;
-    party.purse.materiel += monthly_materiel({i}) / month;
+    const double gain = monthly_materiel({i}) / month;
+    const bool full = content_.parties[i].kind == PartyKind::kFaction &&
+                      party.purse.materiel >= content_.powers.largest_store;
+    if (gain < 0.0 || !full) party.purse.materiel += gain;
     if (party.purse.materiel >= 0.0) {
       party.unpaid_days = 0;
       continue;
@@ -718,7 +755,7 @@ Fleet& Campaign::add_fleet(PartyId owner, SystemId at) {
 
 void Campaign::station(PartyId owner, SystemId at, CampaignShip ship) {
   const auto found = std::ranges::find_if(state_.fleets, [&](const Fleet& fleet) {
-    return fleet.owner == owner && fleet.in_port() && fleet.at == at;
+    return fleet.owner == owner && fleet.in_port() && fleet.at == at && !is_story_force(fleet.id);
   });
   Fleet& fleet = found == state_.fleets.end() ? add_fleet(owner, at) : *found;
   fleet.ships.push_back(std::move(ship));

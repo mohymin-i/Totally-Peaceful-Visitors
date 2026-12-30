@@ -101,6 +101,8 @@ void read_parties(const Json& json, Content& content) {
   Party player = read_party(json.at("player"), PartyKind::kPlayer);
   player.id = "player";
   player.name = json.at("player").at("name").get<std::string>();
+  player.ship_names = json.at("player").at("ship_names").get<std::vector<std::string>>();
+  require(!player.ship_names.empty(), "the player's allies need names for their ships");
   content.parties.push_back(player);
   for (const Json& entry : json.at("factions")) {
     Party party = read_party(entry, PartyKind::kFaction);
@@ -117,6 +119,12 @@ void read_parties(const Json& json, Content& content) {
   }
 }
 
+std::vector<SystemId> read_places(const Json& json, const Content& content) {
+  std::vector<SystemId> places;
+  for (const Json& id : json) places.push_back(content.find_system(id.get<std::string>()));
+  return places;
+}
+
 void read_capitals(const Json& json, Content& content) {
   for (const Json& entry : json.at("factions")) {
     const PartyId id = content.find_party(entry.at("id").get<std::string>());
@@ -124,6 +132,15 @@ void read_capitals(const Json& json, Content& content) {
     party.capital = content.find_system(entry.at("capital").get<std::string>());
     require(content.systems[party.capital.index].owner == id,
             party.id + " does not own its capital");
+  }
+  for (const Json& entry : json.at("factions")) {
+    Party& party = content.parties[content.find_party(entry.at("id").get<std::string>()).index];
+    for (const Json& enemy : entry.at("enemies")) {
+      party.enemies.push_back(content.find_party(enemy.get<std::string>()));
+    }
+    party.aims = read_places(entry.at("aims"), content);
+    party.ship_names = entry.at("ship_names").get<std::vector<std::string>>();
+    require(!party.ship_names.empty(), party.id + " needs names for its ships");
   }
   for (const Json& entry : json.at("bands")) {
     Party& band = content.parties[content.find_party(entry.at("id").get<std::string>()).index];
@@ -222,6 +239,20 @@ void read_rules(const Json& json, Content& content) {
                     share(favors, "band_share"),          positive(favors, "smallest_supplies"),
                     positive(favors, "largest_supplies"), number(favors, "supplies_opinion"),
                     number(favors, "pirates_opinion")};
+  const Json& powers = json.at("powers");
+  content.powers = {days(powers, "plan_days"),
+                    positive(powers, "attack_ratio"),
+                    not_negative(powers, "smallest_fleet"),
+                    days(powers, "reach_days"),
+                    positive(powers, "own_worth"),
+                    positive(powers, "defense_worth"),
+                    positive(powers, "distance_days"),
+                    days(powers, "slack_days"),
+                    days(powers, "regroup_days"),
+                    share(powers, "repair_below"),
+                    not_negative(powers, "strength_per_materiel"),
+                    not_negative(powers, "response"),
+                    positive(powers, "largest_store")};
   const Json& bands = json.at("bands");
   content.bands = {days(bands, "rest_days"), days(bands, "reach_days"),
                    share(bands, "repair_below")};
@@ -251,6 +282,76 @@ void read_start(const Json& json, Content& content) {
     content.fleets.push_back(fleet);
   }
   require(flagships == 1, "there must be one flagship");
+}
+
+std::vector<std::size_t> read_classes(const Json& json, const Content& content) {
+  std::vector<std::size_t> classes;
+  for (const Json& id : json) {
+    classes.push_back(find_index(content.ship_classes, id.get<std::string>(), "ship class"));
+  }
+  return classes;
+}
+
+KeyBattle read_key_battle(const Json& json, const Content& content) {
+  KeyBattle battle;
+  const auto text = [&](const char* key) { return json.at(key).get<std::string>(); };
+  battle.id = text("id");
+  battle.title = text("title");
+  battle.briefing = text("briefing");
+  battle.won = text("won");
+  battle.lost = text("lost");
+  battle.at = content.find_system(text("at"));
+  if (json.contains("from")) battle.from = content.find_system(text("from"));
+  require(!(battle.from == battle.at), battle.id + ": an attack comes from somewhere else");
+  battle.force = read_classes(json.at("force"), content);
+  require(!battle.force.empty(), battle.id + " needs an enemy");
+  battle.reinforcements = read_classes(json.at("reinforcements"), content);
+  battle.allies = read_classes(json.value("allies", Json::array()), content);
+  battle.rises = read_places(json.value("rises", Json::array()), content);
+  battle.gains = read_places(json.value("gains", Json::array()), content);
+  if (json.contains("materiel")) battle.materiel = not_negative(json, "materiel");
+  if (json.contains("intel")) battle.intel = not_negative(json, "intel");
+  return battle;
+}
+
+void read_story(const Json& json, Content& content) {
+  StoryInfo& story = content.story;
+  story.first_day = days(json, "first_day");
+  story.pause_days = days(json, "pause_days");
+  story.notice_days = days(json, "notice_days");
+  story.retry_days = days(json, "retry_days");
+  for (const Json& entry : json.at("acts")) {
+    StoryAct act;
+    act.id = entry.at("id").get<std::string>();
+    act.title = entry.at("title").get<std::string>();
+    act.opening = entry.at("opening").get<std::string>();
+    act.against = content.find_party(entry.at("against").get<std::string>());
+    for (const Json& id : entry.value("truce", Json::array())) {
+      act.truce.push_back(content.find_party(id.get<std::string>()));
+    }
+    for (const Json& battle : entry.at("battles")) {
+      act.battles.push_back(read_key_battle(battle, content));
+    }
+    require(!act.battles.empty(), act.id + " needs a battle");
+    story.acts.push_back(std::move(act));
+  }
+  const Json& peace = json.at("peace");
+  story.peace = peace.at("text").get<std::string>();
+  story.terms = peace.at("terms").get<std::vector<std::string>>();
+  for (const auto& [party, places] : peace.at("borders").items()) {
+    for (const SystemId place : read_places(places, content)) {
+      const bool twice = std::ranges::any_of(
+          story.borders, [&](const auto& border) { return border.first == place; });
+      require(!twice, content.systems[place.index].id + " can only belong to one side");
+      story.borders.emplace_back(place, content.find_party(party));
+    }
+  }
+  for (std::size_t i = 0; i < content.systems.size(); ++i) {
+    if (content.parties[content.systems[i].owner.index].kind != PartyKind::kFaction) continue;
+    require(std::ranges::any_of(story.borders,
+                                [&](const auto& border) { return border.first == SystemId{i}; }),
+            "the peace forgets " + content.systems[i].id);
+  }
 }
 
 // Shortest ways between all systems (Floyd-Warshall). Simple, and fast enough for a few dozen.
@@ -337,6 +438,7 @@ Content load_content(const std::filesystem::path& data_dir) {
   read("parties.json", [&](const Json& json) { read_capitals(json, content); });
   read("rules.json", [&](const Json& json) { read_rules(json, content); });
   read("start.json", [&](const Json& json) { read_start(json, content); });
+  read("story.json", [&](const Json& json) { read_story(json, content); });
   content.meeting = load_battle_template(folder / "battles/meeting.json", data_dir);
   return content;
 }

@@ -14,7 +14,7 @@
 
 namespace sim::campaign {
 
-enum class Outcome { kOngoing, kLost };
+enum class Outcome { kOngoing, kLost, kWon };
 
 struct RepairEstimate {
   double materiel = 0.0;
@@ -77,7 +77,15 @@ class Campaign {
   // A fleet of this party in the system that is able to fight, if there is one.
   std::optional<FleetId> defender(PartyId party, SystemId system) const;
 
-  // The player has lost once both the flagship and the last system are gone.
+  // The act and key battle that the story has reached, or nothing once peace is in sight. The
+  // player may not have heard of the battle yet. See knows_key_battle.
+  const StoryAct* story_act() const;
+  const KeyBattle* key_battle() const;
+  bool knows_key_battle() const;
+  bool is_story_force(FleetId fleet) const { return state_.story.force == fleet; }
+
+  // The player has won once peace is signed, and lost once both the flagship and the last system
+  // are gone.
   Outcome outcome() const;
 
   // A fleet as it would enter a battle now, without ships that are in dock or unfit to fight.
@@ -136,6 +144,8 @@ class Campaign {
   Result apply(PartyId from, const AskReferendum& command);
   Result apply(PartyId from, const GrantFavor& command);
   Result apply(PartyId from, const LocateBand& command);
+  Result apply(PartyId from, const ScrapShip& command);
+  Result apply(PartyId from, const SignPeace& command);
   Result propose(OfferKind kind, PartyId from, PartyId to, double price);
   // Why a fleet cannot rob or take the system it is in, if anything stops it.
   Result check_assault(PartyId from, FleetId fleet) const;
@@ -158,6 +168,32 @@ class Campaign {
   void spread_rumors();
   void ask_for_favors();
   void run_bands();
+  // Brings back the guards of independent worlds after a defeat.
+  void send_guards_home();
+  void run_story();
+  void open_key_battle(const KeyBattle& battle);
+  void win_key_battle();
+  void lose_key_battle();
+  // Makes the squadron as good as new, with reinforcements after a victory.
+  void restore_force(SystemId at);
+  // Called after any battle against the squadron.
+  void settle_key_battle(bool player_holds_field);
+  // Makes whoever can leave a system leave it.
+  void expel(PartyId party, SystemId from);
+  // Hands a system over without a fight, with its guards gone.
+  void give_up(SystemId system, PartyId to);
+
+  // The factions. Headquarters plan by what they know, and captains by what they see.
+  void run_powers();
+  void lead_fleet(PartyId power, FleetId fleet);
+  void plan_war(PartyId power);
+  void plan_ships(PartyId power, double strength);
+  bool hostile(PartyId power, PartyId other) const;
+  bool wants(PartyId power, SystemId system) const;
+  // A fleet that this power may attack here, the strongest first.
+  std::optional<FleetId> enemy_in_sight(PartyId power, SystemId at) const;
+  std::string unused_name(PartyId party) const;
+  double seen_points(const CampaignShip& ship) const;
   // Where a band goes next, going by what it knows.
   std::optional<SystemId> pick_victim(PartyId band);
   // Whether a band would rob this owner.

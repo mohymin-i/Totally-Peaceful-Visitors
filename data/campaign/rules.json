@@ -80,6 +80,21 @@
     "supplies_opinion": 20,
     "pirates_opinion": 30
   },
+  "powers": {
+    "plan_days": 30,
+    "attack_ratio": 1.2,
+    "smallest_fleet": 300,
+    "reach_days": 220,
+    "own_worth": 2,
+    "defense_worth": 3,
+    "distance_days": 30,
+    "slack_days": 60,
+    "regroup_days": 270,
+    "repair_below": 0.7,
+    "strength_per_materiel": 10,
+    "response": 0.8,
+    "largest_store": 800
+  },
   "bands": {
     "rest_days": 90,
     "reach_days": 90,

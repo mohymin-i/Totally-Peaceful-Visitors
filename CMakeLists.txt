@@ -62,8 +62,10 @@ add_library(campaign
   sim/campaign/encounters.cpp
   sim/campaign/joining.cpp
   sim/campaign/news.cpp
+  sim/campaign/powers.cpp
   sim/campaign/prisoners.cpp
-  sim/campaign/save.cpp)
+  sim/campaign/save.cpp
+  sim/campaign/story.cpp)
 target_link_libraries(campaign PUBLIC sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
 
 option(TPV_BUILD_CLIENT "Build the Godot extension used by client/" OFF)
@@ -102,6 +104,7 @@ if(BUILD_TESTING)
     tests/regression_test.cpp
     tests/scenario_test.cpp
     tests/soak_test.cpp
+    tests/story_test.cpp
     tests/surrender_test.cpp)
   target_link_libraries(sim_tests PRIVATE campaign sim project_warnings Catch2::Catch2WithMain)
   target_compile_definitions(sim_tests PRIVATE TPV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")

@@ -54,7 +54,8 @@ void Campaign::record_history() {
     const Party& owner = content_.parties[fleet.owner.index];
     if (owner.kind == PartyKind::kBand && owner.capital == fleet.at) continue;
     SeenFleet seen{fleet.id, fleet.owner, {}};
-    for (const CampaignShip& ship : fleet.ships) seen.ships.push_back({ship.name, ship.ship_class});
+    for (const CampaignShip& ship : fleet.ships)
+      seen.ships.push_back({ship.name, ship.ship_class, seen_points(ship)});
     views[fleet.at.index].fleets.push_back(std::move(seen));
   }
   int slowest = 0;

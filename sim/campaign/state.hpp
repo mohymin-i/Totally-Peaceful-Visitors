@@ -60,6 +60,8 @@ struct Purse {
 struct SeenShip {
   std::string name;
   std::size_t ship_class = 0;
+  // What it still seems to be worth, because damage shows. Zero if it cannot fight.
+  double points = 0.0;
   friend bool operator==(const SeenShip&, const SeenShip&) = default;
 };
 struct SeenFleet {
@@ -91,6 +93,14 @@ struct Favor {
   int until_day = 0;
 };
 
+// What a faction has sent a fleet to do. Until it should be over, the fleet gets no other orders.
+struct Mission {
+  FleetId fleet;
+  SystemId to;
+  double points = 0.0;
+  int over_day = 0;
+};
+
 struct PartyState {
   Purse purse;
   // What it thinks of the player.
@@ -103,8 +113,11 @@ struct PartyState {
   bool at_war = false;
   bool ally = false;
   std::optional<Favor> favor;
-  // When it will next ask for a favor, or go out to rob somebody.
+  // When it will next ask for a favor, go out to rob somebody, or plan a war.
   int next_plan_day = 0;
+  std::vector<Mission> missions;
+  // Its headquarters plan nothing against the player before this day. See PowerRules::regroup_days.
+  int strikes_from_day = 0;
   // Whether the player knows where this band hides.
   bool lair_known = false;
   // The latest news from every system. A party knows nothing that happened later than its date.
@@ -154,6 +167,13 @@ enum class EventKind {
   kFavorAsked,
   kFavorDone,
   kBandDestroyed,
+  // The rest are for the player. The detail is the id of the act or battle.
+  kActBegan,
+  kKeyBattleNear,
+  kKeyBattleWon,
+  kKeyBattleLost,
+  kPeaceOffered,
+  kPeaceSigned,
 };
 
 struct Event {
@@ -233,6 +253,8 @@ struct Rumor {
   // Set if this system gives up fighting for one party and goes over to another.
   std::optional<PartyId> abandons;
   PartyId joins;
+  // Whether it does so even with a guard, who then leaves.
+  bool certain = false;
 };
 
 // A ship that was captured, which its former owner may want back.
@@ -251,6 +273,27 @@ struct LostShip {
 struct Disappearance {
   std::int64_t number = 0;
   PartyId owner;
+  SystemId at;
+  int day = 0;
+};
+
+enum class StoryPhase {
+  kWaiting,  // The next key battle has not come up yet.
+  kNotice,   // The squadron is getting ready to attack.
+  kOpen,     // It is on its way, or waiting for the player.
+  kPeaceOffered,
+  kPeace,
+};
+
+struct Story {
+  std::size_t act = 0;
+  std::size_t battle = 0;
+  int attempt = 0;  // From 0.
+  StoryPhase phase = StoryPhase::kWaiting;
+  int next_day = 0;  // When the current phase is over, if it has an end.
+  std::optional<FleetId> force;
+  bool force_attacks = false;
+  // Where and when the latest turn became known to anyone.
   SystemId at;
   int day = 0;
 };
@@ -276,6 +319,7 @@ struct State {
   std::vector<Disappearance> disappearances;
   std::vector<Encounter> encounters;
   std::vector<Rumor> rumors;
+  Story story;
 };
 
 }  // namespace sim::campaign

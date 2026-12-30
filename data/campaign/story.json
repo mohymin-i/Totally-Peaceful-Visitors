@@ -1,0 +1,392 @@
+{
+  "first_day": 10,
+  "pause_days": 60,
+  "notice_days": 45,
+  "retry_days": 240,
+  "acts": [
+    {
+      "id": "canceled_election",
+      "title": "The Canceled Election",
+      "against": "greens",
+      "opening": "Rathe Stead held an election. The League of Free Worlds canceled the result, appointed a governor, and ordered you to fire on the colony until it agreed. Most of your crew grew up there. Nobody fired. The governor has left in a hurry, and the colony has asked whether you are staying.",
+      "battles": [
+        {
+          "id": "disobeying_orders",
+          "title": "Disobeying Orders",
+          "briefing": "The squadron at Dern Hythe has been told to finish what you would not start. Meet it at Rathe Stead.",
+          "won": "The squadron is beaten. Rathe Stead has scheduled another election.",
+          "lost": "Rathe Stead has fallen quiet. The League calls this order.",
+          "at": "rathe_stead",
+          "from": "dern_hythe",
+          "force": [
+            "heavy_cruiser"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "rises": [
+            "rathe_stead"
+          ],
+          "allies": [
+            "light_frigate"
+          ],
+          "materiel": 60
+        },
+        {
+          "id": "the_tax_ship",
+          "title": "The Tax Ship",
+          "briefing": "The League taxes its colonies in person, once a year. This year's convoy is at Nemorous Holt, with an escort.",
+          "won": "The taxes have been returned, less expenses.",
+          "lost": "The convoy sailed on. Next year's escort will be larger, and it is already here.",
+          "at": "nemorous_holt",
+          "force": [
+            "light_frigate",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "materiel": 120
+        },
+        {
+          "id": "return_to_sender",
+          "title": "Return to Sender",
+          "briefing": "The League has sent a proper squadron, with a proclamation. Meet it at Rathe Stead. You need not read the proclamation.",
+          "won": "The League has discovered that it is busy elsewhere, and offers a truce.",
+          "lost": "The proclamation has been read aloud in the square at Rathe Stead.",
+          "at": "rathe_stead",
+          "from": "sere_barrow",
+          "force": [
+            "heavy_cruiser",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "materiel": 120,
+          "intel": 1
+        }
+      ]
+    },
+    {
+      "id": "vassals",
+      "title": "Vassals",
+      "against": "purples",
+      "truce": [
+        "greens"
+      ],
+      "opening": "The Purples have heard that somebody free is commanding ships. In their experience, everyone belongs to someone, so they have written to ask who owns you. Your answer was not polite, and their war with the League has left the south poorly guarded.",
+      "battles": [
+        {
+          "id": "a_question_of_rank",
+          "title": "A Question of Rank",
+          "briefing": "A Purple baron holds Swart Fen with a squadron and a very long title. Take it from him.",
+          "won": "Swart Fen is free. The baron kept the title.",
+          "lost": "The baron has written a poem about it.",
+          "at": "swart_fen",
+          "force": [
+            "heavy_cruiser",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "swart_fen"
+          ]
+        },
+        {
+          "id": "the_moor",
+          "title": "The Moor",
+          "briefing": "Unked Moor feeds two Purple fleets, and is tired of it. Beat the garrison and the south will follow.",
+          "won": "Unked Moor and Aureate Flet have stopped sending tribute.",
+          "lost": "The tribute has been doubled, to pay for the garrison.",
+          "at": "unked_moor",
+          "force": [
+            "heavy_cruiser",
+            "light_frigate",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "unked_moor",
+            "aureate_flet"
+          ]
+        },
+        {
+          "id": "the_princes_peace",
+          "title": "The Prince's Peace",
+          "briefing": "The princes have stopped quarreling long enough to send one fleet. It waits at Cinereous Low. If it falls, nothing holds their outer worlds together.",
+          "won": "The princes have gone back to quarreling. Three more worlds have left them to it.",
+          "lost": "The princes have agreed on something: you.",
+          "at": "cinereous_low",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "cinereous_low",
+            "fulvous_heath",
+            "eximious_thorp"
+          ],
+          "materiel": 100,
+          "intel": 1
+        }
+      ]
+    },
+    {
+      "id": "unfinished_business",
+      "title": "Unfinished Business",
+      "against": "greens",
+      "truce": [
+        "purples"
+      ],
+      "opening": "The League has noticed the Purples losing, and has helped itself to some of their worlds. It has also noticed you winning. The truce has been canceled, like the election.",
+      "battles": [
+        {
+          "id": "fallow_fields",
+          "title": "Fallow Fields",
+          "briefing": "Fallow Weald was emptied by decree, and the people it was emptied of would like to go home. The League disagrees, with a squadron.",
+          "won": "The first families are back in Fallow Weald. They have found the decree, and burned it.",
+          "lost": "The fields are still empty, and better guarded.",
+          "at": "fallow_weald",
+          "force": [
+            "heavy_cruiser",
+            "light_frigate",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "fallow_weald"
+          ]
+        },
+        {
+          "id": "second_opinion",
+          "title": "A Second Opinion",
+          "briefing": "A League fleet is on its way from Lorn Croft to correct Fallow Weald. Be there first.",
+          "won": "Fallow Weald stays uncorrected.",
+          "lost": "Fallow Weald has been corrected.",
+          "at": "fallow_weald",
+          "from": "lorn_croft",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "materiel": 60
+        },
+        {
+          "id": "the_missing_ballots",
+          "title": "The Missing Ballots",
+          "briefing": "Nobody destroyed the ballots from Rathe Stead. The League files everything. The archive is at Vespertine Stow, under guard.",
+          "won": "You won the election at Rathe Stead by more than anyone had guessed. Every colony is reading the count.",
+          "lost": "The archive has been moved to a safer shelf.",
+          "at": "vespertine_stow",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "intel": 2,
+          "materiel": 60
+        }
+      ]
+    },
+    {
+      "id": "hostile_takeover",
+      "title": "Hostile Takeover",
+      "against": "yellows",
+      "truce": [
+        "greens"
+      ],
+      "opening": "The Amalgamated Concern sells to both sides, and peace is bad for trade. It has declared you a liability, closed its markets to your worlds, and made an offer for your ships. The offer has guns.",
+      "battles": [
+        {
+          "id": "dinner_for_half_the_arm",
+          "title": "Dinner for Half the Arm",
+          "briefing": "Ubertous Lea grows the food. Whoever holds it decides who eats, and the Concern has been deciding by price.",
+          "won": "Dinner is served, at cost.",
+          "lost": "The price of bread has gone up again.",
+          "at": "ubertous_lea",
+          "force": [
+            "heavy_cruiser",
+            "light_frigate",
+            "light_frigate",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "ubertous_lea"
+          ]
+        },
+        {
+          "id": "terms_of_passage",
+          "title": "Terms of Passage",
+          "briefing": "Every main route in the arm passes Adamantine Ward, and pays. The Concern has put most of its fleet there. This is the battle it has planned for.",
+          "won": "The Ward is yours, and the toll is gone. Merchants are weeping, some of them from joy.",
+          "lost": "The Ward holds. You have been sent a bill for the ammunition.",
+          "at": "adamantine_ward",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "adamantine_ward"
+          ],
+          "materiel": 120
+        },
+        {
+          "id": "works_council",
+          "title": "The Works Council",
+          "briefing": "Fuliginous Smithy builds what both sides shoot at each other. Its workers have stopped work, and the Concern has sent ships to discuss it.",
+          "won": "The works council has met, and has some ideas about ownership.",
+          "lost": "The discussion went badly for the workers.",
+          "at": "fuliginous_smithy",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "fuliginous_smithy"
+          ],
+          "materiel": 100
+        },
+        {
+          "id": "liquidation",
+          "title": "Liquidation",
+          "briefing": "What is left of the Concern's fleet is at Lucriferous Cheap, guarding the board.",
+          "won": "The Concern has been dissolved. The board escaped with the furniture.",
+          "lost": "The board has voted itself a bonus.",
+          "at": "lucriferous_cheap",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "gains": [
+            "lucriferous_cheap"
+          ],
+          "materiel": 150,
+          "intel": 1
+        }
+      ]
+    },
+    {
+      "id": "free_and_fair",
+      "title": "Free and Fair",
+      "against": "greens",
+      "opening": "You hold the largest shipyards in the arm, and the League holds a parade. Its last fleet here is between you and a signature. Whatever happens, much larger fleets lie outside the arm, and nobody wants to meet them.",
+      "battles": [
+        {
+          "id": "last_orders",
+          "title": "Last Orders",
+          "briefing": "The League is gathering its ships at Frore Mere. Break the first half before the second half arrives.",
+          "won": "Half of the League's fleet is gone. The other half has asked for instructions.",
+          "lost": "Both halves have arrived.",
+          "at": "frore_mere",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ],
+          "materiel": 60
+        },
+        {
+          "id": "the_recount",
+          "title": "The Recount",
+          "briefing": "The governor-general has one fleet left, at Eath Ham, and an order that nobody has countermanded. Beat it, and there will be nobody left to give orders.",
+          "won": "The governor-general would like to talk.",
+          "lost": "The governor-general has given a speech about resolve.",
+          "at": "eath_ham",
+          "force": [
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "heavy_cruiser",
+            "light_frigate",
+            "light_frigate"
+          ],
+          "reinforcements": [
+            "light_frigate"
+          ]
+        }
+      ]
+    }
+  ],
+  "peace": {
+    "text": "The League of Free Worlds recognizes the Free Fleet and everything it holds, and gives up Dern Hythe as well. It is not a good peace. Your hold is thin, and a war to the end would bring the fleets from outside, and cost more lives than it could free. But it is signed.",
+    "terms": [
+      "The League holds free elections in every world it keeps in the arm.",
+      "Those worlds govern themselves in everything but defense.",
+      "Conscription there is cut, and nobody serves far from home against their will."
+    ],
+    "borders": {
+      "player": [
+        "rathe_stead",
+        "fallow_weald",
+        "dern_hythe",
+        "swart_fen",
+        "unked_moor",
+        "aureate_flet",
+        "cinereous_low",
+        "fulvous_heath",
+        "eximious_thorp",
+        "ubertous_lea",
+        "adamantine_ward",
+        "fuliginous_smithy",
+        "lucriferous_cheap"
+      ],
+      "greens": [
+        "nemorous_holt",
+        "frore_mere",
+        "vespertine_stow",
+        "lorn_croft",
+        "niveous_dene",
+        "eath_ham",
+        "sere_barrow",
+        "yare_ford",
+        "caliginous_shaw",
+        "murrey_garth"
+      ],
+      "purples": [
+        "orgulous_burh",
+        "wlonk_sele",
+        "hibernal_ness",
+        "tenebrous_fold"
+      ]
+    }
+  }
+}

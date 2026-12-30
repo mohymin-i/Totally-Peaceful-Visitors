@@ -973,12 +973,24 @@ Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
 - **Enemy plan:** the enemy works toward a goal over time, which discourages endless stockpiling.
 - **Valid retreat:** withdrawing intact is often the right decision.
 
+### The enemy plan [Proposed]
+
+*The simulation is built, without an interface.*
+
+- **Headquarters** of each faction plan once a month, by what they have heard. They defend their systems, retake lost ones and pursue a few war aims. Their orders travel by courier.
+- **Captains** decide by what they see: attack what they can beat, repair, or take an undefended system that their faction wants.
+- The Greens want three Purple systems, and the Purples two Green ones. The Yellows only defend what is theirs. All three attack pirate bands they meet.
+- Damage to ships can be seen, and that news travels too. This is how an enemy learns that a costly victory has left the player weak.
+- A faction needs nine months before it tries to retake a system, or strikes at the player after an act begins.
+- Factions build ships up to a limit set by their income or by the player's known strength. Materiel they cannot store leaves the arm.
+
 ### Preventing runaway success [Proposed]
 
 - Larger fleets cost more to maintain.
 - Enemies respond to the player's strength once news of it reaches them.
 - Enemies strike back after a costly victory, while the player's ships are still in repair. Without this, waiting would undo any loss.
 - A minimum income makes recovery from defeat possible.
+- A ship can be broken up for a fifth of its value, so that upkeep never becomes a trap.
 
 ### Making losses worth accepting [Proposed]
 
@@ -994,7 +1006,7 @@ Goal: players should prefer to continue after a bad result, not reload.
 
 ### Campaign premise
 
-*Not built yet.*
+*The simulation is built, without an interface.* The text and battles are in `data/campaign/story.json`.
 
 **[Decided]**
 
@@ -1021,6 +1033,10 @@ Goal: players should prefer to continue after a bad result, not reload.
 - One colony is freed in each Green act, the last by the treaty.
 - A colony militia frigate joins the first battle, which gives the player the usual three ships.
 - Losing a key battle leads to a costlier second attempt instead of ending the story.
+- **Key battles:** each is fought against a squadron from outside the arm, which fights only the player. It either comes to attack or waits. After a victory, it is as good as new and reinforced once. It never takes the player's last system, and an attacking one stays away longer after each victory.
+- **Rewards:** the systems of the table join once they hear of the victory. Their guards leave.
+- **The peace settles the borders.** Whatever else the player or the factions have taken from each other goes back, which is what makes the table certain. Independent worlds are not part of the treaty, so those that joined stay.
+- The player signs the peace when they choose to. Until then, the campaign goes on.
 
 **[Open]** Whether the admiral has a rival. There is none for now.
 
@@ -1116,7 +1132,7 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 ### Milestone 2: Campaign
 The star map, the first three factions and their opinions, independent worlds, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code. **Status:** the paper test is done, in `CAMPAIGN_PAPER.md`.
 
-The whole story in section 7 is playable, with plain text and placeholder art.
+The whole story in section 7 is playable, with plain text and placeholder art. **So far:** the simulation can be played from the first battle to the peace, but only by a program. The interface and the balancing are next.
 
 **Done when:** a player can recover from a defeat and can lose through costly victories.
 

@@ -59,6 +59,9 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(OfferPurchase, party)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(AskReferendum, party)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(GrantFavor, party)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(LocateBand, band)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(ScrapShip, ship)
+void to_json(nlohmann::json& json, const SignPeace&) { json = nlohmann::json::object(); }
+void from_json(const nlohmann::json&, SignPeace&) {}
 }  // namespace campaign
 }  // namespace sim
 
@@ -95,14 +98,15 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Fleet, id, owner, at, path, arrives_day, ship
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SystemState, owner, joined_day, support, revolt_ends, vote_day,
                                    raided_until)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Purse, materiel, manpower, intel)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SeenShip, name, ship_class)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SeenShip, name, ship_class, points)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SeenFleet, id, owner, ships)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(SystemView, owner, fleets, support, in_revolt)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Sighting, day, view)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Favor, band, materiel, asked_day, until_day)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Mission, fleet, to, points, over_day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PartyState, purse, opinion, seat, unpaid_days,
-                                   days_without_ships, at_war, ally, favor, next_plan_day,
-                                   lair_known, known)
+                                   days_without_ships, at_war, ally, favor, next_plan_day, missions,
+                                   strikes_from_day, lair_known, known)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Construction, at, owner, ship_class, name, ready_day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Courier, from, command, to, arrives_day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Event, kind, day, at, who, other, detail)
@@ -114,17 +118,19 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Offer, kind, from, to, price, people, ship, a
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(LostShip, number, name, ship_class, lost_by, taken_by, at, day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Disappearance, number, owner, at, day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Encounter, attacker, defender)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Rumor, at, day, support, abandons, joins)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Rumor, at, day, support, abandons, joins, certain)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Story, act, battle, attempt, phase, next_day, force,
+                                   force_attacks, at, day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(State, day, random, next_number, systems, parties, fleets,
                                    constructions, couriers, history, mail, acts, prisoners, offers,
-                                   lost_ships, disappearances, encounters, rumors)
+                                   lost_ships, disappearances, encounters, rumors, story)
 
 namespace {
 
 using Json = nlohmann::json;
 
 // Raise this whenever the saved state changes shape.
-constexpr int kVersion = 3;
+constexpr int kVersion = 4;
 
 template <typename Items>
 std::vector<std::string> ids(const Items& items) {
@@ -133,10 +139,16 @@ std::vector<std::string> ids(const Items& items) {
   return list;
 }
 
-// A saved state refers to systems, parties and classes by number, so those must be the same.
+// A saved state refers to systems, parties, classes and battles by number, so those must be the
+// same.
 Json fingerprint(const Content& content) {
+  std::vector<std::string> battles;
+  for (const StoryAct& act : content.story.acts) {
+    for (const KeyBattle& battle : act.battles) battles.push_back(battle.id);
+  }
   return {{"systems", ids(content.systems)},
           {"parties", ids(content.parties)},
+          {"story", battles},
           {"ship_classes", ids(content.ship_classes)}};
 }
 

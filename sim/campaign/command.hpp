@@ -126,11 +126,20 @@ struct LocateBand {
   PartyId band;
 };
 
-using Command =
-    std::variant<MoveFleet, TransferShip, RepairShip, BuildShip, NameFlagship, CedeSystem,
-                 ReleasePrisoners, PressPrisoners, RansomPrisoners, BuyBackPrisoners, BuyBackShip,
-                 AttackFleet, RaidSystem, ConquerSystem, SendAid, CallRevolt, OfferAlliance,
-                 OfferTreaty, OfferPurchase, AskReferendum, GrantFavor, LocateBand>;
+// Breaks a ship up in a dock for what its parts are worth. Its crew goes back to Manpower. The way
+// out when there are more ships than money.
+struct ScrapShip {
+  ShipNumber ship;
+};
+
+// Accepts the peace that ends the story, once it has been offered.
+struct SignPeace {};
+
+using Command = std::variant<MoveFleet, TransferShip, RepairShip, BuildShip, NameFlagship,
+                             CedeSystem, ReleasePrisoners, PressPrisoners, RansomPrisoners,
+                             BuyBackPrisoners, BuyBackShip, AttackFleet, RaidSystem, ConquerSystem,
+                             SendAid, CallRevolt, OfferAlliance, OfferTreaty, OfferPurchase,
+                             AskReferendum, GrantFavor, LocateBand, ScrapShip, SignPeace>;
 
 enum class Result {
   kAccepted,
@@ -167,6 +176,7 @@ enum class Result {
   kAlreadyAllied,
   kNoFavorAsked,
   kAlreadyKnown,
+  kNoPeaceOffered,
 };
 
 // In plain words, for players and logs.

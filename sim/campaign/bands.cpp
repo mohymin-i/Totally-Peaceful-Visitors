@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "sim/campaign/campaign.hpp"
-#include "sim/fleet/points.hpp"
 
 namespace sim::campaign {
 
@@ -40,9 +39,7 @@ std::optional<SystemId> Campaign::pick_victim(PartyId band) {
     double guards = 0.0;
     for (const SeenFleet& fleet : view.fleets) {
       if (!(fleet.owner == view.owner)) continue;
-      for (const SeenShip& ship : fleet.ships) {
-        guards += full_points(content_.ship_classes[ship.ship_class], content_.battle_rules.points);
-      }
+      for (const SeenShip& ship : fleet.ships) guards += ship.points;
     }
     if (guards < own) options.emplace_back(content_.systems[i].materiel, id);
   }
@@ -56,6 +53,15 @@ std::optional<SystemId> Campaign::pick_victim(PartyId band) {
     if (roll <= 0.0) return id;
   }
   return options.back().second;
+}
+
+void Campaign::send_guards_home() {
+  for (const Fleet& fleet : std::vector(state_.fleets)) {
+    const SystemId home = content_.parties[fleet.owner.index].capital;
+    if (!is_independent(content_.parties[fleet.owner.index].kind) || !fleet.in_port()) continue;
+    if (fleet.at == home || !(state_.systems[home.index].owner == fleet.owner)) continue;
+    execute(fleet.owner, MoveFleet{fleet.id, home});
+  }
 }
 
 void Campaign::run_bands() {
@@ -91,7 +97,8 @@ void Campaign::run_bands() {
         const auto guard = defender(system.owner, at);
         if (!guard) {
           execute(band, RaidSystem{id});
-        } else if (strength(*find_fleet(id)) > strength(*find_fleet(*guard)) &&
+        } else if (!is_story_force(*guard) &&
+                   strength(*find_fleet(id)) > strength(*find_fleet(*guard)) &&
                    !in_battle(*guard)) {
           execute(band, AttackFleet{id, *guard});
           continue;

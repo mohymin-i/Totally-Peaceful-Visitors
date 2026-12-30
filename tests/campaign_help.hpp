@@ -20,9 +20,20 @@ using campaign::EventKind;
 using campaign::kPlayer;
 using campaign::Result;
 
-inline const campaign::Content& content() {
+// The whole campaign, with its story and factions at war.
+inline const campaign::Content& full_content() {
   static const campaign::Content loaded = campaign::load_content(TPV_DATA_DIR);
   return loaded;
+}
+
+// The same without a story, so that nothing happens unless a test makes it happen.
+inline const campaign::Content& content() {
+  static const campaign::Content quiet = [] {
+    campaign::Content copy = full_content();
+    copy.story = {};
+    return copy;
+  }();
+  return quiet;
 }
 
 inline campaign::Campaign start(std::uint64_t seed = 1) { return {content(), sim::Random(seed)}; }

@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "sim/fleet/rules.hpp"
@@ -53,6 +54,11 @@ struct Party {
   // Whether it is already at war with the player.
   bool at_war = false;
   std::string about;  // For bands only.
+  std::vector<std::string> ship_names;  // For ships that nobody else names.
+  // For factions: whom it always fights, and what it wants to take. It also wants back whatever it
+  // held at the start.
+  std::vector<PartyId> enemies;
+  std::vector<SystemId> aims;
   // Whom a band never robs, if anyone.
   std::optional<PartyId> patron;
   // Where its orders come from. The player's come from the flagship, and a band's from its lair.
@@ -221,6 +227,75 @@ struct BandRules {
   double repair_below = 0.0;
 };
 
+// How the factions plan and fight.
+struct PowerRules {
+  int plan_days = 0;  // Between one plan and the next.
+  // How much stronger they want to be than whatever is in the way.
+  double attack_ratio = 1.0;
+  // Weaker fleets, in points, stay where they are as guards.
+  double smallest_fleet = 0.0;
+  int reach_days = 0;
+  // How much more a system counts if it was theirs, or if it is theirs and in danger.
+  double own_worth = 1.0;
+  double defense_worth = 1.0;
+  // The larger this is, the less distance matters.
+  double distance_days = 0.0;
+  int slack_days = 0;  // How much longer than planned a mission may take.
+  // Between losing a system and planning to take it back, and between the beginning of an act and
+  // the first plan against the player. Until then, only the squadrons of the story come.
+  int regroup_days = 0;
+  double repair_below = 0.0;
+  // A faction keeps this many points of ships here for each Materiel its systems yield in a month,
+  // or this share of the player's known strength in a war against them, whichever is more.
+  double strength_per_materiel = 0.0;
+  double response = 0.0;
+  // Materiel beyond this goes to the rest of the faction, outside the arm.
+  double largest_store = 0.0;
+};
+
+// A battle the story depends on, against a squadron from outside the arm that fights only the
+// player. Losing it leads to another attempt against a stronger squadron.
+struct KeyBattle {
+  std::string id;
+  std::string title;
+  std::string briefing;
+  std::string won;
+  std::string lost;
+  SystemId at;
+  // Set if the squadron comes from there to attack. Otherwise it waits to be attacked.
+  std::optional<SystemId> from;
+  // Ship classes.
+  std::vector<std::size_t> force;
+  std::vector<std::size_t> reinforcements;
+  std::vector<std::size_t> allies;  // Join the player at the place of the battle.
+  std::vector<SystemId> rises;      // Join the player before it.
+  std::vector<SystemId> gains;      // Join the player once they hear of a victory.
+  double materiel = 0.0;
+  double intel = 0.0;
+};
+
+struct StoryAct {
+  std::string id;
+  std::string title;
+  std::string opening;
+  PartyId against;
+  std::vector<PartyId> truce;  // These stop fighting the player when it begins.
+  std::vector<KeyBattle> battles;
+};
+
+// Without acts there is no story, and the factions keep still.
+struct StoryInfo {
+  int first_day = 0;
+  int pause_days = 0;
+  int notice_days = 0;  // Between word of an attack and its departure.
+  int retry_days = 0;
+  std::vector<StoryAct> acts;
+  std::string peace;
+  std::vector<std::string> terms;
+  // Who holds what once peace is signed. Independent worlds are not part of it.
+  std::vector<std::pair<SystemId, PartyId>> borders;
+};
+
 struct StartShip {
   std::string name;
   std::size_t ship_class = 0;
@@ -250,6 +325,8 @@ struct Content {
   JoiningRules joining;
   FavorRules favors;
   BandRules bands;
+  PowerRules powers;
+  StoryInfo story;
   // Where fleets meet, unless a battle has a place of its own.
   BattleTemplate meeting;
 

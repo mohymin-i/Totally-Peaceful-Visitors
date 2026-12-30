@@ -52,6 +52,7 @@ void Campaign::join(SystemId system, PartyId to, Way way) {
   // and those are prizes.
   for (Fleet& fleet : state_.fleets) {
     if (!(fleet.owner == before) || !fleet.in_port() || !(fleet.at == system)) continue;
+    if (is_story_force(fleet.id)) continue;
     fleet.owner = to;
     state_.disappearances.push_back({fleet.id.number, before, system, state_.day});
     for (CampaignShip& ship : fleet.ships) {
@@ -122,9 +123,8 @@ void Campaign::spread_rumors() {
     SystemState& system = state_.systems[rumor.at.index];
     system.support = limit(system.support + rumor.support);
     // Nobody gives up under the guns of their own ruler.
-    if (rumor.abandons && system.owner == *rumor.abandons && !defender(system.owner, rumor.at)) {
-      join(rumor.at, rumor.joins, Way::kGivenUp);
-    }
+    if (!rumor.abandons || !(system.owner == *rumor.abandons)) continue;
+    if (rumor.certain || !defender(system.owner, rumor.at)) give_up(rumor.at, rumor.joins);
   }
 }
 

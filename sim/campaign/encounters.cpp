@@ -81,8 +81,15 @@ Scenario Campaign::scenario(const Encounter& encounter) const {
     standing.opinion = 0.0;
     standing.reputation = 0.0;
   }
-  return build_scenario(content_.meeting, strongest(first, content_.meeting.player_places.size()),
-                        strongest(second, content_.meeting.enemy_places.size()), standing);
+  Scenario scenario =
+      build_scenario(content_.meeting, strongest(first, content_.meeting.player_places.size()),
+                     strongest(second, content_.meeting.enemy_places.size()), standing);
+  const KeyBattle* battle = key_battle();
+  if (battle != nullptr && is_story_force(second)) {
+    scenario.title = battle->title;
+    scenario.briefing = battle->briefing;
+  }
+  return scenario;
 }
 
 void Campaign::fight(const Encounter& encounter) {
@@ -208,6 +215,8 @@ void Campaign::after_victory(PartyId winner, PartyId loser, SystemId at, double 
   // Such a defeat makes the nearest systems give up, once they hear of it. The capital never does.
   std::vector<SystemId> nearby;
   for (std::size_t i = 0; i < state_.systems.size(); ++i) {
+    // Another faction only accepts what it wants.
+    if (!(winner == kPlayer) && !wants(winner, {i})) continue;
     if (state_.systems[i].owner == loser && !(state_.parties[loser.index].seat == SystemId{i})) {
       nearby.push_back({i});
     }

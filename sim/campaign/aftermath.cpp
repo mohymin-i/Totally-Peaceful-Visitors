@@ -90,8 +90,7 @@ void Campaign::retreat(Fleet& fleet) {
     }
   }
   if (!to) {
-    // A last stand at home, or back to the lair. Without either, any neighbor has to do.
-    if (state_.systems[fleet.at.index].owner == fleet.owner) return;
+    // Back to the lair, or to any neighbor. Staying would only mean fighting the same battle again.
     const Party& owner = content_.parties[fleet.owner.index];
     if (owner.kind == PartyKind::kBand && !(owner.capital == fleet.at)) {
       to = owner.capital;
@@ -116,6 +115,7 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
     return encounter.attacker == player_side || encounter.defender == player_side;
   });
   const SystemId at = sides[0]->at;
+  const bool key_battle_fought = is_story_force(enemy_side) && sides[0]->owner == kPlayer;
   const PartyId parties[] = {sides[0]->owner, sides[1]->owner};
   const bool flagship_present = std::ranges::any_of(sides[0]->ships, &CampaignShip::flagship) ||
                                 std::ranges::any_of(sides[1]->ships, &CampaignShip::flagship);
@@ -247,8 +247,11 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
   if (parties[0] == kPlayer) add_act(at, state_.day, parties[1], opinion_change);
   if (result.holds_field) {
     const int side = index(*result.holds_field);
-    after_victory(parties[side], parties[1 - side], at, value_lost[1 - side]);
+    // What follows from a key battle is up to the story.
+    after_victory(parties[side], parties[1 - side], at,
+                  key_battle_fought ? 0.0 : value_lost[1 - side]);
   }
+  if (key_battle_fought) settle_key_battle(result.holds_field == Side::kPlayer);
   record_history();
 }
 

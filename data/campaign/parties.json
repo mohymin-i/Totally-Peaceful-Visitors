@@ -1,18 +1,25 @@
 {
   "player": {
     "name": "The Free Fleet", "opinion": 0,
+    "ship_names": ["Free Assembly", "Show of Hands", "Second Reading", "Open Session"],
     "quarter": 0.6, "custody": 0.5, "return": 0.5,
     "materiel": 100, "manpower": 20
   },
   "factions": [
     { "id": "greens", "name": "The League of Free Worlds", "opinion": -20, "capital": "eath_ham",
       "support": 45, "at_war": true,
+      "enemies": ["purples"], "aims": ["yare_ford", "caliginous_shaw", "murrey_garth"],
+      "ship_names": ["For Your Own Good", "Reasonable Force", "Public Order", "Subject to Approval", "In Triplicate", "Provisional Government", "Strongly Worded", "Due Process", "Voluntary Contribution", "Spirit of Unity", "Previously Agreed", "Pending Review"],
       "quarter": 0.7, "custody": 0.5, "return": 0.3, "materiel": 300, "manpower": 60 },
     { "id": "purples", "name": "The Purples", "opinion": 0, "capital": "orgulous_burh",
       "support": 10,
+      "enemies": ["greens"], "aims": ["sere_barrow", "frore_mere"],
+      "ship_names": ["Divine Right", "Better Bred", "Third Wife's Nephew", "Insult Remembered", "Whom I Please", "Unearned Income", "Ancestral Grudge", "Hereditary Gout", "Kneel When Able", "Lesser Evil", "A Matter of Honor", "Spare Heir"],
       "quarter": 0.5, "custody": 0.3, "return": 0.5, "materiel": 400, "manpower": 80 },
     { "id": "yellows", "name": "The Amalgamated Concern", "opinion": -10, "capital": "lucriferous_cheap",
       "support": 15,
+      "enemies": [], "aims": [],
+      "ship_names": ["Hostile Bid", "Economies of Scale", "Non-Refundable", "Performance Review", "Late Payment", "Restructuring", "Market Forces", "Gross Margin", "Exclusive Offer", "Binding Arbitration", "Sunk Cost", "While Stocks Last"],
       "quarter": 0.4, "custody": 0.6, "return": 0.3, "materiel": 600, "manpower": 60 }
   ],
   "bands": [
