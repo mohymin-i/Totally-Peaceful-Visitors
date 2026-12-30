@@ -206,7 +206,11 @@ const Fleet* Campaign::recipient(PartyId from, const Command& command) const {
   return std::visit(
       [&](const auto& order) -> const Fleet* {
         if constexpr (requires { order.ship; }) return own_fleet_of(from, order.ship);
-        if constexpr (requires { order.fleet; }) return find_fleet(order.fleet);
+        if constexpr (requires { order.fleet; }) {
+          // A captured fleet keeps its number, but obeys nobody else's orders anymore.
+          const Fleet* fleet = find_fleet(order.fleet);
+          return fleet != nullptr && fleet->owner == from ? fleet : nullptr;
+        }
         return nullptr;
       },
       command);

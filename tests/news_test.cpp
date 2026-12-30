@@ -469,3 +469,23 @@ TEST_CASE("the news the player has heard is kept, with both dates") {
   const auto copy = campaign::load(full_content(), campaign::save(game));
   CHECK(copy.state().log.size() == game.state().log.size());
 }
+
+TEST_CASE("an order that reaches a fleet after it was captured changes nothing") {
+  auto game = settled();
+  const auto theirs = fleet_with(game, "Rightful Owner");
+  const auto greens = party("greens");
+  const auto far = place("lief_cot");
+  REQUIRE(content().courier_days(far, game.seat(greens).at) > 2);
+  auto state = game.state();
+  const auto fleet = std::ranges::find(state.fleets, theirs, &campaign::Fleet::id);
+  fleet->owner = kPlayer;
+  fleet->at = far;
+  // Their headquarters have not heard of it, so they still send it orders.
+  state.disappearances.push_back({theirs.number, greens, far, state.day});
+  const campaign::MoveFleet order{theirs, place("rathe_stead")};
+  state.couriers.push_back({greens, order, far, state.day + 1});
+  game = campaign::Campaign(content(), state);
+  wait(game, 2);
+  CHECK(game.find_fleet(theirs)->in_port());
+  CHECK(game.find_fleet(theirs)->owner == kPlayer);
+}
