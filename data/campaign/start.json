@@ -7,6 +7,10 @@
       { "name": "Rightful Owner", "class": "heavy_cruiser" },
       { "name": "Second Notice", "class": "light_frigate" },
       { "name": "Final Notice", "class": "light_frigate" } ] },
+    { "owner": "greens", "system": "dern_hythe", "ships": [
+      { "name": "Past Due", "class": "light_frigate" } ] },
+    { "owner": "greens", "system": "fallow_weald", "ships": [
+      { "name": "Compulsory Attendance", "class": "light_frigate" } ] },
     { "owner": "purples", "system": "orgulous_burh", "ships": [
       { "name": "Unquestioned Lineage", "class": "heavy_cruiser" },
       { "name": "Lesser Cousin", "class": "heavy_cruiser" },
@@ -15,6 +19,29 @@
     { "owner": "yellows", "system": "adamantine_ward", "ships": [
       { "name": "Limited Liability", "class": "heavy_cruiser" },
       { "name": "Terms and Conditions", "class": "heavy_cruiser" },
-      { "name": "Handling Fee", "class": "light_frigate" } ] }
+      { "name": "Handling Fee", "class": "light_frigate" } ] },
+    { "owner": "purples", "system": "yare_ford", "ships": [
+      { "name": "Seventh in Line", "class": "light_frigate" } ] },
+    { "owner": "purples", "system": "swart_fen", "ships": [
+      { "name": "Dowager's Opinion", "class": "light_frigate" } ] },
+    { "owner": "yellows", "system": "lucriferous_cheap", "ships": [
+      { "name": "Customer Relations", "class": "light_frigate" } ] },
+    { "owner": "yellows", "system": "fuliginous_smithy", "ships": [
+      { "name": "Quarterly Results", "class": "light_frigate" } ] },
+    { "owner": "good_cheer", "system": "mizzly_worth", "ships": [
+      { "name": "One for the Road", "class": "light_frigate" },
+      { "name": "Same Again", "class": "light_frigate" } ] },
+    { "owner": "loyal_remainder", "system": "lief_cot", "ships": [
+      { "name": "Honorable Discharge", "class": "light_frigate" },
+      { "name": "Leave of Absence", "class": "light_frigate" } ] },
+    { "owner": "godrics_creditors", "system": "ferruginous_delf", "ships": [
+      { "name": "Compound Interest", "class": "light_frigate" },
+      { "name": "Final Demand", "class": "light_frigate" } ] },
+    { "owner": "esurient_den", "system": "esurient_den", "ships": [
+      { "name": "Second Helping", "class": "light_frigate" },
+      { "name": "Leftovers", "class": "light_frigate" } ] },
+    { "owner": "thrasonical_haven", "system": "thrasonical_haven", "ships": [
+      { "name": "Entirely Undefeated", "class": "heavy_cruiser" },
+      { "name": "Tactical Withdrawal", "class": "light_frigate" } ] }
   ]
 }

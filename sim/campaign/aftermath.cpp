@@ -81,19 +81,28 @@ std::optional<SystemId> Campaign::nearest_home(PartyId party, SystemId from) con
 }
 
 void Campaign::retreat(Fleet& fleet) {
-  SystemId to = fleet.at;
-  const auto home = nearest_home(fleet.owner, fleet.at);
-  if (home) {
-    to = *home;
-  } else {
-    // Nowhere is safe, so any neighbor has to do.
-    const auto route = std::ranges::find_if(content_.routes, [&](const Route& other) {
-      return other.a == fleet.at || other.b == fleet.at;
-    });
-    to = route->a == fleet.at ? route->b : route->a;
+  // Staying in the same system would not be much of a retreat.
+  std::optional<SystemId> to;
+  for (std::size_t i = 0; i < state_.systems.size(); ++i) {
+    if (!(state_.systems[i].owner == fleet.owner) || SystemId{i} == fleet.at) continue;
+    if (!to || content_.courier_days(fleet.at, {i}) < content_.courier_days(fleet.at, *to)) {
+      to = SystemId{i};
+    }
   }
-  if (to == fleet.at) return;  // It is home, and has nowhere better to go.
-  fleet.path = content_.path(fleet.at, to);
+  if (!to) {
+    // A last stand at home, or back to the lair. Without either, any neighbor has to do.
+    if (state_.systems[fleet.at.index].owner == fleet.owner) return;
+    const Party& owner = content_.parties[fleet.owner.index];
+    if (owner.kind == PartyKind::kBand && !(owner.capital == fleet.at)) {
+      to = owner.capital;
+    } else {
+      const auto route = std::ranges::find_if(content_.routes, [&](const Route& other) {
+        return other.a == fleet.at || other.b == fleet.at;
+      });
+      to = route->a == fleet.at ? route->b : route->a;
+    }
+  }
+  fleet.path = content_.path(fleet.at, *to);
   depart(fleet);
 }
 
@@ -103,6 +112,9 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
   if (sides[0] == nullptr || sides[1] == nullptr) {
     throw std::runtime_error("a fleet from this battle does not exist");
   }
+  std::erase_if(state_.encounters, [&](const Encounter& encounter) {
+    return encounter.attacker == player_side || encounter.defender == player_side;
+  });
   const SystemId at = sides[0]->at;
   const PartyId parties[] = {sides[0]->owner, sides[1]->owner};
   const bool flagship_present = std::ranges::any_of(sides[0]->ships, &CampaignShip::flagship) ||
@@ -114,6 +126,7 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
 
   double salvage = 0.0;
   double opinion_change = result.opinion_change;
+  double value_lost[2] = {0.0, 0.0};
   std::vector<CampaignShip> captured[2];  // By the side that now has them.
   for (const ShipResult& ship : result.ships) {
     const int side = index(ship.side);
@@ -127,6 +140,10 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
     found->condition = ship.condition;
     const double crew_left =
         type.crew * ship.condition.gauges[Gauge::kCrew] / type.gauges[Gauge::kCrew];
+    const Fate fate = fate_of(ship, result.holds_field);
+    if (fate == Fate::kCaptured || fate == Fate::kGone) {
+      value_lost[side] += full_points(type, content_.battle_rules.points);
+    }
     const auto keep_crew = [&](double most) {
       for (const Gauge gauge : {Gauge::kCrew, Gauge::kDefenders}) {
         found->condition.gauges[gauge] =
@@ -137,7 +154,7 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
       crew =
           std::max(crew, std::min(most, content_.aftermath.prize_crew) * type.gauges[Gauge::kCrew]);
     };
-    switch (fate_of(ship, result.holds_field)) {
+    switch (fate) {
       case Fate::kKept:
         patch_up(*found);
         break;
@@ -198,13 +215,25 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
   }
   for (const int side : {0, 1}) {
     const FleetId id = side == 0 ? player_side : enemy_side;
-    Fleet& fleet = *own_fleet(parties[side], id);
-    for (CampaignShip& prize : captured[side]) fleet.ships.push_back(std::move(prize));
-    if (fleet.ships.empty()) {
-      report(EventKind::kFleetLost, at, parties[side], parties[1 - side]);
-    } else if (result.holds_field && index(*result.holds_field) != side) {
-      retreat(fleet);
+    const bool beaten = result.holds_field && index(*result.holds_field) != side;
+    std::vector<CampaignShip> in_dock;
+    {
+      std::vector<CampaignShip>& ships = own_fleet(parties[side], id)->ships;
+      for (CampaignShip& prize : captured[side]) ships.push_back(std::move(prize));
+      if (ships.empty()) report(EventKind::kFleetLost, at, parties[side], parties[1 - side]);
+      for (std::size_t i = 0; beaten && i < ships.size();) {
+        if (ships[i].dock_until <= state_.day) {
+          ++i;
+          continue;
+        }
+        in_dock.push_back(std::move(ships[i]));
+        ships.erase(ships.begin() + static_cast<std::ptrdiff_t>(i));
+      }
     }
+    // Ships in dock cannot flee, so whoever takes the system takes them too.
+    if (!in_dock.empty()) add_fleet(parties[side], at).ships = std::move(in_dock);
+    Fleet& fleet = *own_fleet(parties[side], id);
+    if (beaten && !fleet.ships.empty()) retreat(fleet);
   }
   remove_empty_fleets();
 
@@ -216,6 +245,10 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
     state_.parties[kPlayer.index].seat = nearest_home(kPlayer, at).value_or(at);
   }
   if (parties[0] == kPlayer) add_act(at, state_.day, parties[1], opinion_change);
+  if (result.holds_field) {
+    const int side = index(*result.holds_field);
+    after_victory(parties[side], parties[1 - side], at, value_lost[1 - side]);
+  }
   record_history();
 }
 

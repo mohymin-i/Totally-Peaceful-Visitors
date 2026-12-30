@@ -886,7 +886,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 ### Independent worlds and pirates
 
-*Not built yet.*
+*The simulation is built, without an interface.*
 
 **[Decided]**
 
@@ -895,11 +895,36 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 - Other pirates are thieves, not heroes. They are rival bands, military defectors and bands tied to independent worlds, and the player fights them for control.
 - Neither independents nor pirates count among the seven factions.
 
+**[Proposed]**
+
+- Three bands roam the arm: robbers, deserters from the League, and one band tied to Hungry Godric, who rules Esurient Den. They rob systems with weak guards and carry the loot home, but leave their patron, other pirates and the system they hide in alone.
+- Nobody sees a band in its lair. Finding it costs one Intel.
+- From time to time, an independent world asks for a favor: supplies, or a band beaten.
+- An ally stays independent but opens its docks to the player.
+- Every independent world starts with at least one militia frigate.
+
 ### Winning systems
 
-*Not built yet.*
+*The simulation is built, without an interface.*
 
 **[Decided]** A system can join the player through a revolt, a treaty, conquest, purchase or favors, or a referendum. A few major battles make several systems give in without a fight. Some independent worlds become allies or stay neutral instead.
+
+**[Proposed]** The numbers are first guesses, in `data/campaign/rules.json`.
+
+| Way | Who | What it takes |
+|---|---|---|
+| Revolt | Faction systems | Support of 70. The ruler has 60 days to send a fleet |
+| Treaty | Independents, not pirates | An opinion of 40, and a cruiser's worth of the player's ships within 60 days |
+| Conquest | Anyone | No fleet left that can defend it. It pays 6 months later than usual |
+| Purchase | Independents and pirates | An opinion of 0, and 10 to 30 months of its income. The better the opinion, the cheaper |
+| Referendum | Independents, not pirates | An opinion of 10. The people vote after 60 days, by their support |
+
+- **Support** is how much the people of a system want to join, from 0 to 100. It is separate from their ruler's opinion. Aid raises it, and favors raise opinions.
+- A system that joins freely raises support nearby. A conquest lowers it.
+- The first attack on anyone not at war lowers their opinion by 20, or by 40 if they were an ally. Nobody else minds attacks on pirates.
+- A faction that loses a cruiser and a frigate in one battle, or more, may lose up to three nearby systems. Those without a guard give up when they hear of it. The capital never does.
+- A raid takes three months of a system's income, and it cannot be raided again for half a year.
+- Time stands still while the player has a battle to fight. Battles between others are fought at once by automatic commanders, under the same rules.
 
 ### Prisoners and reclaimed ships
 
@@ -980,6 +1005,7 @@ Goal: players should prefer to continue after a bad result, not reload.
 - It takes about 15 battles, in five acts: Greens, Purples, Greens, Yellows, Greens. The Yellows are the "final boss", and their industry gives the player overwhelming force against the Greens.
 - **The ending** is a peace treaty that acknowledges the player's supremacy. The Greens must free some systems and make changes in others. The player accepts because their hold is tenuous, and total war would bring a retribution fleet and cost more lives.
 - The goal is fixed, but the path is free. Fixed key battles lead to the peace. Smaller steps, independents, losses and reputation depend on the player.
+- **What the peace changes:** in the worlds they keep, the Greens must hold free elections, grant far more self-government and conscript fewer people.
 - Defeats are setbacks. The campaign is lost only if the last system and the flagship are lost together.
 
 | Systems | Start | Lost | Gained | End |
@@ -996,7 +1022,7 @@ Goal: players should prefer to continue after a bad result, not reload.
 - A colony militia frigate joins the first battle, which gives the player the usual three ships.
 - Losing a key battle leads to a costlier second attempt instead of ending the story.
 
-**[Open]** What the peace changes in the worlds the Greens keep, and whether the admiral has a rival.
+**[Open]** Whether the admiral has a rival. There is none for now.
 
 ---
 
@@ -1133,7 +1159,7 @@ Scope this only after the single-player game is solid.
 
 | Decision | Needed before |
 |---|---|
-| What the peace changes in Green worlds, and whether the admiral has a rival | The story acts, in Milestone 2 |
+| Whether the admiral has a rival. There is none for now | Milestone 6 |
 | The remaining four factions, history and final aesthetic | Milestone 6 |
 
 ---

@@ -6,16 +6,30 @@
   },
   "factions": [
     { "id": "greens", "name": "The League of Free Worlds", "opinion": -20, "capital": "eath_ham",
+      "support": 45, "at_war": true,
       "quarter": 0.7, "custody": 0.5, "return": 0.3, "materiel": 300, "manpower": 60 },
     { "id": "purples", "name": "The Purples", "opinion": 0, "capital": "orgulous_burh",
+      "support": 10,
       "quarter": 0.5, "custody": 0.3, "return": 0.5, "materiel": 400, "manpower": 80 },
     { "id": "yellows", "name": "The Amalgamated Concern", "opinion": -10, "capital": "lucriferous_cheap",
+      "support": 15,
       "quarter": 0.4, "custody": 0.6, "return": 0.3, "materiel": 600, "manpower": 60 }
   ],
+  "bands": [
+    { "id": "good_cheer", "name": "The Company of Good Cheer", "lair": "mizzly_worth",
+      "about": "Robbers with a drinking song. It has eleven verses, and they sing all of them." },
+    { "id": "loyal_remainder", "name": "The Loyal Remainder", "lair": "lief_cot",
+      "about": "League officers who deserted with their ships, and still salute each other." },
+    { "id": "godrics_creditors", "name": "Godric's Creditors", "lair": "ferruginous_delf",
+      "patron": "esurient_den",
+      "about": "They lend their ships to Hungry Godric, and collect from everyone else." }
+  ],
   "independents": {
+    "support": 30,
     "opinion": 0, "quarter": 0.6, "custody": 0.5, "return": 0.5, "materiel": 60, "manpower": 10
   },
   "pirates": {
+    "support": 20,
     "opinion": 0, "quarter": 0.4, "custody": 0.3, "return": 0.2, "materiel": 80, "manpower": 15
   }
 }

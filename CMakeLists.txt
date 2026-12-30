@@ -56,8 +56,11 @@ target_link_libraries(sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
 # that.
 add_library(campaign
   sim/campaign/aftermath.cpp
+  sim/campaign/bands.cpp
   sim/campaign/campaign.cpp
   sim/campaign/content.cpp
+  sim/campaign/encounters.cpp
+  sim/campaign/joining.cpp
   sim/campaign/news.cpp
   sim/campaign/prisoners.cpp
   sim/campaign/save.cpp)
@@ -91,6 +94,7 @@ if(BUILD_TESTING)
     tests/condition_test.cpp
     tests/core_test.cpp
     tests/fighter_test.cpp
+    tests/joining_test.cpp
     tests/news_test.cpp
     tests/objective_test.cpp
     tests/orbit_test.cpp

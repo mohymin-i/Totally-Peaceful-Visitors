@@ -39,8 +39,15 @@ struct Fleet {
 
 struct SystemState {
   PartyId owner;
-  // Set when the owner changes. New systems pay nothing at first.
+  // Set when the owner changes. New systems pay nothing at first. Lies ahead after a conquest.
   int joined_day = 0;
+  // How much its people would like to join the player, from 0 to 100.
+  double support = 0.0;
+  // A revolt ends on this day, one way or the other. A vote is counted on this day.
+  std::optional<int> revolt_ends = std::nullopt;
+  std::optional<int> vote_day = std::nullopt;
+  // It is too poor to be robbed again before this day.
+  int raided_until = 0;
 };
 
 struct Purse {
@@ -64,6 +71,8 @@ struct SeenFleet {
 struct SystemView {
   PartyId owner;
   std::vector<SeenFleet> fleets;
+  double support = 0.0;
+  bool in_revolt = false;
   friend bool operator==(const SystemView&, const SystemView&) = default;
 };
 
@@ -71,6 +80,15 @@ struct SystemView {
 struct Sighting {
   int day = 0;
   SystemView view;
+};
+
+// Something an independent world has asked of the player.
+struct Favor {
+  // Without a band to beat, it wants supplies.
+  std::optional<PartyId> band;
+  double materiel = 0.0;
+  int asked_day = 0;
+  int until_day = 0;
 };
 
 struct PartyState {
@@ -81,6 +99,14 @@ struct PartyState {
   SystemId seat;
   int unpaid_days = 0;
   int days_without_ships = 0;
+  // How it stands with the player.
+  bool at_war = false;
+  bool ally = false;
+  std::optional<Favor> favor;
+  // When it will next ask for a favor, or go out to rob somebody.
+  int next_plan_day = 0;
+  // Whether the player knows where this band hides.
+  bool lair_known = false;
   // The latest news from every system. A party knows nothing that happened later than its date.
   std::vector<Sighting> known;
 };
@@ -120,6 +146,14 @@ enum class EventKind {
   kPrisonersReturned,
   kOfferAccepted,
   kOfferRefused,
+  kRevoltBegan,
+  kRevoltCrushed,
+  kVoteLost,
+  kRaided,
+  kAllied,
+  kFavorAsked,
+  kFavorDone,
+  kBandDestroyed,
 };
 
 struct Event {
@@ -146,6 +180,8 @@ struct Act {
   int day = 0;
   PartyId victim;
   double amount = 0.0;
+  // For everyone who is not the victim.
+  double others = 0.0;
   // Parties that have not heard of it yet.
   std::vector<PartyId> unaware;
 };
@@ -159,7 +195,16 @@ struct Prisoners {
   int day = 0;
 };
 
-enum class OfferKind { kRansom, kBuyPrisoners, kBuyShip };
+enum class OfferKind {
+  kRansom,
+  kBuyPrisoners,
+  kBuyShip,
+  kAlliance,
+  kTreaty,
+  kPurchase,
+  kReferendum,
+  kSupplies,
+};
 
 // Travels to the other party, and then back with the answer.
 struct Offer {
@@ -172,6 +217,22 @@ struct Offer {
   bool answered = false;
   bool accepted = false;
   int arrives_day = 0;
+};
+
+// Two fleets that are about to fight. Time stands still while the player is one of them.
+struct Encounter {
+  FleetId attacker;
+  FleetId defender;
+};
+
+// What people somewhere will feel or do once they hear of something.
+struct Rumor {
+  SystemId at;
+  int day = 0;
+  double support = 0.0;
+  // Set if this system gives up fighting for one party and goes over to another.
+  std::optional<PartyId> abandons;
+  PartyId joins;
 };
 
 // A ship that was captured, which its former owner may want back.
@@ -213,6 +274,8 @@ struct State {
   std::vector<Offer> offers;
   std::vector<LostShip> lost_ships;
   std::vector<Disappearance> disappearances;
+  std::vector<Encounter> encounters;
+  std::vector<Rumor> rumors;
 };
 
 }  // namespace sim::campaign

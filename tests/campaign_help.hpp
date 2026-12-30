@@ -130,7 +130,7 @@ inline void give_system(campaign::Campaign& game, const std::string& id, campaig
 inline void move_and_wait(campaign::Campaign& game, campaign::FleetId fleet,
                           campaign::SystemId to) {
   REQUIRE(game.submit(kPlayer, campaign::MoveFleet{fleet, to}) == Result::kAccepted);
-  while (!game.find_fleet(fleet)->in_port()) game.step();
+  while (!game.find_fleet(fleet)->in_port()) REQUIRE(game.step());
 }
 
 // Puts the fleet with this enemy ship beside the player's, and returns both.

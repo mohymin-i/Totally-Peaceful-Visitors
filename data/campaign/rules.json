@@ -38,5 +38,51 @@
     "price_without_return": 1.5,
     "ship_price_share": 0.5,
     "smallest_return": 0.1
+  },
+  "war": {
+    "first_strike": -20,
+    "betrayal": -40,
+    "conquest": -15,
+    "raid": -8,
+    "beaten_pirates": 5,
+    "raid_months": 3,
+    "raid_pause_days": 180,
+    "conquest_settling_days": 180,
+    "major_loss": 500,
+    "systems_given_up": 3
+  },
+  "joining": {
+    "support_per_materiel": 0.4,
+    "aid_opinion": -5,
+    "revolt_support": 70,
+    "revolt_days": 60,
+    "crushed_support": 30,
+    "hope": 8,
+    "dread": -8,
+    "hope_days": 45,
+    "alliance_opinion": 20,
+    "treaty_opinion": 40,
+    "protection": 300,
+    "protection_days": 60,
+    "purchase_opinion": 0,
+    "purchase_months": 20,
+    "vote_opinion": 10,
+    "vote_days": 60,
+    "vote_uncertainty": 10,
+    "lost_vote_support": -10
+  },
+  "favors": {
+    "pause_days": 240,
+    "patience_days": 360,
+    "band_share": 0.5,
+    "smallest_supplies": 30,
+    "largest_supplies": 80,
+    "supplies_opinion": 20,
+    "pirates_opinion": 30
+  },
+  "bands": {
+    "rest_days": 90,
+    "reach_days": 90,
+    "repair_below": 0.7
   }
 }

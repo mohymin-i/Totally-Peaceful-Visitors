@@ -115,7 +115,7 @@ TEST_CASE("fleets arrive after a believable time, never faster than a courier") 
     const int courier = game.content().courier_days(game.find_fleet(fleet)->at, to);
     REQUIRE(game.submit(kPlayer, campaign::MoveFleet{fleet, to}) == Result::kAccepted);
     CHECK_FALSE(game.find_fleet(fleet)->in_port());
-    while (!game.find_fleet(fleet)->in_port()) game.step();
+    while (!game.find_fleet(fleet)->in_port()) REQUIRE(game.step());
     CHECK(game.find_fleet(fleet)->at == to);
     CHECK(game.day() >= courier);
     CHECK(game.day() <= courier * game.content().worst_weather + 3);
@@ -131,7 +131,7 @@ TEST_CASE("a fleet between systems turns at the next one") {
   const auto next = game.find_fleet(fleet)->path.front();
   REQUIRE(game.submit(kPlayer, campaign::MoveFleet{fleet, home}) == Result::kAccepted);
   CHECK(game.find_fleet(fleet)->path == std::vector{next, home});
-  while (!game.find_fleet(fleet)->in_port()) game.step();
+  while (!game.find_fleet(fleet)->in_port()) REQUIRE(game.step());
   CHECK(game.find_fleet(fleet)->at == home);
 }
 
@@ -243,7 +243,7 @@ TEST_CASE("income, administration and upkeep add up") {
     if (system.owner == greens) expected += system.materiel;
   }
   expected -= data.economy.administration * 10 * 9;
-  expected -= 6.0 + 2.5 + 2.5;
+  expected -= 6.0 + 4 * 2.5;
   CHECK(game.monthly_materiel(greens) == Approx(expected));
 
   const double before = game.purse(greens).materiel;

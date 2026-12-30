@@ -14,7 +14,19 @@ namespace {
 
 // Who wants to hear of an event besides those it happened to.
 bool is_public(EventKind kind) {
-  return kind == EventKind::kBattle || kind == EventKind::kSystemChangedHands;
+  switch (kind) {
+    case EventKind::kBattle:
+    case EventKind::kSystemChangedHands:
+    case EventKind::kRevoltBegan:
+    case EventKind::kRevoltCrushed:
+    case EventKind::kVoteLost:
+    case EventKind::kRaided:
+    case EventKind::kAllied:
+    case EventKind::kBandDestroyed:
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace
@@ -30,9 +42,17 @@ void Campaign::report(EventKind kind, SystemId at, PartyId who, PartyId other, s
 
 void Campaign::record_history() {
   std::vector<SystemView> views(state_.systems.size());
-  for (std::size_t i = 0; i < views.size(); ++i) views[i].owner = state_.systems[i].owner;
+  for (std::size_t i = 0; i < views.size(); ++i) {
+    const SystemState& system = state_.systems[i];
+    views[i].owner = system.owner;
+    views[i].support = system.support;
+    views[i].in_revolt = system.revolt_ends.has_value();
+  }
   for (const Fleet& fleet : state_.fleets) {
     if (!fleet.in_port()) continue;
+    // Bands hide in their lairs, and nobody there will talk about it.
+    const Party& owner = content_.parties[fleet.owner.index];
+    if (owner.kind == PartyKind::kBand && owner.capital == fleet.at) continue;
     SeenFleet seen{fleet.id, fleet.owner, {}};
     for (const CampaignShip& ship : fleet.ships) seen.ships.push_back({ship.name, ship.ship_class});
     views[fleet.at.index].fleets.push_back(std::move(seen));
@@ -79,9 +99,9 @@ void Campaign::spread_news() {
   for (Act& act : state_.acts) {
     std::erase_if(act.unaware, [&](PartyId party) {
       if (!has_heard(party, act.at, act.day)) return false;
-      const double weight = party == act.victim ? 1.0 : content_.opinions.others_share;
       double& opinion = state_.parties[party.index].opinion;
-      opinion = std::clamp(opinion + weight * act.amount, -100.0, 100.0);
+      opinion =
+          std::clamp(opinion + (party == act.victim ? act.amount : act.others), -100.0, 100.0);
       return true;
     });
   }
@@ -92,8 +112,12 @@ void Campaign::spread_news() {
 }
 
 void Campaign::add_act(SystemId at, int day, PartyId victim, double amount) {
-  if (amount == 0.0) return;
-  Act act{at, day, victim, amount, {}};
+  add_act(at, day, victim, amount, content_.opinions.others_share * amount);
+}
+
+void Campaign::add_act(SystemId at, int day, PartyId victim, double amount, double others) {
+  if (amount == 0.0 && others == 0.0) return;
+  Act act{at, day, victim, amount, others, {}};
   for (std::size_t i = 0; i < state_.parties.size(); ++i) {
     if (!(PartyId{i} == kPlayer)) act.unaware.push_back({i});
   }

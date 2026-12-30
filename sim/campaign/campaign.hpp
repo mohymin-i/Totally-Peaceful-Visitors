@@ -3,6 +3,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "sim/campaign/content.hpp"
@@ -34,8 +35,19 @@ class Campaign {
   // as long as they make sense. If they cannot be carried out on arrival, an event says why.
   Result submit(PartyId from, const Command& command);
 
-  // Advances the campaign by one day.
-  void step();
+  // Advances the campaign by one day. Does nothing and returns false while the player has a battle
+  // to fight. Battles between others are fought at once.
+  bool step();
+
+  // The battle waiting for the player, if there is one.
+  std::optional<Encounter> waiting_battle() const;
+  // Which fleet fights as Side::kPlayer, and which against it. The player always comes first.
+  std::pair<FleetId, FleetId> sides(const Encounter& encounter) const;
+  // The battle itself, with as many of the strongest ships as there is room for. Pass its result to
+  // conclude_battle.
+  Scenario scenario(const Encounter& encounter) const;
+  // Lets automatic commanders fight it instead, by the same rules.
+  void fight(const Encounter& encounter);
 
   // What happened on the last day, wherever it was. Nobody in the game sees this. Use news().
   std::span<const Event> events() const { return events_; }
@@ -57,6 +69,13 @@ class Campaign {
   // What a holder would ask for a ship or for prisoners.
   double ship_price(const LostShip& ship) const;
   double prisoner_price(PartyId holder, PartyId people_of) const;
+
+  // What an independent world asks for joining the player, in Materiel.
+  double purchase_price(PartyId party) const;
+  // Points of the player's ships that are close enough to protect a system.
+  double protection(SystemId system) const;
+  // A fleet of this party in the system that is able to fight, if there is one.
+  std::optional<FleetId> defender(PartyId party, SystemId system) const;
 
   // The player has lost once both the flagship and the last system are gone.
   Outcome outcome() const;
@@ -106,15 +125,51 @@ class Campaign {
   Result apply(PartyId from, const RansomPrisoners& command);
   Result apply(PartyId from, const BuyBackPrisoners& command);
   Result apply(PartyId from, const BuyBackShip& command);
+  Result apply(PartyId from, const AttackFleet& command);
+  Result apply(PartyId from, const RaidSystem& command);
+  Result apply(PartyId from, const ConquerSystem& command);
+  Result apply(PartyId from, const SendAid& command);
+  Result apply(PartyId from, const CallRevolt& command);
+  Result apply(PartyId from, const OfferAlliance& command);
+  Result apply(PartyId from, const OfferTreaty& command);
+  Result apply(PartyId from, const OfferPurchase& command);
+  Result apply(PartyId from, const AskReferendum& command);
+  Result apply(PartyId from, const GrantFavor& command);
+  Result apply(PartyId from, const LocateBand& command);
+  Result propose(OfferKind kind, PartyId from, PartyId to, double price);
+  // Why a fleet cannot rob or take the system it is in, if anything stops it.
+  Result check_assault(PartyId from, FleetId fleet) const;
 
   void move_fleets();
   void deliver_orders();
   void finish_work();
   void pay_everyone();
   void raise_militia();
+  void add_militia(PartyId party, SystemId at);
   void answer_offers();
   // Decides on an offer that has arrived, and carries out the other party's part of it.
   bool answer(const Offer& offer);
+  bool answer_proposal(const Offer& offer);
+
+  // How a system joins somebody.
+  enum class Way { kRevolt, kTreaty, kConquest, kPurchase, kReferendum, kGivenUp };
+  void join(SystemId system, PartyId to, Way way);
+  void settle_revolts_and_votes();
+  void spread_rumors();
+  void ask_for_favors();
+  void run_bands();
+  // Where a band goes next, going by what it knows.
+  std::optional<SystemId> pick_victim(PartyId band);
+  // Whether a band would rob this owner.
+  bool is_prey(PartyId band, PartyId owner) const;
+  // Breaks any alliance and starts a war, with what that does to opinions.
+  void start_hostilities(PartyId from, PartyId victim, SystemId at);
+  void drop_stale_encounters();
+  bool in_battle(FleetId fleet) const;
+  void after_victory(PartyId winner, PartyId loser, SystemId at, double value_lost);
+  bool has_dock(PartyId party, SystemId system) const;
+  double strength(const Fleet& fleet) const;
+  double draw(double low, double high);
   void send_offer(Offer offer);
   // Writes down how every system looks now.
   void record_history();
@@ -122,12 +177,13 @@ class Campaign {
   void spread_news();
   // Something the player did, at the place where they are.
   void add_act(SystemId at, int day, PartyId victim, double amount);
+  void add_act(SystemId at, int day, PartyId victim, double amount, double others);
   void add_prisoners(const Prisoners& taken);
   // Removes them all, and returns how many there were.
   double take_prisoners(PartyId holder, PartyId people_of);
   const Disappearance* unheard_disappearance(PartyId owner, std::int64_t number) const;
   void depart(Fleet& fleet);
-  void change_owner(SystemId system, PartyId owner);
+  void change_owner(SystemId system, PartyId owner, std::string how = {});
   void remove_empty_fleets();
   void retreat(Fleet& fleet);
   // The share of a helpless crew that a captor takes alive.

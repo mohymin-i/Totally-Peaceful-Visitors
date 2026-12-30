@@ -40,6 +40,9 @@ Party read_party(const Json& json, PartyKind kind) {
   party.opinion = opinion(json);
   party.materiel = not_negative(json, "materiel");
   party.manpower = not_negative(json, "manpower");
+  party.support = json.value("support", 0.0);
+  require(party.support >= 0.0 && party.support <= 100.0, "support must be from 0 to 100");
+  party.at_war = json.value("at_war", false);
   return party;
 }
 
@@ -105,6 +108,13 @@ void read_parties(const Json& json, Content& content) {
     party.name = entry.at("name").get<std::string>();
     content.parties.push_back(party);
   }
+  for (const Json& entry : json.at("bands")) {
+    Party party = read_party(json.at("pirates"), PartyKind::kBand);
+    party.id = entry.at("id").get<std::string>();
+    party.name = entry.at("name").get<std::string>();
+    party.about = entry.at("about").get<std::string>();
+    content.parties.push_back(party);
+  }
 }
 
 void read_capitals(const Json& json, Content& content) {
@@ -114,6 +124,13 @@ void read_capitals(const Json& json, Content& content) {
     party.capital = content.find_system(entry.at("capital").get<std::string>());
     require(content.systems[party.capital.index].owner == id,
             party.id + " does not own its capital");
+  }
+  for (const Json& entry : json.at("bands")) {
+    Party& band = content.parties[content.find_party(entry.at("id").get<std::string>()).index];
+    band.capital = content.find_system(entry.at("lair").get<std::string>());
+    if (entry.contains("patron")) {
+      band.patron = content.find_party(entry.at("patron").get<std::string>());
+    }
   }
 }
 
@@ -169,6 +186,45 @@ void read_rules(const Json& json, Content& content) {
                        positive(prisoners, "price_without_return"),
                        share(prisoners, "ship_price_share"), share(prisoners, "smallest_return")};
   require(content.prisoners.price_without_return >= 1.0, "prices must not be negative");
+
+  const auto number = [](const Json& from, const char* key) { return from.at(key).get<double>(); };
+  const Json& war = json.at("war");
+  content.war = {number(war, "first_strike"),   number(war, "betrayal"),
+                 number(war, "conquest"),       number(war, "raid"),
+                 number(war, "beaten_pirates"), not_negative(war, "raid_months"),
+                 days(war, "raid_pause_days"),  count(war, "conquest_settling_days"),
+                 positive(war, "major_loss"),   count(war, "systems_given_up")};
+
+  const Json& joining = json.at("joining");
+  content.joining = {not_negative(joining, "support_per_materiel"),
+                     number(joining, "aid_opinion"),
+                     positive(joining, "revolt_support"),
+                     days(joining, "revolt_days"),
+                     not_negative(joining, "crushed_support"),
+                     number(joining, "hope"),
+                     number(joining, "dread"),
+                     days(joining, "hope_days"),
+                     number(joining, "alliance_opinion"),
+                     number(joining, "treaty_opinion"),
+                     not_negative(joining, "protection"),
+                     count(joining, "protection_days"),
+                     number(joining, "purchase_opinion"),
+                     positive(joining, "purchase_months"),
+                     number(joining, "vote_opinion"),
+                     days(joining, "vote_days"),
+                     not_negative(joining, "vote_uncertainty"),
+                     number(joining, "lost_vote_support")};
+  require(content.joining.crushed_support < content.joining.revolt_support,
+          "a crushed revolt must not start again by itself");
+
+  const Json& favors = json.at("favors");
+  content.favors = {days(favors, "pause_days"),           days(favors, "patience_days"),
+                    share(favors, "band_share"),          positive(favors, "smallest_supplies"),
+                    positive(favors, "largest_supplies"), number(favors, "supplies_opinion"),
+                    number(favors, "pirates_opinion")};
+  const Json& bands = json.at("bands");
+  content.bands = {days(bands, "rest_days"), days(bands, "reach_days"),
+                   share(bands, "repair_below")};
 }
 
 void read_start(const Json& json, Content& content) {
@@ -281,6 +337,7 @@ Content load_content(const std::filesystem::path& data_dir) {
   read("parties.json", [&](const Json& json) { read_capitals(json, content); });
   read("rules.json", [&](const Json& json) { read_rules(json, content); });
   read("start.json", [&](const Json& json) { read_start(json, content); });
+  content.meeting = load_battle_template(folder / "battles/meeting.json", data_dir);
   return content;
 }
 

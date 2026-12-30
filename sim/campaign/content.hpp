@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "sim/fleet/rules.hpp"
+#include "sim/fleet/scenario.hpp"
 #include "sim/physics/vec2.hpp"
 
 // The campaign between battles. It uses the battle simulation, which knows nothing about it.
@@ -24,7 +25,16 @@ struct PartyId {
 // The player always comes first.
 constexpr PartyId kPlayer{0};
 
-enum class PartyKind { kPlayer, kFaction, kIndependent, kPirates };
+// Pirates rule a system. Bands only have a lair in somebody else's.
+enum class PartyKind { kPlayer, kFaction, kIndependent, kPirates, kBand };
+
+constexpr bool is_pirate(PartyKind kind) {
+  return kind == PartyKind::kPirates || kind == PartyKind::kBand;
+}
+// Whether it rules one system of its own and belongs to nobody.
+constexpr bool is_independent(PartyKind kind) {
+  return kind == PartyKind::kIndependent || kind == PartyKind::kPirates;
+}
 
 // Anyone who can own systems and ships.
 struct Party {
@@ -38,7 +48,14 @@ struct Party {
   double opinion = 0.0;
   double materiel = 0.0;
   double manpower = 0.0;
-  // Where its orders come from. The player's come from the flagship.
+  // How much people in its systems would like to join the player, from 0 to 100.
+  double support = 0.0;
+  // Whether it is already at war with the player.
+  bool at_war = false;
+  std::string about;  // For bands only.
+  // Whom a band never robs, if anyone.
+  std::optional<PartyId> patron;
+  // Where its orders come from. The player's come from the flagship, and a band's from its lair.
   SystemId capital;
 };
 
@@ -140,6 +157,70 @@ struct PrisonerRules {
   double smallest_return = 0.0;
 };
 
+// How attacks change opinions, and what they gain.
+struct WarRules {
+  // Changes in the victim's opinion of the player.
+  double first_strike = 0.0;  // The first attack on anyone not yet at war with the player.
+  double betrayal = 0.0;      // The same, on an ally.
+  double conquest = 0.0;
+  double raid = 0.0;
+  // Change in everyone else's opinion when the player beats pirates.
+  double beaten_pirates = 0.0;
+  // A raid takes this many months of a system's income, and no other can follow for a while.
+  double raid_months = 0.0;
+  int raid_pause_days = 0;
+  // Conquered systems take this much longer to pay.
+  int conquest_settling_days = 0;
+  // A faction that loses ships worth this much in one battle gives up some systems nearby.
+  double major_loss = 0.0;
+  int systems_given_up = 0;
+};
+
+// What it takes for a system to join the player. Support and opinions are in points.
+struct JoiningRules {
+  double support_per_materiel = 0.0;
+  // What a ruler thinks of aid to its subjects.
+  double aid_opinion = 0.0;
+  double revolt_support = 0.0;
+  int revolt_days = 0;
+  double crushed_support = 0.0;
+  // What people nearby feel when a system joins the player freely, or is conquered.
+  double hope = 0.0;
+  double dread = 0.0;
+  int hope_days = 0;  // How far away they still care.
+  double alliance_opinion = 0.0;
+  double treaty_opinion = 0.0;
+  // Points of the player's ships that must be this close, so that a treaty is worth something.
+  double protection = 0.0;
+  int protection_days = 0;
+  double purchase_opinion = 0.0;
+  double purchase_months = 0.0;
+  double vote_opinion = 0.0;
+  int vote_days = 0;
+  // A vote can differ from the true support by up to this much.
+  double vote_uncertainty = 0.0;
+  double lost_vote_support = 0.0;
+};
+
+// What independent worlds ask of the player.
+struct FavorRules {
+  int pause_days = 0;
+  int patience_days = 0;
+  // How often they want a band beaten, rather than supplies.
+  double band_share = 0.0;
+  double smallest_supplies = 0.0;
+  double largest_supplies = 0.0;
+  double supplies_opinion = 0.0;
+  double pirates_opinion = 0.0;
+};
+
+struct BandRules {
+  int rest_days = 0;
+  int reach_days = 0;
+  // A band stays in its lair while a ship has less than this share of its hull.
+  double repair_below = 0.0;
+};
+
 struct StartShip {
   std::string name;
   std::size_t ship_class = 0;
@@ -165,6 +246,12 @@ struct Content {
   AftermathRules aftermath;
   OpinionRules opinions;
   PrisonerRules prisoners;
+  WarRules war;
+  JoiningRules joining;
+  FavorRules favors;
+  BandRules bands;
+  // Where fleets meet, unless a battle has a place of its own.
+  BattleTemplate meeting;
 
   // Days the fastest ship needs, by the shortest way.
   int courier_days(SystemId from, SystemId to) const;

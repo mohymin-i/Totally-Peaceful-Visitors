@@ -21,7 +21,7 @@ double opinion(const campaign::Campaign& game, const std::string& id) {
   return game.state().parties[party(id).index].opinion;
 }
 void wait(campaign::Campaign& game, int days) {
-  for (int i = 0; i < days; ++i) game.step();
+  for (int i = 0; i < days; ++i) REQUIRE(game.step());
 }
 // The player holds a system, and has enough to pay for things.
 campaign::Campaign settled() {
@@ -314,7 +314,10 @@ TEST_CASE("a captured ship can be bought back from a holder who is willing") {
     CHECK(game.purse(kPlayer).materiel == Approx(without.purse(kPlayer).materiel - price));
     wait(game, 300);
     CHECK(owner_of(game, "Mild Concern") == (willing ? kPlayer : greens));
-    CHECK(game.state().lost_ships.empty() == willing);
+    // Pirates may have taken other ships in the meantime.
+    CHECK(std::ranges::none_of(game.state().lost_ships, [&](const campaign::LostShip& lost) {
+            return lost.number == number;
+          }) == willing);
     CHECK(game.state().offers.empty());
     if (!willing) {
       wait(without, 300);
@@ -325,7 +328,7 @@ TEST_CASE("a captured ship can be bought back from a holder who is willing") {
 
 TEST_CASE("a captured ship can be retaken in battle") {
   auto game = after_loss();
-  while (!game.find_fleet(flagship_fleet(game))->in_port()) game.step();
+  while (!game.find_fleet(flagship_fleet(game))->in_port()) REQUIRE(game.step());
   const auto [mine, theirs] = meet(game, "Mild Concern");
   // The prize crew alone is enough to be part of the fight.
   auto result = quiet_result(game, mine, theirs);

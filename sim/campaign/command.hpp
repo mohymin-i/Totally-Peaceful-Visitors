@@ -77,9 +77,60 @@ struct BuyBackShip {
   ShipNumber lost;
 };
 
+// The next three are for a fleet in port, against whoever else is there.
+struct AttackFleet {
+  FleetId fleet;
+  FleetId target;
+};
+// Robs the system. No other fleet may be left to defend it.
+struct RaidSystem {
+  FleetId fleet;
+};
+// Takes the system. The same applies.
+struct ConquerSystem {
+  FleetId fleet;
+};
+
+// Sends Materiel to the people of a system that belongs to a faction or an independent world, which
+// makes them like the player more.
+struct SendAid {
+  SystemId system;
+  double materiel = 0.0;
+};
+// Tells the people of a faction's system to rise up. Their ruler has a while to send a fleet.
+struct CallRevolt {
+  SystemId system;
+};
+
+// Letters to an independent world. An ally stays independent, but opens its docks to the player.
+struct OfferAlliance {
+  PartyId party;
+};
+// The other three ask it to join. Its people have the last word in a referendum.
+struct OfferTreaty {
+  PartyId party;
+};
+struct OfferPurchase {
+  PartyId party;
+};
+struct AskReferendum {
+  PartyId party;
+};
+// Sends the supplies that an independent world has asked for.
+struct GrantFavor {
+  PartyId party;
+};
+
+// Spends one Intel to find out where a band hides.
+struct LocateBand {
+  PartyId band;
+};
+
 using Command =
     std::variant<MoveFleet, TransferShip, RepairShip, BuildShip, NameFlagship, CedeSystem,
-                 ReleasePrisoners, PressPrisoners, RansomPrisoners, BuyBackPrisoners, BuyBackShip>;
+                 ReleasePrisoners, PressPrisoners, RansomPrisoners, BuyBackPrisoners, BuyBackShip,
+                 AttackFleet, RaidSystem, ConquerSystem, SendAid, CallRevolt, OfferAlliance,
+                 OfferTreaty, OfferPurchase, AskReferendum, GrantFavor, LocateBand>;
 
 enum class Result {
   kAccepted,
@@ -102,6 +153,20 @@ enum class Result {
   kOnlyFlagship,
   kNoPrisoners,
   kAlreadyOffered,
+  kInBattle,
+  kNoTarget,
+  kNobodyToFight,
+  kDefended,
+  kYourOwnSystem,
+  kRaidedLately,
+  kNotEnoughSupport,
+  kAlreadyInRevolt,
+  kCannotRevolt,
+  kNotIndependent,
+  kPiratesRefuse,
+  kAlreadyAllied,
+  kNoFavorAsked,
+  kAlreadyKnown,
 };
 
 // In plain words, for players and logs.

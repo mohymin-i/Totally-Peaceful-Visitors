@@ -152,6 +152,7 @@ void Campaign::send_offer(Offer offer) {
 }
 
 bool Campaign::answer(const Offer& offer) {
+  if (offer.kind >= OfferKind::kAlliance) return answer_proposal(offer);
   Purse& purse = state_.parties[offer.to.index].purse;
   if (offer.kind == OfferKind::kRansom) {
     if (purse.materiel < offer.price) return false;
