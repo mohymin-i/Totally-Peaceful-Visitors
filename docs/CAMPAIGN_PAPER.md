@@ -87,7 +87,7 @@ The years are the median. Every other campaign was still undecided after 30 year
 
 - **Most of what looked like bad balance was a bad player.** An earlier automatic player rarely got past the second act. It overspent, forgot to scrap ships it could not pay for, and never went back for a lost shipyard.
 - **Recovery works.** 27 of the 60 campaigns that lost a flagship were `careful`, `bold` or `loner`, and 13 of those won another key battle afterward.
-- **Losing is possible, but rare.** Most players who do badly end up stuck, not beaten.
+- **Losing was possible, but rare.** Most players who did badly ended up stuck, not beaten. The next section deals with them.
 
 | Fault found | Change |
 |---|---|
@@ -96,3 +96,14 @@ The years are the median. Every other campaign was still undecided after 30 year
 | An order that reached a fleet after its capture crashed the game | Such an order now fails |
 
 **Still open:** the second act remains the hardest, Manpower stops mattering later on, and a campaign takes 12 to 20 years on the map.
+
+## Hopeless campaigns
+
+A player whose prospects stay below half of what the next key battle takes is told that defeat is inevitable. The warning must not be wrong, so it was measured with players who ignored it, in 40 campaigns each of `bold` and `loner`:
+
+- **At half the strength,** 4 were warned, and 1 of those won a key battle again.
+- **At 0.8 to 1 times the strength,** 7 or 8 of 48 were warned, and 2 or 3 of those won again. That is too often.
+
+In 24 other campaigns for each of the four strategies, only `reckless` players were warned. All 24 fought on and lost, half of them within 1.1 years. Before this, such campaigns went on for decades.
+
+Players who are stuck but nearly as strong as the enemy are not warned, because they could still win by attacking.

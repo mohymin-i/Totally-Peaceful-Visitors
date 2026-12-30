@@ -34,7 +34,8 @@ constexpr bool concerns_prisoners =
 template <typename Order>
 constexpr bool needs_no_courier =
     concerns_prisoners<Order> || std::is_same_v<Order, LocateBand> ||
-    std::is_same_v<Order, SignPeace> || requires(const Order& order) { order.party; };
+    std::is_same_v<Order, SignPeace> || std::is_same_v<Order, FightOn> ||
+    requires(const Order& order) { order.party; };
 
 }  // namespace
 
@@ -110,6 +111,8 @@ const char* describe(Result result) {
       return "you already know";
     case Result::kNoPeaceOffered:
       return "nobody has offered peace";
+    case Result::kStillHope:
+      return "there is still hope";
   }
   return "";
 }
@@ -367,8 +370,8 @@ Result Campaign::check(PartyId from, const Command& command) const {
           const bool deals =
               std::is_same_v<Order, OfferPurchase> || std::is_same_v<Order, GrantFavor>;
           if (party.kind == PartyKind::kPirates && !deals) return Result::kPiratesRefuse;
-        } else if constexpr (std::is_same_v<Order, SignPeace>) {
-          // The offer itself is checked when signing.
+        } else if constexpr (std::is_same_v<Order, SignPeace> || std::is_same_v<Order, FightOn>) {
+          // Whether it is time for that is checked when it is carried out.
         } else if constexpr (std::is_same_v<Order, LocateBand>) {
           if (order.band.index >= state_.parties.size()) return Result::kUnknownParty;
           if (!(from == kPlayer) || content_.parties[order.band.index].kind != PartyKind::kBand) {

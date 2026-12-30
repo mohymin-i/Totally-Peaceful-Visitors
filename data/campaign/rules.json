@@ -30,7 +30,8 @@
     "others_share": 0.5,
     "release_per_thousand": 0.5,
     "press_per_thousand": -1,
-    "largest_change": 30
+    "largest_change": 30,
+    "legend": 10
   },
   "prisoners": {
     "ransom_per_thousand": 2,
@@ -51,6 +52,7 @@
     "major_loss": 500,
     "systems_given_up": 3
   },
+  "hopeless": { "share": 0.5, "months": 12, "days": 360 },
   "joining": {
     "support_per_materiel": 0.4,
     "aid_opinion": -5,

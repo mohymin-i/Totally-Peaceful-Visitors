@@ -135,11 +135,14 @@ struct ScrapShip {
 // Accepts the peace that ends the story, once it has been offered.
 struct SignPeace {};
 
+// Goes on with a campaign that cannot be won, to the bitter end.
+struct FightOn {};
+
 using Command = std::variant<MoveFleet, TransferShip, RepairShip, BuildShip, NameFlagship,
                              CedeSystem, ReleasePrisoners, PressPrisoners, RansomPrisoners,
                              BuyBackPrisoners, BuyBackShip, AttackFleet, RaidSystem, ConquerSystem,
                              SendAid, CallRevolt, OfferAlliance, OfferTreaty, OfferPurchase,
-                             AskReferendum, GrantFavor, LocateBand, ScrapShip, SignPeace>;
+                             AskReferendum, GrantFavor, LocateBand, ScrapShip, SignPeace, FightOn>;
 
 enum class Result {
   kAccepted,
@@ -177,6 +180,7 @@ enum class Result {
   kNoFavorAsked,
   kAlreadyKnown,
   kNoPeaceOffered,
+  kStillHope,
 };
 
 // In plain words, for players and logs.

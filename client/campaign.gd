@@ -10,6 +10,11 @@ const BATTLE_EVENTS: Array[String] = ["battle", "ship_lost", "ship_captured", "s
 		"prisoners_taken", "fleet_lost", "band_destroyed"]
 const PRONOUNS: Array[Array] = [["they", "them", "their"], ["she", "her", "her"], ["he", "him", "his"]]
 const AUTOSAVE := "autosave.json"
+## Exists while a last stand is remembered, until a campaign begins with that reputation.
+const LEGEND := "legend"
+## Saves made before each key battle, for players who are told that there is no hope left. This many
+## are kept, over all campaigns.
+const MOST_POINTS := 60
 
 var battle: BattleView
 var map: StarMap
@@ -37,6 +42,8 @@ var _due := 0.0
 var _commanded: Array = []
 ## Windows still to be shown, one after another.
 var _windows: Array[Callable] = []
+## Whether the end of this campaign has been dealt with.
+var _ended := false
 
 
 ## Runs before the panels start, and they need all of these.
@@ -56,16 +63,24 @@ func _notification(what: int) -> void:
 
 # --- Starting and saving ---
 
-func begin(admiral: String, pronouns: PackedStringArray, relaxed: bool) -> void:
+## With `legend`, everyone remembers the last stand of an earlier campaign.
+func begin(admiral: String, pronouns: PackedStringArray, relaxed: bool, legend := false) -> void:
 	var fresh := CampaignSim.new()
 	var error := fresh.start(battle.data_dir, int(Time.get_unix_time_from_system()))
 	if error != "":
 		battle.hud.show_error(error)
 		return
-	fresh.set_admiral(admiral, pronouns, relaxed)
+	fresh.set_admiral(admiral, pronouns, relaxed, legend,
+			int(Time.get_unix_time_from_system() * 1000.0))
 	_open(fresh)
 	autosave()
+	_save_point()
 	panels.show_welcome()
+
+
+## Starts over as the same admiral, with the reputation they began with.
+func restart() -> void:
+	begin(state.admiral, state.pronouns, state.relaxed, state.legend)
 
 
 func resume(file := AUTOSAVE) -> void:
@@ -75,6 +90,10 @@ func resume(file := AUTOSAVE) -> void:
 		battle.hud.show_error(error)
 		return
 	_open(saved)
+	if state.outcome == "lost":
+		_windows.append(panels.show_loss)
+	elif state.hope == "none":
+		_windows.append(panels.show_hopeless)
 	_next_window()
 
 
@@ -85,6 +104,7 @@ func _open(opened: CampaignSim) -> void:
 	_commanded.clear()
 	_windows.clear()
 	refresh()
+	_ended = state.outcome != "ongoing"
 	system = state.seat
 	_show_map()
 	panels.forget_messages()
@@ -145,12 +165,16 @@ func has_autosave() -> bool:
 
 ## Saves the player made in a relaxed campaign, newest first, as file names.
 func list_saves() -> Array:
-	var files := Array(DirAccess.get_files_at(save_dir)) if DirAccess.dir_exists_absolute(
-			ProjectSettings.globalize_path(save_dir)) else []
-	files = files.filter(func(file: String) -> bool:
-		return file.begins_with("save_") and file.get_extension() == "json")
+	var files := _files("save_")
 	files.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) > 0)
 	return files
+
+
+func _files(prefix: String) -> Array:
+	var files := Array(DirAccess.get_files_at(save_dir)) if DirAccess.dir_exists_absolute(
+			ProjectSettings.globalize_path(save_dir)) else []
+	return files.filter(func(file: String) -> bool:
+		return file.begins_with(prefix) and file.get_extension() == "json")
 
 
 func save_as_new() -> bool:
@@ -160,6 +184,59 @@ func save_as_new() -> bool:
 func delete_save(file: String) -> void:
 	if file in list_saves():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_dir.path_join(file)))
+
+
+## Remembers how things stand, unless they already look bad.
+func _save_point() -> void:
+	if state.hope != "some" or state.weak_since >= 0:
+		return
+	write_save("point_%d_%d.json" % [state.campaign, state.day])
+	var points := _files("point_")
+	points.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) > 0)
+	for file: String in points.slice(MOST_POINTS):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_dir.path_join(file)))
+
+
+## The save points of this campaign as [file, day], newest first.
+func list_points() -> Array:
+	var prefix := "point_%d_" % state.campaign
+	var points: Array = _files(prefix).map(func(file: String) -> Array:
+		return [file, int(file.trim_prefix(prefix))])
+	points.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	return points
+
+
+## Goes back to a save point. What came after it never happened.
+func go_back(file: String) -> void:
+	resume(file)
+	for point: Array in list_points():
+		if point[1] > state.day:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_dir.path_join(point[0])))
+	autosave()
+
+
+func fight_on() -> void:
+	give(sim.fight_on(), "Your crews have voted to stay")
+
+
+func has_legend() -> bool:
+	return FileAccess.file_exists(save_dir.path_join(LEGEND))
+
+
+func use_legend() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_dir.path_join(LEGEND)))
+
+
+## Whoever chose a last stand is remembered, however it ended.
+func _note_end() -> void:
+	if _ended or state.outcome == "ongoing":
+		return
+	_ended = true
+	if state.fought_on:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_dir))
+		FileAccess.open(save_dir.path_join(LEGEND), FileAccess.WRITE)
+	if state.outcome == "lost":
+		_windows.append(panels.show_loss)
 
 
 # --- Time ---
@@ -196,11 +273,14 @@ func advance_day() -> void:
 		if event.kind in NewsText.STORY:
 			_windows.append(panels.show_event.bind(event))
 			stop = true
+			if event.kind == "key_battle_near":
+				_save_point()
 		elif (event.who == 0 or event.other == 0) and not (event.kind in BATTLE_EVENTS
 				and [event.at, event.day] in _commanded):
 			stop = true
-	if state.outcome == "lost":
-		_windows.append(panels.show_loss)
+	_note_end()
+	if state.outcome == "ongoing" and state.hope == "none":
+		_windows.append(panels.show_hopeless)
 	if stop or not _windows.is_empty() or not sim.get_battle().is_empty():
 		running = false
 		autosave()
@@ -260,6 +340,7 @@ func finish_battle() -> void:
 	battle.sim.conclude(sim)
 	fighting = false
 	_show_map()
+	_note_end()
 	autosave()
 	_next_window()
 
@@ -338,6 +419,7 @@ func give(refusal: String, done: String, at := -1) -> void:
 		panels.announce("Not possible: %s." % refusal)
 		return
 	refresh()
+	_note_end()
 	var delay := sim.courier_days(at) if at >= 0 else 0
 	panels.announce(done + ("." if delay == 0 else ". The order needs %s to arrive." % NewsText.days(delay)))
 	autosave()

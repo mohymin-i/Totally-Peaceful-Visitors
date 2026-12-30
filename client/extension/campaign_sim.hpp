@@ -25,8 +25,10 @@ class CampaignSim : public godot::RefCounted {
   godot::String start(const godot::String& data_dir, int64_t seed);
   godot::String load(const godot::String& data_dir, const godot::String& text);
   godot::String save() const;
+  // `legend` is whether an earlier last stand is remembered, and `campaign` a number that no other
+  // campaign has.
   void set_admiral(const godot::String& name, const godot::PackedStringArray& pronouns,
-                   bool relaxed);
+                   bool relaxed, bool legend, int64_t campaign);
 
   // Advances by one day. Returns false while a battle is waiting for the player.
   bool step();
@@ -72,6 +74,7 @@ class CampaignSim : public godot::RefCounted {
   godot::String deal(const godot::String& what, int64_t party);
   godot::String buy_back_ship(int64_t ship);
   godot::String sign_peace();
+  godot::String fight_on();
 
   // For BattleSim, not for scripts.
   std::optional<sim::Scenario> battle_scenario() const;

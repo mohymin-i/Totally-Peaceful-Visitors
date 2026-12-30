@@ -117,6 +117,8 @@ static func sentence(campaign: CampaignView, event: Dictionary) -> String:
 			return "That was the end of %s, at %s" % [other, at]
 		"act_began", "key_battle_near":
 			return event.title
+		"hopeless":
+			return "Your captains no longer see a way to win"
 		"key_battle_won":
 			return "%s: won. %s" % [event.title, event.text.trim_suffix(".")]
 		"key_battle_lost":

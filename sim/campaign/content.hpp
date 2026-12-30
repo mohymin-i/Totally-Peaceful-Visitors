@@ -150,6 +150,16 @@ struct OpinionRules {
   double press_per_thousand = 0.0;
   // No treatment of prisoners changes an opinion by more than this at once.
   double largest_change = 0.0;
+  // How much better everyone thinks of a player who is remembered for a last stand.
+  double legend = 0.0;
+};
+
+// When the player is told that they cannot win anymore: after so many days in a row on which their
+// prospects are below a share of what the next key battle takes.
+struct HopelessRules {
+  double share = 0.0;
+  int months = 0;
+  int days = 0;
 };
 
 struct PrisonerRules {
@@ -328,6 +338,7 @@ struct Content {
   FavorRules favors;
   BandRules bands;
   PowerRules powers;
+  HopelessRules hopeless;
   StoryInfo story;
   // Where fleets meet, unless a battle has a place of its own.
   BattleTemplate meeting;

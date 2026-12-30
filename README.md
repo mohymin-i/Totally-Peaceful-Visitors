@@ -91,7 +91,7 @@ The first import can crash on exit because of [a Godot bug](https://github.com/g
 The game opens on a menu:
 
 - **Tutorial** teaches the game in 16 short lessons, in a real battle against a practice station. Lessons wait for the player and can be skipped.
-- **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. Nobody has played it to the end by hand yet, so expect rough edges.
+- **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. If there is no way left to win, it tells you, and you can start over, go back to an earlier day, or fight to the bitter end for a better reputation next time. Nobody has played it to the end by hand yet, so expect rough edges.
 - **Challenges** are separate battles with no story, at any of five difficulties.
 - **Settings** covers text size, contrast, motion and controls.
 

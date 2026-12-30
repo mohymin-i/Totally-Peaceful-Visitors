@@ -7,6 +7,7 @@
 
 #include "sim/campaign/campaign.hpp"
 #include "sim/fleet/condition.hpp"
+#include "sim/fleet/points.hpp"
 
 namespace sim::campaign {
 
@@ -28,12 +29,131 @@ bool Campaign::knows_key_battle() const {
          has_heard(kPlayer, story.at, story.day);
 }
 
+void Campaign::set_admiral(Admiral admiral) {
+  if (admiral.legend && !state_.admiral.legend) {
+    for (std::size_t i = 1; i < state_.parties.size(); ++i) {
+      PartyState& party = state_.parties[i];
+      party.opinion = std::min(100.0, party.opinion + content_.opinions.legend);
+    }
+    // Everybody has always known, so this is no news.
+    const auto update = [&](Sighting& sighting) {
+      for (Attitude& attitude : sighting.view.attitudes) {
+        attitude.opinion = state_.parties[attitude.ruler.index].opinion;
+      }
+    };
+    for (auto& past : state_.history) std::ranges::for_each(past, update);
+    for (PartyState& party : state_.parties) std::ranges::for_each(party.known, update);
+  }
+  state_.admiral = std::move(admiral);
+}
+
+double Campaign::prospects() const {
+  double points = 0.0;
+  for (const FleetReport& fleet : own_fleets()) {
+    for (const SeenShip& ship : fleet.ships) {
+      points += full_points(content_.ship_classes[ship.ship_class], content_.battle_rules.points) *
+                ship.hull / 100.0;
+    }
+  }
+  bool yard = false;
+  for (std::size_t i = 0; i < content_.systems.size(); ++i) {
+    yard = yard || (content_.systems[i].shipyard && known(kPlayer, {i}).view.owner == kPlayer);
+  }
+  if (!yard) return points;
+  double most = 0.0;  // Points for each Materiel.
+  for (std::size_t i = 0; i < content_.ship_classes.size(); ++i) {
+    const std::optional<ShipPrice>& price = content_.economy.classes[i].price;
+    if (!price) continue;
+    const double worth = full_points(content_.ship_classes[i], content_.battle_rules.points);
+    most = std::max(most, worth / price->materiel);
+  }
+  const double saved = std::max(0.0, monthly_materiel(kPlayer)) * content_.hopeless.months;
+  return points + most * (purse(kPlayer).materiel + saved);
+}
+
+void Campaign::judge_hope() {
+  Story& story = state_.story;
+  const KeyBattle* battle = key_battle();
+  if (battle == nullptr || story.hope != Hope::kSome) return;
+  double needed = 0.0;
+  const auto add = [&](const std::vector<std::size_t>& classes) {
+    for (const std::size_t ship_class : classes) {
+      needed += full_points(content_.ship_classes[ship_class], content_.battle_rules.points);
+    }
+  };
+  add(battle->force);
+  if (story.attempt > 0) add(battle->reinforcements);
+  if (prospects() >= content_.hopeless.share * needed) {
+    story.weak_since.reset();
+    return;
+  }
+  if (!story.weak_since) story.weak_since = state_.day;
+  if (state_.day - *story.weak_since < content_.hopeless.days) return;
+  story.hope = Hope::kNone;
+  report(EventKind::kHopeless, seat(kPlayer).at, kPlayer, story_act()->against);
+}
+
+void Campaign::take_stranded(SystemId at, PartyId power) {
+  for (Fleet& fleet : state_.fleets) {
+    if (!(fleet.owner == kPlayer) || !fleet.in_port() || !(fleet.at == at)) continue;
+    if (battle_fleet(fleet.id).empty()) hand_over(fleet, power, false);
+  }
+}
+
+void Campaign::hunt_player() {
+  const KeyBattle& battle = *key_battle();
+  Story& story = state_.story;
+  const Fleet* force = story.force ? find_fleet(*story.force) : nullptr;
+  if (force == nullptr) {
+    restore_force(battle.from.value_or(battle.at));
+    return;
+  }
+  if (!force->in_port() || in_battle(force->id)) return;
+  const PartyId power = force->owner;
+  const SystemId at = force->at;
+  if (const auto target = defender(kPlayer, at)) {
+    if (!in_battle(*target)) execute(power, AttackFleet{force->id, *target});
+    return;
+  }
+  take_stranded(at, power);
+  if (state_.systems[at.index].owner == kPlayer) {
+    execute(power, ConquerSystem{force->id});
+    return;
+  }
+  // It goes where the player was last seen, and finds out there what is true.
+  std::optional<SystemId> target;
+  int latest = 0;
+  for (std::size_t i = 0; i < state_.systems.size(); ++i) {
+    const Sighting& sighting = known(power, {i});
+    const auto theirs = [](const SeenFleet& fleet) { return fleet.owner == kPlayer; };
+    const bool seen =
+        sighting.view.owner == kPlayer || std::ranges::any_of(sighting.view.fleets, theirs);
+    if (!seen || SystemId{i} == at || (target && sighting.day <= latest)) continue;
+    target = SystemId{i};
+    latest = sighting.day;
+  }
+  if (target) execute(power, MoveFleet{force->id, *target});
+}
+
+Result Campaign::apply(PartyId from, const FightOn&) {
+  Story& story = state_.story;
+  if (!(from == kPlayer) || story.hope != Hope::kNone) return Result::kStillHope;
+  story.hope = Hope::kLastStand;
+  story.fought_on = true;
+  return Result::kAccepted;
+}
+
 void Campaign::run_story() {
+  judge_hope();
   const KeyBattle* battle = key_battle();
   if (battle == nullptr) return;
   Story& story = state_.story;
   if (story.phase == StoryPhase::kWaiting) {
     if (state_.day >= story.next_day) open_key_battle(*battle);
+    return;
+  }
+  if (story.hope == Hope::kLastStand) {
+    hunt_player();
     return;
   }
   const Fleet* force = story.force ? find_fleet(*story.force) : nullptr;
@@ -130,10 +250,19 @@ void Campaign::restore_force(SystemId at) {
   if (!(state_.systems[at.index].owner == power)) retreat(captured);
 }
 
-void Campaign::settle_key_battle(bool player_holds_field) {
+void Campaign::settle_key_battle(FleetId player_side, bool player_holds_field) {
   const Fleet* force = find_fleet(*state_.story.force);
   if (player_holds_field || force == nullptr || battle_fleet(force->id).empty()) {
     win_key_battle();
+  } else if (state_.story.hope == Hope::kLastStand) {
+    const bool has_home = std::ranges::any_of(
+        state_.systems, [](const SystemState& system) { return system.owner == kPlayer; });
+    Fleet* beaten = own_fleet(kPlayer, player_side);
+    if (!has_home && beaten != nullptr) {  // There is nowhere left to retreat to.
+      beaten->path.clear();
+      hand_over(*beaten, force->owner, false);
+    }
+    restore_force(force->at);
   } else if (!state_.story.force_attacks || !defender(kPlayer, force->at)) {
     lose_key_battle();
   }
@@ -145,6 +274,8 @@ void Campaign::win_key_battle() {
   const StoryAct& act = *story_act();
   const KeyBattle& battle = *key_battle();
   const SystemId at = battle.at;
+  story.hope = Hope::kSome;
+  story.weak_since.reset();
   story.force.reset();  // Whoever is left joins the other ships of the faction.
   for (const SystemId system : battle.gains) {
     const int days = content_.courier_days(at, system);

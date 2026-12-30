@@ -187,6 +187,8 @@ func _task_text() -> String:
 	if campaign.state.peace_offered:
 		return "Peace is on offer: see Powers"
 	var key: Dictionary = campaign.state.key_battle
+	if campaign.state.hope == "last_stand":
+		return "Last stand: their squadron is hunting you"
 	return "" if key.is_empty() else "Next: %s, at %s" % [key.title, campaign.systems[key.at].name]
 
 
@@ -381,9 +383,10 @@ func _action(row: Control, text: String, about: String, action: Callable) -> voi
 	row.add_child(button)
 
 
-func _ask(title: String, text: String, yes: String, action: Callable) -> void:
+func _ask(title: String, text: String, yes: String, action: Callable,
+		back := campaign.continue_queue) -> void:
 	campaign.running = false
-	hud.show_window(title, text, [[yes, action], ["Back", campaign.continue_queue]])
+	hud.show_window(title, text, [[yes, action], ["Back", back]])
 
 
 # --- Systems ---
@@ -727,11 +730,45 @@ func show_victory() -> void:
 			["Close", campaign.continue_queue]])
 
 
+## The player cannot win anymore, and chooses how to go on.
+func show_hopeless() -> void:
+	var state := campaign.state
+	var text := ("Your captains have done the sums twice. With the ships and the Materiel you have, and "
+			+ "all you could earn in a year, there is no way left to win this war. Defeat is inevitable.\n\n"
+			+ "Fight to the bitter end: their squadron comes for you, and does not stop. Once your last "
+			+ "world has fallen, the next battle you lose against it is the end. But people will "
+			+ "remember, and you can begin your next campaign with a better reputation. Should you beat "
+			+ "it after all, the war goes on.")
+	var buttons: Array = [["Fight to the bitter end", campaign.fight_on]]
+	if not campaign.list_points().is_empty():
+		text += "\n\nGo back: return to a day when things looked better. What came after never happened."
+		buttons.append(["Go back", show_points])
+	text += "\n\nStart over: begin again on the first day, as the same admiral."
+	buttons.append(["Start over", func() -> void:
+		_ask("Start over?", "The campaign you are in ends here, on day %d." % state.day, "Start over",
+				campaign.restart, show_hopeless)])
+	hud.show_window("No way to win", text, buttons)
+
+
+func show_points() -> void:
+	hud.show_window("Go back", "Each of these days was saved before a key battle, or at the start.",
+			[["Back", show_hopeless]])
+	for point: Array in campaign.list_points():
+		hud.add_choice("Day %d" % point[1], campaign.go_back.bind(point[0]))
+	hud.focus_window()
+
+
 func show_loss() -> void:
-	hud.show_window("The end of the Free Fleet", ("The flagship is gone, and so is the last world that "
-			+ "would have hidden it. Nobody knows what became of %s. There is a reward for %s, and the "
-			+ "colonies keep taking the posters down.") % [_admiral(), _pronoun(1)],
-			[["Main menu", hud.show_menu]])
+	var text := ("The flagship is gone, and so is the last world that would have hidden it. Nobody knows "
+			+ "what became of %s. There is a reward for %s, and the colonies keep taking the posters "
+			+ "down.") % [_admiral(), _pronoun(1)]
+	if campaign.state.fought_on:
+		text += ("\n\nThey also tell the story of the last stand, and it gets better every time. Your next "
+				+ "campaign can begin with that reputation.")
+	hud.show_window("The end of the Free Fleet", text,
+			[["Main menu", hud.show_menu], ["New campaign", func() -> void:
+				hud.show_menu()
+				show_creation()]])
 
 
 ## 0 is the subject, 1 the object and 2 the possessive.
@@ -841,6 +878,9 @@ func show_menu() -> void:
 func show_creation() -> void:
 	var warning := "\n\nThis replaces the campaign you can continue now, once you begin." \
 			if campaign.has_autosave() else ""
+	if campaign.has_legend():
+		warning += "\n\nPeople still talk about your last stand. If you let them, everyone thinks better " \
+				+ "of you from the first day."
 	hud.show_window("Who commands the Kind Regards?", "The news will mention you, so it needs to know what "
 			+ "to call you." + warning, [["Begin", func() -> void: pass],
 			["Back", show_menu if campaign.has_autosave() or not campaign.list_saves().is_empty()
@@ -864,6 +904,10 @@ func show_creation() -> void:
 			func(entry: Dictionary) -> String: return entry.name))
 	level.select(maxi(0, levels.find(campaign.battle.difficulty)))
 	var saving := hud.add_options("Saving", ["One continuous save", "Relaxed: save and load freely"])
+	var legend: OptionButton = null
+	if campaign.has_legend():
+		legend = hud.add_options("Reputation", ["Remember my last stand",
+				"Start without it, and keep it for later"])
 	hud.replace_button("Begin", func() -> void:
 		var chosen: Array = words.map(func(field: LineEdit) -> String: return field.text.strip_edges()) \
 				if pronouns.selected == CampaignView.PRONOUNS.size() \
@@ -873,7 +917,10 @@ func show_creation() -> void:
 			return
 		campaign.battle.settings.change(&"difficulty", levels[level.selected].id)
 		hud.close_window()
-		campaign.begin(name.text.strip_edges(), PackedStringArray(chosen), saving.selected == 1))
+		var known := legend != null and legend.selected == 0
+		campaign.begin(name.text.strip_edges(), PackedStringArray(chosen), saving.selected == 1, known)
+		if known and campaign.active:
+			campaign.use_legend())
 	name.grab_focus()
 	name.select_all()
 

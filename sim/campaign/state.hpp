@@ -186,6 +186,8 @@ enum class EventKind {
   kKeyBattleLost,
   kPeaceOffered,
   kPeaceSigned,
+  // The player has been too weak to go on for a long time. See HopelessRules.
+  kHopeless,
 };
 
 struct Event {
@@ -302,6 +304,10 @@ struct Admiral {
   std::vector<std::string> pronouns;
   // Whether this campaign can be saved freely. The rules are the same.
   bool relaxed = false;
+  // Whether people remember the last stand of an earlier campaign. See OpinionRules::legend.
+  bool legend = false;
+  // Tells the saves of one campaign from those of another.
+  std::int64_t campaign = 0;
 };
 
 // Where the player last sent a fleet, which is all they know until somebody sees it there.
@@ -320,6 +326,13 @@ enum class StoryPhase {
   kPeace,
 };
 
+// Whether the player still has a chance.
+enum class Hope {
+  kSome,
+  kNone,       // The player has been told, and has yet to choose.
+  kLastStand,  // The player fights on, and the enemy comes to end it.
+};
+
 struct Story {
   std::size_t act = 0;
   std::size_t battle = 0;
@@ -331,6 +344,11 @@ struct Story {
   // Where and when the latest turn became known to anyone.
   SystemId at;
   int day = 0;
+  Hope hope = Hope::kSome;
+  // Since when the player has been too weak for the next key battle, if they are.
+  std::optional<int> weak_since;
+  // Whether the player has ever chosen a last stand. This is what the next campaign remembers.
+  bool fought_on = false;
 };
 
 // Everything that changes during a campaign, and nothing else, so that saving it saves the

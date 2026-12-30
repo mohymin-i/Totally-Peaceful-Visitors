@@ -435,3 +435,130 @@ TEST_CASE("the League is no enemy until the player disobeys, and they hear why a
     CHECK(game.state().parties[greens.index].at_war == told);
   }
 }
+
+// --- Hopelessness ---
+
+namespace {
+
+// The second key battle is open, and the player has next to nothing.
+campaign::Campaign beaten(int systems, double materiel = 0.0) {
+  auto game = first_battle();
+  decide(game, Side::kPlayer);
+  while (game.state().story.battle < 1 || game.state().story.phase != StoryPhase::kOpen) {
+    REQUIRE(game.day() < 300);
+    game.step();
+  }
+  auto state = game.state();
+  for (auto& fleet : state.fleets) {
+    if (!(fleet.owner == kPlayer)) continue;
+    std::erase_if(fleet.ships, [](const auto& ship) { return !ship.flagship; });
+    for (auto& ship : fleet.ships) ship.condition.hull *= 0.15;
+  }
+  std::erase_if(state.fleets, [](const auto& fleet) { return fleet.ships.empty(); });
+  state.constructions.clear();
+  const auto home = place("rathe_stead").index;
+  if (systems == 0) {
+    state.systems[home].owner = party("greens");
+    state.parties[kPlayer.index].known[home].view.owner = party("greens");
+  }
+  state.parties[kPlayer.index].purse.materiel = materiel;
+  auto data = full_content();
+  // No help, and no enemies but the squadron.
+  data.economy.militia_days = 1'000'000;
+  data.economy.minimum_materiel = 1.0;
+  data.systems[home].materiel = 0.0;
+  for (auto& other : state.parties) other.strikes_from_day = 1'000'000;
+  return {data, state};
+}
+
+bool told(campaign::Campaign& game, int days) {
+  for (int day = 0; day < days; ++day) {
+    while (const auto battle = game.waiting_battle()) game.fight(*battle);
+    game.step();
+    for (const auto& event : game.events()) {
+      if (event.kind == campaign::EventKind::kHopeless) return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST_CASE("a player who cannot win is told, once") {
+  auto game = beaten(0);
+  const int days = game.content().hopeless.days;
+  CHECK_FALSE(told(game, days - 5));  // A bad month is not the end.
+  CHECK(told(game, 10));
+  CHECK(game.state().story.hope == campaign::Hope::kNone);
+  CHECK_FALSE(told(game, 2 * days));
+}
+
+TEST_CASE("nobody is told so who can still pay for new ships") {
+  auto game = beaten(1, 1000.0);
+  CHECK(game.prospects() > 500.0);
+  CHECK_FALSE(told(game, 2 * game.content().hopeless.days));
+  // Without a shipyard, the same Materiel is worth nothing.
+  CHECK(beaten(0, 1000.0).prospects() < 100.0);
+}
+
+TEST_CASE("a last stand has to be hopeless, and comes to an end") {
+  for (const int systems : {0, 1}) {
+    auto game = beaten(systems);
+    CHECK(game.submit(kPlayer, campaign::FightOn{}) == campaign::Result::kStillHope);
+    REQUIRE(told(game, 1000));
+    CHECK(game.submit(kPlayer, campaign::FightOn{}) == campaign::Result::kAccepted);
+    CHECK(game.submit(kPlayer, campaign::FightOn{}) == campaign::Result::kStillHope);
+    game = campaign::load(game.content(), campaign::save(game));
+    for (int day = 0; day < 1500 && game.outcome() == campaign::Outcome::kOngoing; ++day) {
+      while (const auto battle = game.waiting_battle()) game.fight(*battle);
+      game.step();
+    }
+    CHECK(game.outcome() == campaign::Outcome::kLost);
+    CHECK(game.state().story.fought_on);
+  }
+}
+
+TEST_CASE("beating the squadron in a last stand brings hope back") {
+  auto game = beaten(1);
+  REQUIRE(told(game, 1000));
+  game.submit(kPlayer, campaign::FightOn{});
+  while (!game.waiting_battle()) {
+    REQUIRE(game.day() < 3000);
+    game.step();
+  }
+  const auto before = game.state().story.battle;
+  decide(game, Side::kPlayer);
+  CHECK(game.state().story.battle == before + 1);
+  CHECK(game.state().story.hope == campaign::Hope::kSome);
+}
+
+TEST_CASE("a legend is better liked from the first day") {
+  const auto plain = full_start();
+  auto game = full_start();
+  game.set_admiral({"Quill", {}, false, true, 1});
+  const double legend = game.content().opinions.legend;
+  REQUIRE(legend > 0.0);
+  for (std::size_t i = 1; i < game.state().parties.size(); ++i) {
+    const auto& before = plain.state().parties[i];
+    CHECK(game.state().parties[i].opinion == Approx(before.opinion + legend));
+    const auto old_mood = plain.known_mood({i});
+    if (old_mood) CHECK(game.known_mood({i})->opinion == Approx(old_mood->opinion + legend));
+  }
+}
+
+TEST_CASE("campaigns saved before last stands existed still load") {
+  auto text = campaign::save(first_battle());
+  const auto remove = [&](const std::string& part, const std::string& instead = "") {
+    const auto found = text.find(part);
+    REQUIRE(found != std::string::npos);
+    text.replace(found, part.size(), instead);
+  };
+  remove("\"version\":6", "\"version\":5");
+  remove("\"hope\":0,");
+  remove("\"fought_on\":false,");
+  remove(",\"weak_since\":null");
+  remove("\"campaign\":0,");
+  remove("\"legend\":false,");
+  const auto game = campaign::load(full_content(), text);
+  CHECK(game.state().story.hope == campaign::Hope::kSome);
+}

@@ -251,7 +251,7 @@ void Campaign::conclude_battle(FleetId player_side, FleetId enemy_side,
     after_victory(parties[side], parties[1 - side], at,
                   key_battle_fought ? 0.0 : value_lost[1 - side]);
   }
-  if (key_battle_fought) settle_key_battle(result.holds_field == Side::kPlayer);
+  if (key_battle_fought) settle_key_battle(player_side, result.holds_field == Side::kPlayer);
   record_history();
   update_known(kPlayer);
 }

@@ -192,9 +192,10 @@ void read_rules(const Json& json, Content& content) {
           "a recovered ship needs some crew");
 
   const Json& opinions = json.at("opinions");
-  content.opinions = {
-      share(opinions, "others_share"), not_negative(opinions, "release_per_thousand"),
-      opinions.at("press_per_thousand").get<double>(), not_negative(opinions, "largest_change")};
+  content.opinions = {share(opinions, "others_share"),
+                      not_negative(opinions, "release_per_thousand"),
+                      opinions.at("press_per_thousand").get<double>(),
+                      not_negative(opinions, "largest_change"), not_negative(opinions, "legend")};
   require(content.opinions.press_per_thousand <= 0.0, "pressing prisoners must not please anyone");
 
   const Json& prisoners = json.at("prisoners");
@@ -211,6 +212,10 @@ void read_rules(const Json& json, Content& content) {
                  number(war, "beaten_pirates"), not_negative(war, "raid_months"),
                  days(war, "raid_pause_days"),  count(war, "conquest_settling_days"),
                  positive(war, "major_loss"),   count(war, "systems_given_up")};
+
+  const Json& hopeless = json.at("hopeless");
+  content.hopeless = {not_negative(hopeless, "share"), count(hopeless, "months"),
+                      days(hopeless, "days")};
 
   const Json& joining = json.at("joining");
   content.joining = {not_negative(joining, "support_per_materiel"),

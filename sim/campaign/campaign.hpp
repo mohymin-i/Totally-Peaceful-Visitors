@@ -110,7 +110,12 @@ class Campaign {
   };
   std::optional<Mood> known_mood(PartyId ruler) const;
 
-  void set_admiral(Admiral admiral) { state_.admiral = std::move(admiral); }
+  // Before the first day. A legend is welcomed from the start.
+  void set_admiral(Admiral admiral);
+
+  // The points of ships that the player could bring to a battle within HopelessRules::months, going
+  // by what they know and own: ships as they are, and whatever their Materiel can still pay for.
+  double prospects() const;
 
   // The player has won once peace is signed, and lost once both the flagship and the last system
   // are gone.
@@ -174,6 +179,7 @@ class Campaign {
   Result apply(PartyId from, const LocateBand& command);
   Result apply(PartyId from, const ScrapShip& command);
   Result apply(PartyId from, const SignPeace& command);
+  Result apply(PartyId from, const FightOn& command);
   Result propose(OfferKind kind, PartyId from, PartyId to, double price);
   // Why a fleet cannot rob or take the system it is in, if anything stops it.
   Result check_assault(PartyId from, FleetId fleet) const;
@@ -192,6 +198,8 @@ class Campaign {
   // How a system joins somebody.
   enum class Way { kRevolt, kTreaty, kConquest, kPurchase, kReferendum, kGivenUp };
   void join(SystemId system, PartyId to, Way way);
+  // Gives a fleet to another party, as a prize unless its owner is willing.
+  void hand_over(Fleet& fleet, PartyId to, bool willing);
   void settle_revolts_and_votes();
   void spread_rumors();
   void ask_for_favors();
@@ -199,13 +207,17 @@ class Campaign {
   // Brings back the guards of independent worlds after a defeat.
   void send_guards_home();
   void run_story();
+  void judge_hope();
+  void hunt_player();
+  // Takes the player's ships in the system that cannot sail away, because the enemy is there.
+  void take_stranded(SystemId at, PartyId power);
   void open_key_battle(const KeyBattle& battle);
   void win_key_battle();
   void lose_key_battle();
   // Makes the squadron as good as new, with reinforcements after a victory.
   void restore_force(SystemId at);
   // Called after any battle against the squadron.
-  void settle_key_battle(bool player_holds_field);
+  void settle_key_battle(FleetId player_side, bool player_holds_field);
   // Makes whoever can leave a system leave it.
   void expel(PartyId party, SystemId from);
   // Hands a system over without a fight, with its guards gone.

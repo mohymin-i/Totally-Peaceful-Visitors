@@ -8,6 +8,7 @@
 #include <exception>
 #include <iomanip>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -41,6 +42,9 @@ struct Record {
   // Whether it won a key battle after losing a flagship.
   bool recovered = false;
   int most_systems = 0;
+  // When the player was first told that there is no hope, and whether they won a key battle after.
+  std::optional<int> hopeless_day;
+  bool proved_wrong = false;
   std::vector<Stage> stages;
   // Where an unfinished campaign stands.
   std::string stuck;
@@ -91,6 +95,9 @@ void tell(const campaign::Campaign& game, const campaign::Event& event) {
       break;
     case EventKind::kPeaceOffered:
       what = "peace offered";
+      break;
+    case EventKind::kHopeless:
+      what = "no hope left";
       break;
     case EventKind::kPeaceSigned:
       what = "peace signed";
@@ -150,6 +157,10 @@ Record play(const campaign::Content& content, const Strategy& strategy, std::uin
     for (; noted < game.events().size(); ++noted) {
       const campaign::Event& event = game.events()[noted];
       if (talk) tell(game, event);
+      if (event.kind == EventKind::kHopeless && !record.hopeless_day) {
+        record.hopeless_day = event.day;
+      }
+      if (event.kind == EventKind::kKeyBattleWon && record.hopeless_day) record.proved_wrong = true;
       if (event.kind == EventKind::kKeyBattleNear) {
         stage(event.detail).reached = true;
         stage(event.detail).began = event.day;
@@ -219,6 +230,17 @@ void summarize(const campaign::Content& content, const Strategy& strategy,
             << count([](const Record& r) { return r.flagships_lost > 0; })
             << " lost a flagship, and " << count([](const Record& r) { return r.recovered; })
             << " of those won again\n";
+  std::vector<int> last_stands;
+  for (const Record& record : records) {
+    if (record.hopeless_day && record.outcome == campaign::Outcome::kLost) {
+      last_stands.push_back(record.days - *record.hopeless_day);
+    }
+  }
+  std::cout << "  " << count([](const Record& r) { return r.hopeless_day.has_value(); })
+            << " were told there is no hope. " << last_stands.size()
+            << " of those lost, half within " << middle(last_stands) / days_per_year
+            << " years, and " << count([](const Record& r) { return r.proved_wrong; })
+            << " won a key battle again\n";
   std::cout
       << "  key battle                 reached  won  defeats each  years taken  points  Materiel\n";
   std::size_t index = 0;

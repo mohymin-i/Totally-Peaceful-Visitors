@@ -55,6 +55,7 @@ func _initialize() -> void:
 			test_small_words, test_condition, test_people, test_arm_crew, test_condition_keeps_cards_in_place, test_repairs, test_failures_are_reported,
 			test_surrender, test_quarter, test_mutiny, test_surrender_while_paused_ends_battle,
 			test_campaign_by_keyboard, test_campaign_opening, test_campaign_battle, test_campaign_far_battle, test_campaign_defeat,
+			test_campaign_hopeless, test_campaign_go_back, test_campaign_legend,
 			test_campaign_saves, test_campaign_relaxed_saves, test_campaign_damaged_save,
 			test_campaign_orders, test_campaign_text_fits, test_campaign_controls_have_names,
 			test_campaign_one_button, test_campaign_shows_only_what_is_known, test_campaign_news_text]
@@ -1924,6 +1925,101 @@ func test_campaign_defeat() -> void:
 	check(not campaign.fleets.is_empty(), "and it fits out a new ship")
 
 
+## Continues the saved campaign as if things had long been hopeless.
+func lose_hope(campaign: CampaignView, hope := 1) -> void:
+	campaign.autosave()
+	var text := campaign.sim.save()
+	check(text.contains("\"hope\":0") and text.contains("\"weak_since\":null"), "there was hope")
+	FileAccess.open(campaign.save_dir.path_join(CampaignView.AUTOSAVE), FileAccess.WRITE).store_string(
+			text.replace("\"hope\":0", "\"hope\":%d" % hope).replace("\"weak_since\":null",
+			"\"weak_since\":3").replace("\"fought_on\":false",
+			"\"fought_on\":%s" % ("true" if hope == 2 else "false")))
+	battle.hud.close_window()
+	campaign.resume()
+	await settle()
+
+
+func test_campaign_hopeless() -> void:
+	var campaign: CampaignView = await start_campaign()
+	pass_until_battle()
+	await lose_hope(campaign)
+	check(title() == "No way to win", "the player is told: " + title())
+	check("inevitable" in battle.hud._overlay_text.text, "in clear words")
+	press_overlay_button("Start over")
+	check(title() == "Start over?", "starting over asks first")
+	press_overlay_button("Back")
+	check(title() == "No way to win", "and can be called off")
+	press_overlay_button("Fight to the bitter end")
+	check(campaign.state.hope == "last_stand" and campaign.state.fought_on, "the player fights on")
+	check(title().begins_with("Battle:"), "and the battle still waits: " + title())
+	battle.hud.close_window()
+	campaign.panels.update()
+	check("Last stand" in campaign.panels._task.text, "the screen says so")
+	await lose_hope_again(campaign)
+
+
+## Starting over keeps the admiral, and nothing else.
+func lose_hope_again(campaign: CampaignView) -> void:
+	await start_campaign(true)
+	for day in 3:
+		campaign.advance_day()
+	await lose_hope(campaign)
+	press_overlay_button("Start over")
+	press_overlay_button("Start over")
+	await settle()
+	check(campaign.state.day == 0 and campaign.state.hope == "some", "it is the first day again")
+	check(campaign.state.admiral == "Quill" and campaign.state.relaxed, "with the same admiral")
+
+
+func test_campaign_go_back() -> void:
+	var campaign: CampaignView = await start_campaign()
+	pass_until_battle()
+	var days: Array = campaign.list_points().map(func(point: Array) -> int: return point[1])
+	check(days.size() == 2 and days[0] > 0 and days[1] == 0, "saved before a key battle: %s" % [days])
+	await lose_hope(campaign)
+	campaign._save_point()
+	check(campaign.list_points().size() == 2, "hopeless days are not worth going back to")
+	press_overlay_button("Go back")
+	press_overlay_button("Day %d" % days[0])
+	await settle()
+	check(campaign.state.day == days[0] and campaign.state.hope == "some", "there is hope again")
+	pass_until_battle()
+	check(not campaign.sim.get_battle().is_empty(), "and the campaign goes on")
+	await lose_hope(campaign)
+	press_overlay_button("Go back")
+	press_overlay_button("Day 0")
+	await settle()
+	check(campaign.state.day == 0 and campaign.list_points().size() == 1, "later days never happened")
+	# Another campaign has save points of its own.
+	await start_campaign()
+	check(campaign.list_points().size() == 1, "save points do not mix")
+
+
+func test_campaign_legend() -> void:
+	var campaign: CampaignView = await start_campaign()
+	var opinion: float = campaign.parties[8].opinion
+	check(not campaign.has_legend(), "nobody is a legend yet")
+	await lose_hope(campaign, 2)
+	campaign.state.outcome = "lost"
+	campaign._note_end()
+	check(campaign.has_legend(), "a last stand is remembered")
+	campaign._next_window()
+	check("last stand" in battle.hud._overlay_text.text, "the player hears of it")
+	press_overlay_button("New campaign")
+	var choice: OptionButton = battle.hud.window_content.find_children("*", "OptionButton", true, false)[-1]
+	check("last stand" in choice.get_item_text(0), "it is offered")
+	choice.select(1)
+	press_overlay_button("Begin")
+	await settle()
+	check(campaign.parties[8].opinion == opinion and campaign.has_legend(), "it can wait")
+	battle.hud.show_menu()
+	campaign.panels.show_creation()
+	press_overlay_button("Begin")
+	await settle()
+	check(campaign.parties[8].opinion > opinion, "it helps from the first day")
+	check(campaign.state.legend and not campaign.has_legend(), "but only once")
+
+
 func test_campaign_saves() -> void:
 	var campaign: CampaignView = await start_campaign()
 	for day in 5:
@@ -2029,7 +2125,8 @@ func test_campaign_text_fits() -> void:
 				campaign.panels._log_panel.get_global_rect()), "the fleets do not cover the news")
 		for open: Callable in [campaign.panels.show_ships, campaign.panels.show_powers,
 				campaign.panels.show_systems, campaign.panels.show_report, campaign.panels.show_help,
-				campaign.panels.show_party.bind(8), campaign.panels.show_creation]:
+				campaign.panels.show_party.bind(8), campaign.panels.show_creation,
+				campaign.panels.show_hopeless, campaign.panels.show_points, campaign.panels.show_loss]:
 			open.call()
 			await settle()
 			check(screen.encloses(battle.hud._overlay.get_global_rect()), "%s fits at %d%%"

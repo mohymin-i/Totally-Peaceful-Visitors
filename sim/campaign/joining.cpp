@@ -43,6 +43,24 @@ double Campaign::protection(SystemId system) const {
 
 // --- Joining ---
 
+void Campaign::hand_over(Fleet& fleet, PartyId to, bool willing) {
+  const PartyId before = fleet.owner;
+  const SystemId system = fleet.at;
+  fleet.owner = to;
+  state_.disappearances.push_back({fleet.id.number, before, system, state_.day});
+  for (CampaignShip& ship : fleet.ships) {
+    state_.disappearances.push_back({ship.number.number, before, system, state_.day});
+    ship.flagship = false;
+    if (willing) continue;
+    ship.taken_from = before;
+    std::erase_if(state_.lost_ships,
+                  [&](const LostShip& lost) { return lost.number == ship.number; });
+    state_.lost_ships.push_back(
+        {ship.number, ship.name, ship.ship_class, before, to, system, state_.day});
+    report(EventKind::kShipCaptured, system, to, before, ship.name);
+  }
+}
+
 void Campaign::join(SystemId system, PartyId to, Way way) {
   constexpr const char* kNames[] = {"revolt",   "treaty",     "conquest",
                                     "purchase", "referendum", "surrender"};
@@ -53,19 +71,7 @@ void Campaign::join(SystemId system, PartyId to, Way way) {
   for (Fleet& fleet : state_.fleets) {
     if (!(fleet.owner == before) || !fleet.in_port() || !(fleet.at == system)) continue;
     if (is_story_force(fleet.id)) continue;
-    fleet.owner = to;
-    state_.disappearances.push_back({fleet.id.number, before, system, state_.day});
-    for (CampaignShip& ship : fleet.ships) {
-      state_.disappearances.push_back({ship.number.number, before, system, state_.day});
-      ship.flagship = false;
-      if (willing) continue;
-      ship.taken_from = before;
-      std::erase_if(state_.lost_ships,
-                    [&](const LostShip& lost) { return lost.number == ship.number; });
-      state_.lost_ships.push_back(
-          {ship.number, ship.name, ship.ship_class, before, to, system, state_.day});
-      report(EventKind::kShipCaptured, system, to, before, ship.name);
-    }
+    hand_over(fleet, to, willing);
   }
   change_owner(system, to, kNames[static_cast<std::size_t>(way)]);
   if (way == Way::kConquest) {

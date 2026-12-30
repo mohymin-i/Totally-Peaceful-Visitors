@@ -79,6 +79,7 @@ void AutomaticAdmiral::go(const Report& fleet, SystemId to) {
 
 void AutomaticAdmiral::act() {
   campaign_.submit(kPlayer, campaign::SignPeace{});
+  campaign_.submit(kPlayer, campaign::FightOn{});
   deal_with_captors();
   if (strategy_.diplomacy && has_spare()) {
     deal_with_independents();

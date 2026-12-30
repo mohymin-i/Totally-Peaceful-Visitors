@@ -1006,8 +1006,24 @@ Goal: players should prefer to continue after a bad result, not reload.
 - **Partial success.** Leaving early still keeps whatever was already taken.
 - **Retreat is a real result.** Withdrawing in good order costs less than fighting to the end.
 - **No unwinnable campaigns.** A minimum income and a basic ship are always available.
-- **Two save modes.** Standard mode uses one continuous autosave. A relaxed mode allows free saving. Neither is treated as the lesser way to play.
+- **Two save modes.** Standard mode uses one continuous autosave, and only a hopeless campaign can go back to an earlier day. A relaxed mode allows free saving. Neither is treated as the lesser way to play.
 - Give each boarding action its own random stream, derived from the battle seed. Reloading and repeating the same choices then gives the same result, even if the timing of other events differs slightly.
+
+### When defeat is inevitable
+
+*Built.*
+
+**[Decided]**
+
+- A player with no chance left is told that defeat is inevitable. They choose to start over, to go back to a save point from before things were hopeless, or to fight to the bitter end.
+- Fighting to the bitter end is rewarded with a better starting reputation in the next campaign. The player can accept it or turn it off.
+
+**[Proposed]**
+
+- **When:** for 360 days in a row, the player's prospects are below half the strength of the next key battle's squadron. Prospects are their ships as they are, plus whatever their Materiel and a year of income could still buy at a shipyard.
+- **Save points** are made in both save modes: on the first day and before each key battle, unless things already look bad. Going back erases the days after it.
+- **The last stand:** the squadron of the key battle hunts the player, going by the latest news of them. It takes their last system too. Once they hold no system, losing to it is the end, because there is nowhere to retreat to. Beating it wins the key battle, and the war goes on.
+- **The reward:** every other party starts with an opinion 10 points higher. It is earned however the campaign ends, works once, does not add up, and can be kept for a later campaign.
 
 ### Campaign premise
 

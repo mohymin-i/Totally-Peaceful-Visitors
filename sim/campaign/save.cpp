@@ -62,6 +62,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(LocateBand, band)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(ScrapShip, ship)
 void to_json(nlohmann::json& json, const SignPeace&) { json = nlohmann::json::object(); }
 void from_json(const nlohmann::json&, SignPeace&) {}
+void to_json(nlohmann::json& json, const FightOn&) { json = nlohmann::json::object(); }
+void from_json(const nlohmann::json&, FightOn&) {}
 }  // namespace campaign
 }  // namespace sim
 
@@ -122,8 +124,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Disappearance, number, owner, at, day)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Encounter, attacker, defender)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Rumor, at, day, support, abandons, joins, certain)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Story, act, battle, attempt, phase, next_day, force,
-                                   force_attacks, at, day)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Admiral, name, pronouns, relaxed)
+                                   force_attacks, at, day, hope, weak_since, fought_on)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Admiral, name, pronouns, relaxed, legend, campaign)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Dispatch, fleet, to, day, ships)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(State, day, random, next_number, systems, parties, fleets,
                                    constructions, couriers, history, mail, acts, prisoners, offers,
@@ -135,7 +137,15 @@ namespace {
 using Json = nlohmann::json;
 
 // Raise this whenever the saved state changes shape.
-constexpr int kVersion = 5;
+constexpr int kVersion = 6;
+
+// Version 5 knew no last stands.
+void update_from_5(Json& json) {
+  json["version"] = kVersion;
+  json.at("state").at("story").update(
+      {{"hope", Hope::kSome}, {"weak_since", nullptr}, {"fought_on", false}});
+  json.at("state").at("admiral").update({{"legend", false}, {"campaign", 0}});
+}
 
 template <typename Items>
 std::vector<std::string> ids(const Items& items) {
@@ -168,7 +178,8 @@ std::string save(const Campaign& campaign) {
 
 Campaign load(Content content, const std::string& text) {
   try {
-    const Json json = Json::parse(text);
+    Json json = Json::parse(text);
+    if (json.at("version") == 5) update_from_5(json);
     if (json.at("version").get<int>() != kVersion) {
       throw std::runtime_error("it comes from another version of the game");
     }

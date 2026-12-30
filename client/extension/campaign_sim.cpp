@@ -45,8 +45,8 @@ String event_name(campaign::EventKind kind) {
       "offer_refused",   "revolt_began",    "revolt_crushed",     "vote_lost",
       "raided",          "allied",          "favor_asked",        "favor_done",
       "band_destroyed",  "act_began",       "key_battle_near",    "key_battle_won",
-      "key_battle_lost", "peace_offered",   "peace_signed"};
-  static_assert(kNames.size() == static_cast<std::size_t>(campaign::EventKind::kPeaceSigned) + 1);
+      "key_battle_lost", "peace_offered",   "peace_signed",       "hopeless"};
+  static_assert(kNames.size() == static_cast<std::size_t>(campaign::EventKind::kHopeless) + 1);
   return kNames[static_cast<std::size_t>(kind)];
 }
 
@@ -87,8 +87,9 @@ String CampaignSim::load(const String& data_dir, const String& saved) {
 
 String CampaignSim::save() const { return text(campaign::save(*campaign_)); }
 
-void CampaignSim::set_admiral(const String& name, const PackedStringArray& pronouns, bool relaxed) {
-  campaign::Admiral admiral{name.utf8().get_data(), {}, relaxed};
+void CampaignSim::set_admiral(const String& name, const PackedStringArray& pronouns, bool relaxed,
+                              bool legend, int64_t campaign) {
+  campaign::Admiral admiral{name.utf8().get_data(), {}, relaxed, legend, campaign};
   for (const String& word : pronouns) admiral.pronouns.emplace_back(word.utf8().get_data());
   campaign_->set_admiral(std::move(admiral));
 }
@@ -112,6 +113,12 @@ Dictionary CampaignSim::get_state() const {
   for (const std::string& word : state.admiral.pronouns) pronouns.push_back(text(word));
   result["pronouns"] = pronouns;
   result["relaxed"] = state.admiral.relaxed;
+  result["legend"] = state.admiral.legend;
+  result["campaign"] = state.admiral.campaign;
+  constexpr std::array kHope{"some", "none", "last_stand"};
+  result["hope"] = kHope[static_cast<std::size_t>(state.story.hope)];
+  result["weak_since"] = state.story.weak_since.value_or(-1);
+  result["fought_on"] = state.story.fought_on;
   Dictionary key_battle;
   if (campaign_->knows_key_battle()) {
     const campaign::KeyBattle& battle = *campaign_->key_battle();
@@ -567,12 +574,14 @@ String CampaignSim::buy_back_ship(int64_t ship) {
 
 String CampaignSim::sign_peace() { return submit(campaign::SignPeace{}); }
 
+String CampaignSim::fight_on() { return submit(campaign::FightOn{}); }
+
 void CampaignSim::_bind_methods() {
   using godot::ClassDB;
   ClassDB::bind_method(D_METHOD("start", "data_dir", "seed"), &CampaignSim::start);
   ClassDB::bind_method(D_METHOD("load", "data_dir", "text"), &CampaignSim::load);
   ClassDB::bind_method(D_METHOD("save"), &CampaignSim::save);
-  ClassDB::bind_method(D_METHOD("set_admiral", "name", "pronouns", "relaxed"),
+  ClassDB::bind_method(D_METHOD("set_admiral", "name", "pronouns", "relaxed", "legend", "campaign"),
                        &CampaignSim::set_admiral);
   ClassDB::bind_method(D_METHOD("step"), &CampaignSim::step);
   ClassDB::bind_method(D_METHOD("get_state"), &CampaignSim::get_state);
@@ -604,6 +613,7 @@ void CampaignSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("deal", "what", "party"), &CampaignSim::deal);
   ClassDB::bind_method(D_METHOD("buy_back_ship", "ship"), &CampaignSim::buy_back_ship);
   ClassDB::bind_method(D_METHOD("sign_peace"), &CampaignSim::sign_peace);
+  ClassDB::bind_method(D_METHOD("fight_on"), &CampaignSim::fight_on);
 }
 
 }  // namespace client
