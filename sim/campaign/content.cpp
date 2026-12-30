@@ -246,6 +246,7 @@ void read_rules(const Json& json, Content& content) {
                     days(powers, "reach_days"),
                     positive(powers, "own_worth"),
                     positive(powers, "defense_worth"),
+                    not_negative(powers, "player_worth"),
                     positive(powers, "distance_days"),
                     days(powers, "slack_days"),
                     days(powers, "regroup_days"),

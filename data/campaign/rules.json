@@ -2,7 +2,7 @@
   "days_per_month": 30,
   "travel": { "worst_weather": 1.25 },
   "economy": {
-    "minimum_materiel": 15,
+    "minimum_materiel": 18,
     "minimum_manpower": 1,
     "administration": 0.25,
     "settling_days": 180,
@@ -86,6 +86,7 @@
     "smallest_fleet": 300,
     "reach_days": 220,
     "own_worth": 2,
+    "player_worth": 0.5,
     "defense_worth": 3,
     "distance_days": 30,
     "slack_days": 60,

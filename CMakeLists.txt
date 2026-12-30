@@ -77,6 +77,10 @@ endif()
 add_executable(run_scenario tools/run_scenario.cpp)
 target_link_libraries(run_scenario PRIVATE sim project_warnings)
 
+find_package(Threads REQUIRED)
+add_executable(run_campaign tools/run_campaign.cpp tools/automatic_admiral.cpp)
+target_link_libraries(run_campaign PRIVATE campaign sim project_warnings Threads::Threads)
+
 include(CTest)
 if(BUILD_TESTING)
   FetchContent_Declare(
@@ -89,6 +93,7 @@ if(BUILD_TESTING)
   include(${catch2_SOURCE_DIR}/extras/Catch.cmake)
 
   add_executable(sim_tests
+    tests/balance_test.cpp
     tests/battle_test.cpp
     tests/boundary_test.cpp
     tests/campaign_test.cpp
@@ -105,7 +110,8 @@ if(BUILD_TESTING)
     tests/scenario_test.cpp
     tests/soak_test.cpp
     tests/story_test.cpp
-    tests/surrender_test.cpp)
+    tests/surrender_test.cpp
+    tools/automatic_admiral.cpp)
   target_link_libraries(sim_tests PRIVATE campaign sim project_warnings Catch2::Catch2WithMain)
   target_compile_definitions(sim_tests PRIVATE TPV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   catch_discover_tests(sim_tests)

@@ -1,6 +1,6 @@
 # The campaign on paper
 
-A test of the campaign's economy, worked out before any code was written. The design document asks for this in Milestone 2. The rules it led to are in `GAME_DESIGN.md`, section 7. Every number is a starting value.
+A test of the campaign's economy, worked out before any code was written. The design document asks for this in Milestone 2. The rules it led to are in `GAME_DESIGN.md`, section 7. Every number is a starting value. The last section has measurements of the finished campaign.
 
 **Result:** the rules can produce both outcomes the milestone needs. The player recovers from losing the flagship, and one costly victory leaves them worse off than before it.
 
@@ -23,7 +23,7 @@ Measured with the computer playing both sides at Normal, 30 battles each:
 |---|---|
 | Start | 100 Materiel, 20 Manpower, one system |
 | Income of an ordinary system, per month | 12 Materiel and 0.5 Manpower, from 6 months after it joins |
-| Lowest income, per month | 15 Materiel and 1 Manpower, before upkeep |
+| Lowest income, per month | 15 Materiel and 1 Manpower, before upkeep. Now 18 Materiel |
 | Administration, per month | n × (n - 1) / 4 Materiel for n systems |
 | Upkeep, per month | Heavy cruiser 6, light frigate 2.5 |
 | Value | Heavy cruiser 365, light frigate 146, from the points rules |
@@ -70,4 +70,29 @@ A battle every two months, gaining one system for each clean win, or for every s
 | Clean wins piled up 2,955 Materiel with nothing to spend it on | Administration costs, a delay before new systems pay, and garrisons that need ships |
 | Manpower never ran short | Half the income, and twice the crew needed after a ship is disabled |
 
-After ruinous wins, Manpower is what runs out while Materiel piles up. Prisoners, ransom and the richer Yellow systems are not included here, so this must be measured again once they exist.
+After ruinous wins, Manpower is what runs out while Materiel piles up. Prisoners, ransom and the richer Yellow systems are not included here, so this had to be measured again.
+
+## Measured with the finished campaign
+
+`run_campaign` plays whole campaigns with an automatic admiral, who knows only what the player would know. Each strategy played the same 40 campaigns, of up to 30 years, before and after the changes below. These were not the campaigns used to choose the values.
+
+| Strategy | What it does | Peace, before | Peace, now | Lost, before | Lost, now | Years to the peace, now |
+|---|---|---:|---:|---:|---:|---:|
+| `careful` | Attacks with 1.2 times the enemy's strength, and repairs everything first | 35 | 35 | 1 | 0 | 13.9 |
+| `bold` | Attacks with 0.8 times, and repairs only bad damage | 29 | 35 | 2 | 1 | 11.6 |
+| `loner` | As careful, but never deals with independents or colonies | 19 | 23 | 0 | 2 | 20.2 |
+| `reckless` | Always attacks, and never repairs | 0 | 0 | 0 | 2 | |
+
+The years are the median. Every other campaign was still undecided after 30 years.
+
+- **Most of what looked like bad balance was a bad player.** An earlier automatic player rarely got past the second act. It overspent, forgot to scrap ships it could not pay for, and never went back for a lost shipyard.
+- **Recovery works.** 27 of the 60 campaigns that lost a flagship were `careful`, `bold` or `loner`, and 13 of those won another key battle afterward.
+- **Losing is possible, but rare.** Most players who do badly end up stuck, not beaten.
+
+| Fault found | Change |
+|---|---|
+| Three ships cost as much as one system pays, so the second act often began with years of waiting | The minimum income is 18 Materiel, not 15. At 22, all 32 careful and bold test campaigns reached the peace, almost without a setback |
+| Nobody attacked a worn-out player during the acts against the Purples and the Yellows, so ruinous victories had no price | A faction at war also takes systems of the player that it has no claim to |
+| An order that reached a fleet after its capture crashed the game | Such an order now fails |
+
+**Still open:** the second act remains the hardest, Manpower stops mattering later on, and a campaign takes 12 to 20 years on the map.

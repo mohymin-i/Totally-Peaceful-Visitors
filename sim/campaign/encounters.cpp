@@ -216,7 +216,7 @@ void Campaign::after_victory(PartyId winner, PartyId loser, SystemId at, double 
   std::vector<SystemId> nearby;
   for (std::size_t i = 0; i < state_.systems.size(); ++i) {
     // Another faction only accepts what it wants.
-    if (!(winner == kPlayer) && !wants(winner, {i})) continue;
+    if (!(winner == kPlayer) && desire(winner, {i}, loser) <= 0.0) continue;
     if (state_.systems[i].owner == loser && !(state_.parties[loser.index].seat == SystemId{i})) {
       nearby.push_back({i});
     }

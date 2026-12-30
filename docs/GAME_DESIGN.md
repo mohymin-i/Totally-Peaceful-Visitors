@@ -985,6 +985,7 @@ Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
 - **Captains** decide by what they see: attack what they can beat, repair, or take an undefended system that their faction wants.
 - The Greens want three Purple systems, and the Purples two Green ones. The Yellows only defend what is theirs. All three attack pirate bands they meet.
 - Damage to ships can be seen, and that news travels too. This is how an enemy learns that a costly victory has left the player weak.
+- A faction at war with the player also takes systems of the player that it has no claim to, if they look weak enough. Ships that can still sail escape, but ships in dock are lost with the system.
 - A faction needs nine months before it tries to retake a system, or strikes at the player after an act begins.
 - Factions build ships up to a limit set by their income or by the player's known strength. Materiel they cannot store leaves the arm.
 
@@ -993,7 +994,7 @@ Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
 - Larger fleets cost more to maintain.
 - Enemies respond to the player's strength once news of it reaches them.
 - Enemies strike back after a costly victory, while the player's ships are still in repair. Without this, waiting would undo any loss.
-- A minimum income makes recovery from defeat possible.
+- A minimum income of 18 Materiel a month makes recovery from defeat possible. It is a little more than three ships cost, so that a player with one system does not stand still.
 - A ship can be broken up for a fifth of its value, so that upkeep never becomes a trap.
 
 ### Making losses worth accepting [Proposed]
@@ -1136,7 +1137,7 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 ### Milestone 2: Campaign
 The star map, the first three factions and their opinions, independent worlds, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code. **Status:** the paper test is done, in `CAMPAIGN_PAPER.md`.
 
-The whole story in section 7 is playable, with plain text and placeholder art. **So far:** the campaign can be played from the main menu, from the first battle to the peace. Balancing is next: automatic players rarely get past the second act.
+The whole story in section 7 is playable, with plain text and placeholder art. **So far:** the campaign can be played from the main menu, from the first battle to the peace. Automatic players have balanced it, with the results in `CAMPAIGN_PAPER.md`. No person has played a whole campaign yet, so all balance stays provisional.
 
 **Done when:** a player can recover from a defeat and can lose through costly victories.
 

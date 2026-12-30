@@ -30,10 +30,13 @@ bool Campaign::hostile(PartyId power, PartyId other) const {
   return std::ranges::find(enemies, other) != enemies.end();
 }
 
-bool Campaign::wants(PartyId power, SystemId system) const {
+double Campaign::desire(PartyId power, SystemId system, PartyId owner) const {
+  const PowerRules& rules = content_.powers;
+  if (content_.systems[system.index].owner == power) return rules.own_worth;
   const std::vector<SystemId>& aims = content_.parties[power.index].aims;
-  return content_.systems[system.index].owner == power ||
-         std::ranges::find(aims, system) != aims.end();
+  if (std::ranges::find(aims, system) != aims.end()) return 1.0;
+  // In a war with the player, whatever is theirs is worth taking.
+  return owner == kPlayer ? rules.player_worth : 0.0;
 }
 
 std::optional<FleetId> Campaign::enemy_in_sight(PartyId power, SystemId at) const {
@@ -101,7 +104,7 @@ void Campaign::lead_fleet(PartyId power, FleetId id) {
     }
     return;
   }
-  if (hostile(power, owner) && wants(power, at)) execute(power, ConquerSystem{id});
+  if (hostile(power, owner) && desire(power, at, owner) > 0.0) execute(power, ConquerSystem{id});
 }
 
 void Campaign::plan_war(PartyId power) {
@@ -162,12 +165,12 @@ void Campaign::plan_war(PartyId power) {
       double worth = 0.0;
       if (owner == power && guards > 0.0) {
         worth = rules.defense_worth;
-      } else if (hostile(power, owner) && wants(power, place)) {
+      } else if (hostile(power, owner) && desire(power, place, owner) > 0.0) {
         // The day is part of the news that it changed hands, so nothing is given away here.
         const SystemState& system = state_.systems[i];
         const bool fresh = system.owner == owner && known(power, place).day >= system.joined_day &&
                            state_.day < system.joined_day + rules.regroup_days;
-        if (!fresh) worth = content_.systems[i].owner == power ? rules.own_worth : 1.0;
+        if (!fresh) worth = desire(power, place, owner);
       }
       const bool against_player = owner == kPlayer || (owner == power && only_player);
       if (against_player && state_.day < state.strikes_from_day) continue;

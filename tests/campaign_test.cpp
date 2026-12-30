@@ -254,7 +254,7 @@ TEST_CASE("income, administration and upkeep add up") {
 TEST_CASE("nobody earns less than the minimum") {
   const auto game = start();
   REQUIRE(count_systems(game, kPlayer) == 0);
-  CHECK(game.monthly_materiel(kPlayer) == Approx(15.0 - 8.5));
+  CHECK(game.monthly_materiel(kPlayer) == Approx(content().economy.minimum_materiel - 8.5));
   CHECK(game.monthly_manpower(kPlayer) == Approx(1.0));
 }
 

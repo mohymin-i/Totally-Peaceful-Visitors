@@ -238,6 +238,8 @@ struct PowerRules {
   // How much more a system counts if it was theirs, or if it is theirs and in danger.
   double own_worth = 1.0;
   double defense_worth = 1.0;
+  // The same for a system of the player that it has no other claim to.
+  double player_worth = 0.0;
   // The larger this is, the less distance matters.
   double distance_days = 0.0;
   int slack_days = 0;  // How much longer than planned a mission may take.

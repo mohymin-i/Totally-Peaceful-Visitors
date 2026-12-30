@@ -217,7 +217,8 @@ class Campaign {
   void plan_war(PartyId power);
   void plan_ships(PartyId power, double strength);
   bool hostile(PartyId power, PartyId other) const;
-  bool wants(PartyId power, SystemId system) const;
+  // How much a power wants a system that somebody else holds. Zero if it does not.
+  double desire(PartyId power, SystemId system, PartyId owner) const;
   // A fleet that this power may attack here, the strongest first.
   std::optional<FleetId> enemy_in_sight(PartyId power, SystemId at) const;
   std::string unused_name(PartyId party) const;

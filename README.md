@@ -4,7 +4,7 @@
 
 A single-player-first sci-fi war game about fleet battles among the failed descendants of a better age. Boarding actions are a smaller game inside those battles.
 
-**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, can be played but is not balanced yet.
+**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, can be played from start to end. Only automatic players have balanced it so far.
 
 ## Build and test
 
@@ -67,6 +67,14 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 
 People will do better or worse than the AI, so treat these as a comparison between levels.
 
+Play whole campaigns with an automatic admiral, by strategy, first seed, number of campaigns and years:
+
+```sh
+./build/run_campaign data careful 1 20 30
+```
+
+The strategies are `careful`, `bold`, `loner`, `reckless` and `all`. The summary shows how many reached the peace, where the others got stuck, and how long each key battle took. With a single campaign, it lists what happened instead. To compare tuning values, copy `data/`, change the copy and pass its path.
+
 ## Play
 
 You need Godot 4.5 or newer. Build the extension that connects it to the simulation, import the project once, then start it:
@@ -83,7 +91,7 @@ The first import can crash on exit because of [a Godot bug](https://github.com/g
 The game opens on a menu:
 
 - **Tutorial** teaches the game in 16 short lessons, in a real battle against a practice station. Lessons wait for the player and can be skipped.
-- **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. It is not balanced yet, and probably too hard.
+- **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. Nobody has played it to the end by hand yet, so expect rough edges.
 - **Challenges** are separate battles with no story, at any of five difficulties.
 - **Settings** covers text size, contrast, motion and controls.
 
@@ -115,7 +123,7 @@ The whole game can be played by keyboard alone, or with a single mouse button th
 | `sim/` | Simulation libraries for battles and the campaign, with no graphics or engine code |
 | `data/` | Tuning values and scenarios |
 | `client/` | Godot project, and the C++ extension that connects it to the simulation |
-| `tools/` | Command-line programs, such as the scenario runner |
+| `tools/` | Command-line programs: the scenario runner, and the campaign runner with its automatic admiral |
 | `tests/` | Automated tests |
 | `CLAUDE.md` | Working rules for Claude Code |
 
