@@ -1,7 +1,7 @@
 {
   "title": "A Sternly Worded Letter",
   "goal": "Hurt a stronger fleet, then get out.",
-  "menu_order": 5,
+  "menu_order": 6,
   "briefing": "A stronger enemy squadron needs discouraging. Cost it 20% of its points, then get out. You are not expected to beat it.",
   "duration_seconds": 1800,
   "start_scatter": 4,

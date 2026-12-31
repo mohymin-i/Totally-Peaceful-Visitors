@@ -464,7 +464,7 @@ func test_invalid_ships() -> void:
 
 func test_every_battle() -> void:
 	var battles := battle.list_battles()
-	check(battles.size() == 5, "every battle with an objective is offered")
+	check(battles.size() == 6, "every battle with an objective is offered")
 	var types: Array[String] = []
 	for entry: Array in battles:
 		battle.new_battle(5)
@@ -478,8 +478,8 @@ func test_every_battle() -> void:
 		check(battle.hud._objective.text != "" and "null" not in battle.hud._objective.text,
 				"the objective of %s is shown" % entry[1])
 		battle.hud.show_result()
-	types.sort()
-	check(types == ["defeat", "destroy", "protect", "take", "wound"], "every type has a battle")
+	for type: String in ["defeat", "destroy", "protect", "take", "wound"]:
+		check(type in types, "%s has a battle" % type)
 	battle.scenario = "supply_station"
 
 
@@ -1045,7 +1045,7 @@ func test_challenge_list() -> void:
 	var settings := battle.settings
 	settings.best_scores.clear()
 	var battles := battle.list_battles()
-	check(battles[0][0] == "supply_station", "the first mission comes first")
+	check(battles[0][0] == "lunch_break", "the easiest battle comes first")
 	for entry: Array in battles:
 		check(entry[2] != "" and battle.best_result(entry[0]) == "", "%s has a goal" % entry[1])
 	settings.record_score("demolition", "easy", -20.0)

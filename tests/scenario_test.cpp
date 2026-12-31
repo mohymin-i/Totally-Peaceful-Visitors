@@ -213,7 +213,7 @@ std::string with(std::string text, const std::string& from, const std::string& t
 }  // namespace
 
 TEST_CASE("every challenge is also a valid level") {
-  for (const std::string name : {"supply_station", "demolition", "house_guests",
+  for (const std::string name : {"lunch_break", "supply_station", "demolition", "house_guests",
                                  "scheduling_conflict", "stern_letter"}) {
     INFO(name);
     const sim::Scenario level = sim::read_level(TPV_DATA_DIR, scenario_text(name));

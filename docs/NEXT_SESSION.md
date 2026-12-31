@@ -10,24 +10,13 @@ These questions are open. Ask the designer before building any of them.
 
 Worn ships that kept their bow to the enemy while pulling back won about 93% of even fights, against about 63% without. Only Almost impossible does this now.
 
-## 2. Should the first mission be an even fight?
-
-**Suggestion:** no change until playtesting. If it is too easy, add a second enemy frigate from the start in `data/scenarios/supply_station.json`, at the end of the list, because tests refer to ships by position.
-
-| Tactic in the first mission, computer playing both sides | Player wins, of 100 battles |
-|---|---|
-| Lure the guards out and rotate worn ships | 85 |
-| The same, without rotating | 52 |
-| Rush the station | 12 |
-| Fight under the station's guns | 9 |
-
-## 3. Should the enemy surround the player on purpose?
+## 2. Should the enemy surround the player on purpose?
 
 **Suggestion:** at Hard and above, after playtesting. Crossfire already weakens the player's ships, but the enemy only causes it by accident.
 
 For the player, surrounding pays most when outgunned: in `stern_letter` the automatic player wins about 65 of 100 with it, against about 35 head-on. In `scheduling_conflict`, where the player has more ships, it makes no reliable difference.
 
-## 4. Is survival paced right?
+## 3. Is survival paced right?
 
 **Suggestion:** decide after playing a run. All of this is in `data/survival.json`.
 
@@ -36,7 +25,7 @@ For the player, surrounding pays most when outgunned: in `stern_letter` the auto
 - Does choosing between two parties feel like a real choice, or is one of them usually the obvious one?
 - Is it worth boarding ships for prizes? Automatic players seize only about one per run.
 
-## 5. Is the endless wave hard enough, and fair?
+## 4. Is the endless wave hard enough, and fair?
 
 **Suggestion:** decide after two or three visits on Normal. All of this is in the `endless` part of `data/survival.json`.
 
@@ -45,7 +34,7 @@ For the player, surrounding pays most when outgunned: in `stern_letter` the auto
 - Should the levels differ more? The automatic player lasts 12 minutes on Easy and 10 on Almost impossible.
 - Can you still follow the map with ten or more visitors on it?
 
-## 6. Is the level creator easy to understand?
+## 5. Is the level creator easy to understand?
 
 **Suggestion:** decide after making one level from nothing and one from a copy.
 

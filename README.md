@@ -25,6 +25,7 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | `carry_over`, `campaign`, `joining`, `news`, `story` | Ships that go from battle to battle, and everything between battles |
 | `survival` | Waves of visitors, the lulls between them, saved runs, and the endless wave |
 | `regression` | Bugs that were fixed and must not return |
+| `newcomer` | Someone who has never played, and sends every ship at the target |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
 
@@ -60,13 +61,14 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 
 | Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
 |---|---|---|---|---|---|
+| `lunch_break` | 100 | 100 | 100 | 100 | 100 |
 | `supply_station` | 100 | 94 | 88 | 57 | 0 |
 | `demolition` | 97 | 83 | 31 | 27 | 0 |
 | `house_guests` | 93 | 90 | 94 | 55 | 12 |
 | `scheduling_conflict` | 99 | 100 | 87 | 59 | 5 |
 | `stern_letter` | 77 | 71 | 40 | 14 | 8 |
 
-People will do better or worse than the AI, so treat these as a comparison between levels.
+`lunch_break` comes first and is easy on purpose. People will do better or worse than the AI, so treat the numbers as a comparison between levels.
 
 Play whole campaigns with an automatic admiral, by strategy, first seed, number of campaigns and years:
 

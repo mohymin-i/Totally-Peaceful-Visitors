@@ -1,7 +1,7 @@
 {
   "title": "A Courtesy Call",
   "goal": "Take a supply station and hold it.",
-  "menu_order": 1,
+  "menu_order": 2,
   "briefing": "An enemy squadron guards a supply station in orbit. Disable or seize the station, keep a ship near it for a minute with no enemy close by, and get at least one ship home. Their reinforcements arrive after 15 minutes.",
   "duration_seconds": 1800,
   "start_scatter": 4,

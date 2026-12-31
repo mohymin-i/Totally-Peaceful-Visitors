@@ -114,6 +114,7 @@ if(BUILD_TESTING)
     tests/core_test.cpp
     tests/fighter_test.cpp
     tests/joining_test.cpp
+    tests/newcomer_test.cpp
     tests/news_test.cpp
     tests/objective_test.cpp
     tests/orbit_test.cpp

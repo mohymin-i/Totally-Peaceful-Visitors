@@ -38,6 +38,7 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 - **Campaign:** the story mode.
 - **Survival:** visitors against one station, either wave after wave or in one wave that never ends. Added at the designer's request on 2026-12-30.
 - **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. **[Proposed]**
+  - The first one can be won by the obvious plan of sending everyone at the target, because that is what newcomers do. **[Decided]** on 2026-12-31. A careful player still does better: the obvious plan usually costs a ship, and good play costs none.
 - **Level creator:** players make battles of their own and play them. Added at the designer's request on 2026-12-30.
 - **Settings:** the same settings as during a battle.
 
@@ -1206,7 +1207,7 @@ Build system, tests, fixed-step loop, command handling, seeded randomness and da
 ### Milestone 1: One fleet battle
 Two or three ships per side, two ship classes, momentum, facing, power, shields, fighter swarms, one planet with distant moons and orbital movement, and basic enemy AI. Include a clear objective and a way to leave. Boarding is a placeholder: send a party, wait, and get a result based on odds. Use placeholder art.
 
-**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Take the station, hold it, then leave with at least one ship. Four more battles cover the other objective types. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 5.
+**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Take the station, hold it, then leave with at least one ship. Enemy reinforcements arrive after 15 minutes. Four more battles cover the other objective types, and an easier version of this one comes first in the list, with a single frigate on guard and a cruiser that returns after 12 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 5.
 
 **The battle ends** when every player ship has left, been disabled or been destroyed. The battle score decides the result, so leaving without meeting the objective is not automatically a defeat.
 

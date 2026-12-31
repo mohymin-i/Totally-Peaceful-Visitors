@@ -8,9 +8,8 @@ Suggestions waiting for review. Nothing here is approved or scheduled, and `GAME
 
 The designer played on 2026-12-30 and found the game not very intuitive. These come from a review of the rules, the lessons and the first battle on that day, most useful first.
 
-A newcomer's plan is to select everyone and attack the target. In `supply_station` that won 0 of 60 battles on Easy and on Normal, and lost every ship within 6 to 8 minutes. The automatic commander won 100% and 86% of the same battles.
+A newcomer's plan is to select everyone and attack the target. In `supply_station` that won 0 of 60 battles on Easy and on Normal, and lost every ship within 6 to 8 minutes. The automatic commander won 100% and 86% of the same battles. Since 2026-12-31, `lunch_break` comes first, and the same plan wins it almost every time.
 
-- **A first battle that the obvious plan can win.** Fewer guards, or guards that arrive later. Luring and taking turns can come in the second battle.
 - **Say why a battle was lost.** For example: "Kind Regards fought on for 1:20 without shields." Warn during the battle too, with a button that pulls the ship back.
 - **Stances that count during an attack.** "Cautious" does nothing once a ship has an order, so a cautious ship told to attack fights until it is lost.
 - **One order to take a ship.** Today the player must stop attacking, close in, wait, and then send a party. "Board" could do all of it, and wait for the right moment.
