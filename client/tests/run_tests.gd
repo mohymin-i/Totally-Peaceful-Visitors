@@ -2349,8 +2349,11 @@ func test_survival_wave() -> void:
 	battle.hud._lesson_button.pressed.emit()
 	await settle()
 	check(title() == "Wave 1 survived", "the wave is over: " + title())
-	check("sold for scrap" in battle.hud._overlay_text.text and "Materiel: 4" in battle.hud._overlay_text.text,
-			"the result says what came of it")
+	# How much depends on who came, which is a matter of chance.
+	var pay := RegEx.create_from_string("Materiel: [1-9]\\d* for your trouble, and [1-9]\\d* from wrecks")
+	check("sold for scrap" in battle.hud._overlay_text.text
+			and pay.search(battle.hud._overlay_text.text) != null,
+			"the result says what came of it: " + battle.hud._overlay_text.text.replace("\n", " / "))
 	check(battle.settings.best_score("survival", "normal") == 1.0, "the record is kept")
 	press_overlay_button("Continue")
 	await settle()
