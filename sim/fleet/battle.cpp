@@ -144,6 +144,14 @@ CommandResult Battle::apply(const ClearOrder& command) {
   return result;
 }
 
+CommandResult Battle::apply(const PullBack& command) {
+  const CommandResult result = check_maneuver(command.ship);
+  if (result != CommandResult::kAccepted) return result;
+  ships_[command.ship.index].order = RetreatOrder{};
+  ships_[command.ship.index].ordered_heading.reset();
+  return result;
+}
+
 CommandResult Battle::apply(const CrashIntoPlanet& command) {
   const CommandResult result = check_maneuver(command.ship);
   if (result != CommandResult::kAccepted) return result;
@@ -296,7 +304,7 @@ void Battle::move_ships() {
       ship.status = ShipStatus::kDestroyed;
       calm(ship);
       events_.push_back({EventKind::kDestroyed, id_of(ship), id_of(ship)});
-      if (is_news) spread_news(ship);
+      if (is_news) mark_lost(ship);
     } else if (ship.active() && boundary_share(bodies_, ship.motion.position) > 1.0) {
       ship.status = ShipStatus::kDeparted;
       calm(ship);
@@ -354,6 +362,8 @@ Vec2 Battle::engine_acceleration(Ship& ship) const {
     wanted = hold_range_from(ship, ships_[range->target.index], range->range);
   } else if (const auto* orbit = std::get_if<OrbitOrder>(&ship.order)) {
     wanted = fly_orbit(flyer_of(ship), *orbit, bodies_[orbit->body], rules_.flight);
+  } else if (std::holds_alternative<RetreatOrder>(ship.order)) {
+    wanted = fly_to_safety(ship);
   } else {
     if (range != nullptr) {  // The target is gone, so the order is over.
       ship.order = std::monostate{};
@@ -385,10 +395,42 @@ Vec2 Battle::fly_by_stance(Ship& ship) const {
       }
     }
   }
+  return stay(ship);
+}
+
+Vec2 Battle::stay(const Ship& ship) const {
   return fly_to(flyer_of(ship),
                 pull_inside(bodies_, safe_goal(ship.hold_position, bodies_, rules_.flight),
                             rules_.flight.boundary_margin),
                 {}, true, bodies_, rules_.flight);
+}
+
+Vec2 Battle::fly_to_safety(Ship& ship) const {
+  const auto goal = way_out(ship);
+  if (!goal) return stay(ship);
+  ship.hold_position = ship.motion.position;
+  // Without braking, because being slow in reach of the enemy is what the ship must avoid.
+  return fly_to(flyer_of(ship),
+                pull_inside(bodies_, safe_goal(*goal, bodies_, rules_.flight),
+                            rules_.flight.boundary_margin),
+                {}, false, bodies_, rules_.flight);
+}
+
+std::optional<Vec2> Battle::way_out(const Ship& ship) const {
+  // Away from everyone at once. Only avoiding the nearest could lead from one enemy to another.
+  Vec2 push;
+  double deepest = 0.0;
+  for (const Ship& enemy : ships_) {
+    if (!enemy.active() || enemy.side == ship.side) continue;
+    const Vec2 apart = ship.motion.position - enemy.motion.position;
+    const double depth =
+        enemy.ship_class.longest_range() * rules_.retreat.safe_reach_share - length(apart);
+    if (depth <= 0.0) continue;
+    push = push + direction(apart) * depth;
+    deepest = std::max(deepest, depth);
+  }
+  if (deepest <= 0.0) return std::nullopt;
+  return ship.motion.position + direction(push) * deepest;
 }
 
 Vec2 Battle::hold_range_from(const Ship& ship, const Ship& target, double range) const {
@@ -485,6 +527,17 @@ void Battle::update_power() {
     if (ship.shields_down && ship.power_fraction() >= rules_.power.shield_restart_power) {
       ship.shields_down = false;
       events_.push_back({EventKind::kShieldsRestored, id_of(ship), id_of(ship)});
+    }
+    if (!ship.shields_down) {
+      ship.exposed_seconds = 0.0;
+    } else if (ship.under_fire) {
+      ship.exposed_seconds += rules_.tick_seconds;
+    }
+    if (std::holds_alternative<RetreatOrder>(ship.order) && !ship.under_fire &&
+        ship.power_fraction() >= rules_.retreat.rested_power && !way_out(ship)) {
+      ship.order = std::monostate{};
+      ship.hold_position = ship.motion.position;
+      events_.push_back({EventKind::kRested, id_of(ship), id_of(ship)});
     }
   }
 }
@@ -603,7 +656,7 @@ void Battle::disable(Ship& ship) {
   // Destroying a helpless ship wastes a prize, so crews stop unless ordered to finish it.
   release_target(id_of(ship));
   events_.push_back({EventKind::kDisabled, id_of(ship), id_of(ship)});
-  if (!ship.air_lost) spread_news(ship);
+  if (!ship.air_lost) mark_lost(ship);
 }
 
 void Battle::release_target(ShipId id) {
@@ -785,6 +838,8 @@ std::uint64_t Battle::state_hash() const {
     add_number(ship.power);
     add(ship.shields_down ? 1 : 0);
     add_number(ship.quiet_seconds);
+    add_number(ship.exposed_seconds);
+    add(ship.loss ? 1 : 0);
     for (const Attack& attack : ship.attacks) {
       add(attack.from.index);
       add_number(attack.bearing);

@@ -108,6 +108,12 @@ double repair_rate(const Ship& ship, const Rules& rules) {
          rules.condition.repair_seconds;
 }
 
+bool needs_rest(const Ship& ship, const RetreatRules& rules) {
+  return ship.active() && ship.under_fire &&
+         (ship.shields_down || ship.power_fraction() < rules.warning_power ||
+          ship.unrest == Unrest::kWavering);
+}
+
 std::optional<Gauge> pick_machine(const Ship& ship, double roll) {
   std::vector<Gauge> machines;
   for (const Gauge gauge : kMachinery) {

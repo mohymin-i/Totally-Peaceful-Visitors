@@ -50,15 +50,26 @@ struct OrbitOrder {
 struct CrashOrder {
   std::size_t body = 0;
 };
+struct RetreatOrder {};
 
 // No order means the ship acts on its stance.
-using Order = std::variant<std::monostate, CourseOrder, RangeOrder, OrbitOrder, CrashOrder>;
+using Order = std::variant<std::monostate, CourseOrder, RangeOrder, OrbitOrder, CrashOrder,
+                           RetreatOrder>;
 
 // The latest shots from one enemy ship.
 struct Attack {
   ShipId from;
   double bearing = 0.0;  // From the target toward the shooter.
   double seconds_ago = 0.0;
+};
+
+// How a ship was put out of the fight, so that its commander can learn from it.
+struct Loss {
+  double at_seconds = 0.0;
+  // For how long it had been fighting on without shields.
+  double exposed_seconds = 0.0;
+  // How many enemy ships were shooting at it.
+  int attackers = 0;
 };
 
 // What a ship keeps between battles. Its power is always restored by then.
@@ -131,6 +142,10 @@ struct Ship {
   // Who fired guns at the ship lately, and whether that puts it in crossfire.
   std::vector<Attack> attacks;
   bool in_crossfire = false;
+  // For how long it has been under fire since its shields collapsed.
+  double exposed_seconds = 0.0;
+  // Set once, when the ship is out of the fight.
+  std::optional<Loss> loss;
 
   bool active() const { return status == ShipStatus::kActive; }
   // Whether someone aboard can steer: its own crew or a prize crew, with engines that work.

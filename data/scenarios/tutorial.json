@@ -36,7 +36,7 @@
     { "title": "Attack", "done": "worn",
       "text": "Keep both ships selected. {map_order} on the station attacks it. Or press {next_target} to pick it and {engage} to attack. Your ships close in, hold their range and fire. Shields and railguns drain the same power, so watch the Power bars. This lesson ends when one falls below 85%." },
     { "title": "Rest", "done": "resting",
-      "text": "Shields hold until power runs out, then collapse. Power returns quickly once nobody has shot at a ship for {rest_delay} seconds. Move both ships away from the station until neither card says \"under fire\". Repairs go faster then too. In real battles, take turns: one ship rests while another fights." },
+      "text": "Shields hold until power runs out, then collapse. Power returns quickly once nobody has shot at a ship for {rest_delay} seconds. With both ships selected, press {pull_back} or Pull back. They leave the station's reach and rest there. A warning offers the same when a ship is in trouble. Repairs go faster at rest too. In real battles, take turns: one ship rests while another fights." },
     { "title": "Send fighters", "done": "fighters",
       "text": "Pick the station with {next_target}, or click it. Then press {launch}, or the Launch button at the bottom. Fighters do steady damage, but they also protect the ship they come from, so sending them away leaves it weaker. {recall} brings them back." },
     { "title": "Disable the station", "done": "taken",

@@ -39,7 +39,9 @@ func _initialize() -> void:
 	var tests: Array[Callable] = [test_briefing_and_pause, test_selection, test_drawn_course,
 			test_strokes_begin_at_the_ship, test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
 			test_ship_settings, test_boarding, test_crash_needs_confirmation, test_predictions,
-			test_leave_and_result, test_costly_result, test_replay_repeats_exactly, test_invalid_ships,
+			test_leave_and_result, test_costly_result, test_pull_back, test_warnings, test_warnings_fit,
+			test_losses_are_explained, test_lost_battle_teaches, test_replay_repeats_exactly,
+			test_invalid_ships,
 			test_missing_data, test_every_battle, test_hold_progress,
 			test_colors_are_distinct, test_contrast, test_text_sizes_fit, test_bindings_are_complete,
 			test_rebinding, test_settings_survive, test_damaged_settings, test_playing_by_keyboard,
@@ -86,6 +88,7 @@ func _initialize() -> void:
 		battle.creator.close()
 		remove_saves()
 		start_battle()
+		await settle()  # The test before may have left large text, whose panels cover more of the map.
 		await test.call()
 		print("  %d ms" % (Time.get_ticks_msec() - started))
 	remove_files()
@@ -436,6 +439,138 @@ func test_costly_result() -> void:
 	check("in crossfire" in battle.hud._target_info.text
 			and "IN CROSSFIRE" in battle.hud._cards[CRUISER].status.text, "crossfire is shown")
 	check("engines out" in battle.hud._target_info.text, "the target panel shows failed engines")
+
+
+func shown_warnings() -> Array:
+	return battle.hud._warnings.get_children().filter(
+			func(panel: Control) -> bool: return panel.visible and panel.modulate.a > 0.0)
+
+
+func test_pull_back() -> void:
+	battle.select([CRUISER, FRIGATE])
+	press_button("Pull back")
+	check(battle.ships[CRUISER].order == "retreat" and battle.ships[FRIGATE].order == "retreat",
+			"every selected ship pulls back")
+	battle.hud.refresh()
+	check("Pulling back to rest" in battle.hud._cards[CRUISER].status.text, "the card says so")
+	run_battle(2)
+	check(battle.ships[CRUISER].order == "none", "nobody is near, so it rests at once")
+	check("Kind Regards has rested and can fight again" in messages(), "and says so")
+	battle.select([FRIGATE])
+	press_key(KEY_BACKSPACE)
+	check(battle.ships[FRIGATE].order == "retreat" and battle.ships[CRUISER].order == "none",
+			"it has a key of its own")
+
+
+func test_warnings() -> void:
+	battle.hud.refresh()
+	check(shown_warnings().is_empty(), "nothing to warn about at first")
+	battle.select_all()
+	battle.engage(STATION)
+	for i in 900:
+		run_battle(1)
+		battle.hud.refresh()
+		if not shown_warnings().is_empty():
+			break
+	check(shown_warnings().size() >= 1, "a ship in trouble has a warning")
+	var ship: int = battle.hud._warned[0].ship
+	var panel: Control = battle.hud._warnings.get_child(0)
+	check(battle.ships[ship].name in panel.get_meta("label").text
+			and "under fire" in panel.get_meta("label").text, "it names the ship and the reason")
+	check(battle.ships[ship].name in panel.get_meta("button").accessibility_name,
+			"and its button says whom it pulls back")
+	battle.select([])
+	panel.get_meta("button").pressed.emit()
+	battle.hud.refresh()
+	check(battle.ships[ship].order == "retreat", "the button pulls it back, whatever is selected")
+	check(not battle.hud._warned.any(func(warning: Dictionary) -> bool:
+		return warning.get("ship", -1) == ship), "which ends the warning")
+
+	# Made up, to see what happens to several at once.
+	start_battle()
+	for index: int in [CRUISER, FRIGATE]:
+		battle.ships[index].needs_rest = true
+		battle.ships[index].under_fire = true
+	battle.ships[FRIGATE].shields_down = true
+	battle.hud.refresh()
+	check(shown_warnings().size() == 2, "each ship has its own warning")
+	check("almost out of power" in shown_warnings()[0].get_meta("label").text
+			and "shields are down" in shown_warnings()[1].get_meta("label").text, "with its own reason")
+	battle.ships[CRUISER].needs_rest = false
+	battle.hud.refresh()
+	check(shown_warnings().size() == 2, "a warning does not flicker")
+	battle.state.seconds += Hud.WARNING_SECONDS + 1.0
+	battle.hud.refresh()
+	check(shown_warnings() == [battle.hud._warnings.get_child(1)], "the other keeps its place")
+	press_button("Hide panels")
+	battle.hud.refresh()
+	check(shown_warnings()[0].is_visible_in_tree(), "warnings show even without panels")
+	press_button("Show panels")
+	battle.ships[FRIGATE].unrest = "wavering"
+	check("about to surrender" in battle.hud.warning_text(battle.ships[FRIGATE]),
+			"a crew about to give up is worse than lost shields")
+
+
+func test_warnings_fit() -> void:
+	battle.focus = STATION
+	for scale: float in [0.8, 1.0, 2.0]:
+		battle.settings.change(&"text_scale", scale)
+		for index: int in battle._player_ships():
+			battle.ships[index].needs_rest = true
+			battle.ships[index].shields_down = true
+		await settle()
+		var hud := battle.hud
+		check(shown_warnings().size() == battle._player_ships().size(), "all of them show")
+		check(find_clipped(hud).is_empty(), "warnings fit at %d%%: %s" % [100 * scale, find_clipped(hud)])
+		# They scroll if there is no room for all, but at least one button must always show.
+		var area := hud._warning_scroll.get_global_rect()
+		check(area.encloses(shown_warnings()[0].get_global_rect()),
+				"the first warning shows without scrolling at %d%%" % [100 * scale])
+		for other: Control in [hud._top, hud._left_scroll, hud._right_scroll, hud._orders_scroll]:
+			check(not area.intersects(other.get_global_rect()),
+					"warnings cover no panel at %d%%" % [100 * scale])
+	battle.settings.change(&"text_scale", 1.0)
+
+
+func test_losses_are_explained() -> void:
+	var ship: Dictionary = battle.ships[CRUISER]
+	check(Aftermath.explain(battle) == ["Provisional Depot Nine was never disabled or seized."],
+			"without losses, only the objective needs explaining")
+	ship.status = "disabled"
+	ship.hull = 0.0
+	ship.loss = {at_seconds = 300.0, exposed_seconds = 80.0, attackers = 3}
+	check(Aftermath.describe(ship) == "Kind Regards was disabled after fighting on for 1:20 without "
+			+ "shields, with 3 enemies shooting at it.", "a loss is explained: " + Aftermath.describe(ship))
+	check("pull it back with Backspace" in Aftermath.explain(battle)[-1], "and what to do about it")
+	ship.loss = {at_seconds = 300.0, exposed_seconds = 5.0, attackers = 1}
+	check(Aftermath.describe(ship) == "Kind Regards was disabled.", "nothing is made up")
+	ship.loss.attackers = 2
+	check("fewer of them at once" in Aftermath.explain(battle)[-1], "being outnumbered has its own advice")
+	ship.status = "destroyed"
+	ship.hull = 0.4
+	ship.failed = ["engines"]
+	check("drifted into a planet" in Aftermath.describe(ship), "gunfire is not blamed for a crash")
+	ship.status = "departed"
+	ship.air_lost = true
+	check("lost its air" in Aftermath.describe(ship), "a ship without air is lost even at home")
+	battle.ships[STATION].status = "destroyed"
+	check("taking it whole" in Aftermath.explain(battle)[0], "destroying what must be taken is explained")
+	battle.state.objective_status = "met"
+	check("whole" not in Aftermath.explain(battle)[0], "a met objective needs no explanation")
+	battle.ships[ENEMY_FRIGATE].status = "disabled"
+	battle.ships[ENEMY_FRIGATE].loss = {at_seconds = 9.0, exposed_seconds = 99.0, attackers = 3}
+	check(Aftermath.explain(battle).size() == 2, "nobody mourns the enemy")
+
+
+## What a newcomer sees after sending everyone at the station.
+func test_lost_battle_teaches() -> void:
+	battle.select_all()
+	battle.engage(STATION)
+	run_battle(1500)
+	check(battle.state.finished and battle.state.score < 0.0, "the obvious plan loses here")
+	var text: String = battle.hud._overlay_text.text
+	check("without shields" in text and "Next time: when a warning" in text,
+			"the result says why, and what to do: " + text)
 
 
 func test_replay_repeats_exactly() -> void:
@@ -944,9 +1079,9 @@ func test_mouse_only() -> void:
 	press_button("Show all")
 	check(battle.map.to_world(Vector2(800, 450)).is_equal_approx(before), "and bring it back")
 	press_button("Hide panels")
-	check(not battle.hud._middle.visible, "panels can be hidden")
+	check(not battle.hud._left_scroll.visible, "panels can be hidden")
 	press_button("Show panels")
-	check(battle.hud._middle.visible, "and shown again")
+	check(battle.hud._left_scroll.visible, "and shown again")
 
 
 func test_help() -> void:

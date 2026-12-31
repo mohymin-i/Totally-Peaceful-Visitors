@@ -135,7 +135,7 @@ sim::Command random_command(sim::Random& random) {
   };
   // Rare, or there would soon be nobody left to give orders to.
   if (random.uniform(0.0, 1.0) < 0.0007) return sim::Surrender{ship};
-  switch (pick(16.0)) {
+  switch (pick(17.0)) {
     case 0:
       return sim::SetCourse{ship, {point(), point()}, random.uniform(-4.0, 4.0)};
     case 1:
@@ -164,6 +164,8 @@ sim::Command random_command(sim::Random& random) {
       return sim::QuellMutiny{ship};
     case 13:
       return sim::SetQuarter{ship, pick(2.0) == 0};
+    case 14:
+      return sim::PullBack{ship};
     default:
       return sim::HoldRange{ship, target, random.uniform(-5.0, 120.0)};
   }

@@ -168,6 +168,11 @@ Rules read_rules(const Json& json) {
   rules.stance.withdraw_power = share(stance, "withdraw_power");
   rules.stance.return_power = share(stance, "return_power");
 
+  const Json& retreat = json.at("retreat");
+  rules.retreat.warning_power = share(retreat, "warning_power");
+  rules.retreat.safe_reach_share = positive(retreat, "safe_reach_share");
+  rules.retreat.rested_power = share(retreat, "rested_power");
+
   const Json& boarding = json.at("boarding");
   rules.boarding.range = positive(boarding, "range");
   rules.boarding.leash = positive(boarding, "leash");

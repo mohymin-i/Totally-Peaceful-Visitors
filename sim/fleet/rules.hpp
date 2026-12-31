@@ -225,6 +225,16 @@ struct StanceRules {
   double return_power = 0.0;
 };
 
+// For ships that are told to pull back, whatever their stance.
+struct RetreatRules {
+  // Below this share of its power, a ship under fire should pull back.
+  double warning_power = 0.0;
+  // How far it keeps from its enemies, as a share of their reach.
+  double safe_reach_share = 0.0;
+  // The order ends at this share of power.
+  double rested_power = 0.0;
+};
+
 struct BoardingRules {
   double range = 0.0;
   double leash = 0.0;
@@ -351,6 +361,7 @@ struct Rules {
   SurrenderRules surrender;
   PowerRules power;
   StanceRules stance;
+  RetreatRules retreat;
   BoardingRules boarding;
   FighterRules fighters;
   ScoreRules score;

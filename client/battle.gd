@@ -351,6 +351,20 @@ func engage(target: int) -> void:
 		return refusal if refusal != "" else sim.hold_range(ship, target, engage_range))
 
 
+## Sends every selected ship out of reach of the enemy until it has its power back.
+func pull_back() -> void:
+	order(func(ship: int) -> String: return sim.pull_back(ship))
+
+
+## The same for one ship, whatever is selected.
+func pull_back_ship(ship: int) -> void:
+	var refusal: String = sim.pull_back(ship)
+	if refusal != "":
+		hud.log_line("%s: %s" % [ships[ship].name, refusal])
+	_refresh()
+	update_predictions()
+
+
 func leave() -> void:
 	order(func(ship: int) -> String:
 		sim.recall_fighters(ship)  # Refused if none are out, which is fine here.
@@ -500,6 +514,8 @@ func _on_action(action: String, event: InputEvent) -> void:
 		"board":
 			if _has_focus() and _has_selection():
 				hud.send_party()
+		"pull_back":
+			pull_back()
 		"orbit":
 			order_orbit()
 		"face":

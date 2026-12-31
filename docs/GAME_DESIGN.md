@@ -247,6 +247,14 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 - **Range:** closer ships hit more often and harder. Powered guns reach farther than projectile guns.
 - **Stances:** cautious ships keep their distance and pull back when power runs low. Standard ships hold their orders. Aggressive ships close in and keep fighting. Stances apply whenever the player is not giving direct orders.
 
+**Pulling back** **[Decided]** on 2026-12-31
+
+- One order sends a ship out of reach of every enemy, where it rests. It ends once the ship has most of its power back, and the player is told.
+- A warning appears when one of the player's ships is under fire and its shields are down, its power is low or its crew is about to give up. It has a button that gives the order.
+- A ship never pulls back by itself, except by its stance. When to stop fighting is one of the main decisions of a battle, so the game only points out the moment.
+
+**[Proposed]** The warning comes at 20% power, and a rested ship has 80%. Both are in `data/rules.json`. In simulated battles, newcomers who heed the warnings lose about a third as many ships in the first challenge. An earlier warning made them waste time and win less often. It doesn't save a battle that is lost for other reasons: attacking a station and all its guards at once still fails.
+
 ### Ships
 
 Ships are expensive and can be acquired. Sinking them is common, but it is not the main goal. **[Decided]**
@@ -355,6 +363,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - A score of 0 is a stalemate.
 - A ship that has lost its air counts as destroyed, even if it gets home. It is not a survivor for an objective that needs one.
 - A ship that surrenders counts as disabled until someone secures it, and then as seized.
+- After the score, the player reads why the objective failed, how each ship was lost, and one thing to do better. It only says what the battle recorded, such as how long a ship fought on without shields. **[Decided]** on 2026-12-31.
 - If an objective that must be taken is held, but every ship is then lost, the result depends on how weakened the enemy is, because nobody is left to hold it.
 
 **[Proposed]** The target must have been held for its full time first, so that dying early never beats getting home. The objective then counts from -50 points against an unhurt enemy fleet to 50 points against one with nothing left working. In between, it follows the hull and value of the enemy ships that still work. Reinforcements count only once they have arrived.

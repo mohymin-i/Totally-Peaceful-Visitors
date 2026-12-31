@@ -45,6 +45,10 @@ std::optional<Gauge> repair_work(const Ship& ship, const ConditionRules& rules);
 // Share of a gauge's total repaired per second.
 double repair_rate(const Ship& ship, const Rules& rules);
 
+// Whether a ship under fire should get away before it is too late: its shields are down or about to
+// collapse, or its crew is about to give up.
+bool needs_rest(const Ship& ship, const RetreatRules& rules);
+
 // The machine a boarding party wrecks: any that the ship has. `roll` is from 0 to 1.
 std::optional<Gauge> pick_machine(const Ship& ship, double roll);
 

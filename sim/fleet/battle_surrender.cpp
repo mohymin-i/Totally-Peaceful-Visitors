@@ -104,7 +104,7 @@ void Battle::stand_down(Ship& ship, ShipStatus status) {
   const bool is_news = ship.active() && !ship.air_lost;
   ship.status = status;
   calm(ship);
-  if (is_news) spread_news(ship);
+  if (is_news) mark_lost(ship);
   for (Ship& other : ships_) {
     if (other.target == id_of(ship) && !may_fire_on(other, ship)) other.target.reset();
   }

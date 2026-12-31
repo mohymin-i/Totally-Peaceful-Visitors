@@ -103,6 +103,11 @@
     "withdraw_power": 0.3,
     "return_power": 0.8
   },
+  "retreat": {
+    "warning_power": 0.2,
+    "safe_reach_share": 1.05,
+    "rested_power": 0.8
+  },
   "boarding": {
     "range": 10,
     "leash": 18,

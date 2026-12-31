@@ -57,7 +57,8 @@ void Battle::update_morale(Ship& ship) {
   restore(ship, Gauge::kMorale, rate * rules_.tick_seconds, 1.0);
 }
 
-void Battle::spread_news(const Ship& lost) {
+void Battle::mark_lost(Ship& lost) {
+  lost.loss = {seconds(), lost.exposed_seconds, static_cast<int>(lost.attacks.size())};
   const PeopleRules& rules = rules_.people;
   for (Ship& ship : ships_) {
     if (&ship == &lost || !ship.active() || !near(ship, lost, rules.news_distance)) continue;

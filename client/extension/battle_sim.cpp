@@ -45,7 +45,7 @@ String event_name(sim::EventKind kind) {
       "party_started", "party_won",    "party_lost",   "fighters_launched", "fighters_landed",
       "fighters_lost", "shields_down", "shields_restored", "gauge_failed", "gauge_restored",
       "air_lost",      "wavering",     "steadied",     "surrendered",       "mutiny",
-      "mutiny_quelled", "mutiny_lost", "quarter_refused", "scuttled"};
+      "mutiny_quelled", "mutiny_lost", "quarter_refused", "scuttled", "rested"};
   return kNames[static_cast<std::size_t>(kind)];
 }
 
@@ -69,7 +69,7 @@ Dictionary describe_standing(const sim::Battle& battle) {
 }
 
 String order_name(const sim::Order& order) {
-  constexpr std::array kNames{"none", "course", "range", "orbit", "crash"};
+  constexpr std::array kNames{"none", "course", "range", "orbit", "crash", "retreat"};
   return kNames[order.index()];
 }
 
@@ -394,6 +394,17 @@ Array BattleSim::get_ships() const {
     entry["under_fire"] = ship.under_fire;
     entry["shields_down"] = ship.shields_down;
     entry["in_crossfire"] = ship.active() && ship.in_crossfire;
+    // Whether to warn the player. A ship on its way out is already doing what it should.
+    entry["needs_rest"] = sim::needs_rest(ship, battle.rules().retreat) && ship.under_control() &&
+                          !std::holds_alternative<sim::RetreatOrder>(ship.order) &&
+                          !static_cast<bool>(entry["leaving"]);
+    Dictionary loss;
+    if (ship.loss) {
+      loss["at_seconds"] = ship.loss->at_seconds;
+      loss["exposed_seconds"] = ship.loss->exposed_seconds;
+      loss["attackers"] = ship.loss->attackers;
+    }
+    entry["loss"] = loss;
     entry["arrives_at"] = ship.arrives_at_seconds;
     Array batteries;
     for (const sim::Battery& battery : ship.ship_class.batteries) {
@@ -468,6 +479,8 @@ String BattleSim::leave(int64_t ship) {
   const sim::Vec2 exit = battle.nearest_exit(battle.ship(to_ship(ship)).motion.position);
   return submit(sim::SetCourse{to_ship(ship), {exit}, std::nullopt});
 }
+
+String BattleSim::pull_back(int64_t ship) { return submit(sim::PullBack{to_ship(ship)}); }
 
 String BattleSim::clear_order(int64_t ship) { return submit(sim::ClearOrder{to_ship(ship)}); }
 
@@ -560,6 +573,7 @@ void BattleSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("hold_range", "ship", "target", "range"), &BattleSim::hold_range);
   ClassDB::bind_method(D_METHOD("hold_orbit", "ship"), &BattleSim::hold_orbit);
   ClassDB::bind_method(D_METHOD("leave", "ship"), &BattleSim::leave);
+  ClassDB::bind_method(D_METHOD("pull_back", "ship"), &BattleSim::pull_back);
   ClassDB::bind_method(D_METHOD("clear_order", "ship"), &BattleSim::clear_order);
   ClassDB::bind_method(D_METHOD("crash_into_planet", "ship"), &BattleSim::crash_into_planet);
   ClassDB::bind_method(D_METHOD("set_facing", "ship", "heading"), &BattleSim::set_facing);

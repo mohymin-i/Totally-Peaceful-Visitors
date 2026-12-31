@@ -90,7 +90,7 @@ void Battle::use_up_air(Ship& ship) {
     ship.gauges[Gauge::kDefenders] = 0.0;
     ship.failed[Gauge::kDefenders] = true;
     events_.push_back({EventKind::kAirLost, id_of(ship), id_of(ship)});
-    spread_news(ship);
+    mark_lost(ship);
   }
 }
 

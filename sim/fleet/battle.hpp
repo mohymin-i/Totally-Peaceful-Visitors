@@ -59,6 +59,7 @@ enum class EventKind {
   kMutinyLost,      // The status of the ship tells how it ended.
   kQuarterRefused,  // A ship attacked one that had surrendered.
   kScuttled,        // Boarders won, but the crew destroyed its own ship.
+  kRested,          // A ship that was told to pull back has its power again.
 };
 
 struct Event {
@@ -175,6 +176,7 @@ class Battle {
   CommandResult apply(const Surrender& command);
   CommandResult apply(const QuellMutiny& command);
   CommandResult apply(const SetQuarter& command);
+  CommandResult apply(const PullBack& command);
   CommandResult check_ship(ShipId ship) const;
   CommandResult check_maneuver(ShipId ship) const;
 
@@ -184,6 +186,10 @@ class Battle {
   OrbitOrder orbit_here(const Ship& ship, double radius) const;
   Vec2 engine_acceleration(Ship& ship) const;
   Vec2 fly_by_stance(Ship& ship) const;
+  Vec2 fly_to_safety(Ship& ship) const;
+  Vec2 stay(const Ship& ship) const;
+  // Where to go to get out of reach of every working enemy, or nothing if none can reach the ship.
+  std::optional<Vec2> way_out(const Ship& ship) const;
   Vec2 hold_range_from(const Ship& ship, const Ship& target, double range) const;
   void turn(Ship& ship) const;
   double wanted_heading(const Ship& ship) const;
@@ -196,8 +202,8 @@ class Battle {
   // Refills a gauge up to a share of its total, and gets it working again if that is enough.
   void restore(Ship& ship, Gauge gauge, double amount, double limit);
   void disable(Ship& ship);
-  // Tells everyone nearby that a ship is out of the fight. Call it once for each ship.
-  void spread_news(const Ship& lost);
+  // Notes how a ship was lost, and tells everyone nearby. Call it once for each ship.
+  void mark_lost(Ship& lost);
   void update_condition();
   void recruit(Ship& ship);
   void update_morale(Ship& ship);

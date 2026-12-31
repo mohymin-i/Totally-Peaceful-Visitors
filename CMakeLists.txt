@@ -120,6 +120,7 @@ if(BUILD_TESTING)
     tests/orbit_test.cpp
     tests/people_test.cpp
     tests/regression_test.cpp
+    tests/retreat_test.cpp
     tests/scenario_test.cpp
     tests/soak_test.cpp
     tests/story_test.cpp

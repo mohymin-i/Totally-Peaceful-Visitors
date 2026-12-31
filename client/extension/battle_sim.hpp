@@ -72,6 +72,7 @@ class BattleSim : public godot::RefCounted {
   // Circles the strongest nearby body at the ship's current height.
   godot::String hold_orbit(int64_t ship);
   godot::String leave(int64_t ship);
+  godot::String pull_back(int64_t ship);
   godot::String clear_order(int64_t ship);
   godot::String crash_into_planet(int64_t ship);
   godot::String set_facing(int64_t ship, const godot::Variant& heading);

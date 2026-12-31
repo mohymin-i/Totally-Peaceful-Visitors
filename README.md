@@ -21,11 +21,11 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | Tests | What they check |
 |---|---|
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
-| `battle`, `condition`, `fighter`, `objective`, `people`, `scenario`, `surrender` | Each battle rule, and errors in data files |
+| `battle`, `condition`, `fighter`, `objective`, `people`, `retreat`, `scenario`, `surrender` | Each battle rule, and errors in data files |
 | `carry_over`, `campaign`, `joining`, `news`, `story` | Ships that go from battle to battle, and everything between battles |
 | `survival` | Waves of visitors, the lulls between them, saved runs, and the endless wave |
 | `regression` | Bugs that were fixed and must not return |
-| `newcomer` | Someone who has never played, and sends every ship at the target |
+| `newcomer` | Someone who has never played, sends every ship at the target, and may or may not heed warnings |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
 

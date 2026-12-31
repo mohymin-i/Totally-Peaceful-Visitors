@@ -402,6 +402,9 @@ func finish_battle() -> void:
 	var lines: Array[String] = []
 	for ship: Dictionary in report.ships:
 		lines.append("%s%s: %s" % ["◆ " if ship.enemy else "", ship.name, FATES[ship.fate]])
+	var explanation := Aftermath.explain(battle)
+	if not explanation.is_empty():
+		lines.append("\n" + "\n".join(explanation))
 	if report.survived:
 		var trouble := _save()
 		lines.append("\nMateriel: %d for your trouble, and %d from wrecks." % [roundi(report.wage),
@@ -437,6 +440,8 @@ func _finish_endless() -> void:
 	for ship: Dictionary in battle.ships:
 		if not ship.enemy:
 			lines.append("%s: %s" % [ship.name, ship.status])
+	lines.append("")
+	lines.append_array(Aftermath.explain(battle))
 	hud.show_window("The visitors are staying", "\n".join(lines), [
 			["Try again", begin_endless.bind(place)], ["Survival", show_menu], ["Main menu", hud.show_menu]])
 
