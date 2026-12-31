@@ -27,6 +27,7 @@ func _initialize() -> void:
 	root.add_child(battle)
 	await process_frame
 	battle.campaign.save_dir = "user://test_campaign_%d" % OS.get_process_id()
+	battle.survival.save_dir = "user://test_survival_%d" % OS.get_process_id()
 	# Without a window, Godot starts with a tiny square one and undoes any earlier change.
 	root.size = Vector2i(1600, 900)
 	await process_frame
@@ -58,7 +59,10 @@ func _initialize() -> void:
 			test_campaign_hopeless, test_campaign_go_back, test_campaign_legend,
 			test_campaign_saves, test_campaign_relaxed_saves, test_campaign_damaged_save,
 			test_campaign_orders, test_campaign_text_fits, test_campaign_controls_have_names,
-			test_campaign_one_button, test_campaign_shows_only_what_is_known, test_campaign_news_text]
+			test_campaign_one_button, test_campaign_shows_only_what_is_known, test_campaign_news_text,
+			test_survival_by_keyboard, test_survival_wave, test_survival_can_restart_a_wave,
+			test_survival_orders, test_survival_ends, test_survival_saves, test_survival_words,
+			test_survival_text_fits]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -70,6 +74,7 @@ func _initialize() -> void:
 		print(test.get_method())
 		var started := Time.get_ticks_msec()
 		battle.campaign.close()
+		battle.survival.close()
 		remove_saves()
 		start_battle()
 		await test.call()
@@ -83,11 +88,12 @@ func _initialize() -> void:
 # --- Helpers ---
 
 func remove_saves() -> void:
-	var folder := ProjectSettings.globalize_path(battle.campaign.save_dir)
-	if DirAccess.dir_exists_absolute(folder):
-		for file in DirAccess.get_files_at(folder):
-			DirAccess.remove_absolute(folder.path_join(file))
-		DirAccess.remove_absolute(folder)
+	for place: String in [battle.campaign.save_dir, battle.survival.save_dir]:
+		var folder := ProjectSettings.globalize_path(place)
+		if DirAccess.dir_exists_absolute(folder):
+			for file in DirAccess.get_files_at(folder):
+				DirAccess.remove_absolute(folder.path_join(file))
+			DirAccess.remove_absolute(folder)
 
 
 func remove_files() -> void:
@@ -2192,3 +2198,287 @@ func test_campaign_news_text() -> void:
 			var line := NewsText.line(campaign, event)
 			check(line.begins_with("Day 5: ") and line.ends_with(", 2 days ago.")
 					and "Something" not in line and "%" not in line, "%s reads well: %s" % [kind, line])
+
+
+# --- Survival ---
+
+func start_survival(place := "open_house") -> SurvivalView:
+	battle.hud.show_menu()
+	battle.survival.begin(place)
+	return battle.survival
+
+
+## Continues the run after changing its save, to reach situations that take long to play.
+func change_run(change: Callable) -> void:
+	var path := battle.survival.save_dir.path_join(SurvivalView.SAVE)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	data.state.random = 5  # Godot reads numbers this large only roughly.
+	data.state.battle_seed = 5
+	change.call(data.state)
+	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify(data, "", true, true))
+	battle.survival.resume()
+
+
+func window_labels() -> String:
+	return "\n".join(battle.hud.window_content.find_children("*", "Label", true, false).map(
+			func(label: Label) -> String: return label.text))
+
+
+func window_choices() -> Array:
+	return battle.hud.window_buttons().map(func(button: Button) -> String: return button.text)
+
+
+## Presses the first choice of a window that begins like this.
+func choose(start: String) -> void:
+	for button: Button in battle.hud.window_buttons():
+		if button.text.begins_with(start):
+			button.pressed.emit()
+			return
+	check(false, "the window offers: " + start)
+
+
+func surrender_side(enemy: bool) -> void:
+	for ship: int in battle.ships.size():
+		if battle.ships[ship].enemy == enemy and battle.ships[ship].status == "active":
+			battle.sim.surrender(ship)
+	battle._refresh()
+
+
+## Makes every visitor give up, as soon as they have arrived.
+func beat_visitors() -> void:
+	for i in 200:
+		surrender_side(true)
+		battle.paused = false
+		battle._process(5.0)
+		if battle.survival.is_cleared():
+			return
+
+
+func test_survival_by_keyboard() -> void:
+	battle.hud.show_menu()
+	await settle()
+	for i in 2:
+		press_key(KEY_TAB)
+	press_key(KEY_ENTER)
+	await settle()
+	check(title() == "Survival", "the menu opens survival: " + title())
+	press_key(KEY_ENTER)
+	await settle()
+	check(title() == "Before wave 1", "the first place begins a run: " + title())
+	check(root.gui_get_focus_owner().text.begins_with("Let in"), "the keyboard starts at the door")
+	press_key(KEY_ENTER)
+	await settle()
+	check(battle.survival.fighting and title().begins_with("Wave 1: "), "the visitors come in: " + title())
+	press_key(KEY_ENTER)
+	await settle()
+	check(not battle.paused, "and the battle begins")
+
+
+func test_survival_wave() -> void:
+	battle.settings.best_scores.clear()
+	var survival := start_survival()
+	choose("Let in")
+	check(battle.setup.title.begins_with("Wave 1: "), "the wave has a title")
+	check(battle.ships[0].name == "Open House" and not battle.ships[0].enemy, "the station takes part")
+	press_overlay_button("Begin")
+	battle.paused = true
+	await settle()
+	check("visiting hours end in 12:00" in battle.hud._objective.text, "the bar shows how long it lasts: "
+			+ battle.hud._objective.text)
+	check(not battle.hud._score.visible, "there is no score")
+	check(battle.hud.card_ships() == [1, 2, 3, 0], "the station has the last card and number")
+	battle.hud.show_report()
+	check("Score" not in battle.hud._overlay_text.text, "not even in the report")
+	battle.hud.close_window()
+	run_battle(1.0)
+	check(not battle.state.finished and not battle.hud._lesson.visible, "the visitors are still at it")
+	battle.settings.pause_on_events = true
+	beat_visitors()
+	battle.settings.pause_on_events = false
+	await settle()
+	check(survival.is_cleared() and not battle.hud.is_blocking(), "beaten visitors do not end the wave")
+	check(battle.paused and "All beaten" in messages(), "but the player is told")
+	check(battle.hud._lesson.visible, "and may end it")
+	battle.hud._lesson_button.pressed.emit()
+	await settle()
+	check(title() == "Wave 1 survived", "the wave is over: " + title())
+	check("sold for scrap" in battle.hud._overlay_text.text and "Materiel: 4" in battle.hud._overlay_text.text,
+			"the result says what came of it")
+	check(battle.settings.best_score("survival", "normal") == 1.0, "the record is kept")
+	press_overlay_button("Continue")
+	await settle()
+	check(title() == "Before wave 2" and battle.setup.is_empty(), "the next lull begins: " + title())
+	battle.settings.best_scores.clear()
+
+
+func test_survival_can_restart_a_wave() -> void:
+	var survival := start_survival()
+	var lull := survival.sim.save()
+	choose("Let in")
+	press_overlay_button("Back to the lull")
+	check(title() == "Before wave 1" and survival.sim.save() == lull, "the door can be closed again")
+	choose("Let in")
+	press_overlay_button("Begin")
+	battle.paused = true
+	run_battle(20.0)
+	var first: Array = battle.ships.map(func(ship: Dictionary) -> Vector2: return ship.position)
+	battle.hud.show_abandon()
+	check("lull" in battle.hud._overlay_text.text, "leaving says what is kept")
+	press_overlay_button("Main menu")
+	check(not survival.fighting and battle.setup.is_empty(), "the menu closes the wave")
+	press_overlay_button("Survival")
+	press_overlay_button("Continue")
+	check(survival.sim.save() == lull, "the run goes on from the lull")
+	choose("Let in")
+	press_overlay_button("Begin")
+	battle.paused = true
+	run_battle(20.0)
+	check(battle.ships.map(func(ship: Dictionary) -> Vector2: return ship.position) == first,
+			"starting over brings the same wave")
+
+
+func test_survival_orders() -> void:
+	var survival := start_survival()
+	change_run(func(data: Dictionary) -> void:
+		data.materiel = 1000.0
+		data.ships[1].condition.hull *= 0.5
+		data.ships[2].condition.hull *= 0.5
+		data.offers = ["engines", "flak", "bunks"]
+		data.prizes = [data.ships[2].duplicate(true), data.ships[2].duplicate(true)]
+		data.prizes[0].name = "Quick Word"
+		data.prizes[1].name = "Small Print")
+	await settle()
+	check("Quick Word" in window_labels(), "prizes are listed")
+	choose("Keep Quick Word")
+	await settle()
+	check(survival.state.ships.size() == 5 and "yours now" in battle.hud._overlay_text.text, "one is kept")
+	choose("Sell Small Print")
+	await settle()
+	check(survival.state.materiel > 1000.0 and survival.state.prizes.is_empty(), "the other is sold")
+	choose("Hire a light frigate")
+	await settle()
+	check(survival.state.ships.size() == 6, "a ship is hired")
+	choose("Kind Regards")
+	await settle()
+	check(title() == "Kind Regards" and "hull 50%" in battle.hud._overlay_text.text, "a ship has a page")
+	choose("Repair for")
+	await settle()
+	check("hull 100%" in battle.hud._overlay_text.text, "it is repaired")
+	choose("Flak batteries")
+	await settle()
+	check("Fitted with flak batteries" in battle.hud._overlay_text.text, "it is equipped")
+	check(root.gui_get_focus_owner() in battle.hud.window_buttons(), "the keyboard stays in the window")
+	press_overlay_button("Back")
+	choose("Open House")
+	choose("Tuned engines")
+	check("no use to a station" in battle.hud._overlay_text.text, "refusals are explained")
+	check(not window_choices().any(func(text: String) -> bool: return text.begins_with("Sell")),
+			"the station is not for sale")
+	press_overlay_button("Back")
+	choose("Repair everything")
+	check(survival.state.ships.all(func(ship: Dictionary) -> bool: return ship.repair_price < 0.01),
+			"everything is repaired")
+	choose("Quick Word")
+	choose("Sell Quick Word")
+	check(title() == "Sell Quick Word?", "selling asks first")
+	press_overlay_button("Sell")
+	check(survival.state.ships.size() == 5 and title() == "Before wave 1", "and then it is gone")
+	var state := survival.sim.save()
+	survival.resume()
+	check(survival.sim.save() == state, "every order is saved")
+
+
+func test_survival_ends() -> void:
+	battle.settings.best_scores.clear()
+	var survival := start_survival()
+	change_run(func(data: Dictionary) -> void: data.wave = 6)
+	choose("Let in")
+	press_overlay_button("Begin")
+	battle.paused = true
+	surrender_side(false)
+	await settle()
+	check(title() == "The visitors are staying", "the run ends: " + title())
+	check("Open House has fallen" in battle.hud._overlay_text.text and "Your best: 5 waves on Normal"
+			in battle.hud._overlay_text.text, "with what was achieved")
+	press_overlay_button("New run")
+	check(title() == "Survival" and "Continue" not in window_choices(), "it cannot be continued")
+	check(survival.sim == null, "and is closed")
+	battle.settings.best_scores.clear()
+
+
+func test_survival_saves() -> void:
+	battle.settings.change(&"difficulty", "hard")
+	start_survival("quiet_lodgings")
+	battle.settings.change(&"difficulty", Settings.DEFAULT_DIFFICULTY)
+	battle.hud.show_menu()
+	press_overlay_button("Survival")
+	check("Wave 1 at Quiet Lodgings, on Hard." in window_labels(), "the menu names the saved run")
+	press_overlay_button("Continue")
+	choose("Let in")
+	check(battle.difficulty.id == "hard", "a run keeps its level")
+	battle.hud.show_menu()
+	var path := battle.survival.save_dir.path_join(SurvivalView.SAVE)
+	FileAccess.open(path, FileAccess.WRITE).store_string("nonsense")
+	press_overlay_button("Survival")
+	check("Continue" not in window_choices(), "a damaged run is not offered")
+	press_overlay_button("Open House")
+	check(title() == "Before wave 1", "but a new one can begin")
+
+
+func test_survival_words() -> void:
+	var survival := battle.survival
+	var frigate := {"class": "light_frigate"}
+	var party := {ships = [frigate, frigate, {"class": "heavy_cruiser"}], points = 657.0, pay = 1.5,
+			for_station = true, groups = [{angle = PI / 2.0, seconds = 0.0}]}
+	check(survival.describe_party(party) == "2 light frigates and 1 heavy cruiser, worth 657 points, "
+			+ "from the north. They are after the station. They pay 50% more.", "a party is described")
+	party.groups.append({angle = 0.0, seconds = 45.0})
+	check("first from the north and then after 0:45 from the east" in survival.describe_party(party),
+			"in the order they arrive: " + survival.describe_party(party))
+	party.groups.append({angle = 0.1, seconds = 90.0})
+	check("then every 0:45 from the east. They" in survival.describe_party(party).replace(",", "."),
+			"each side is named once: " + survival.describe_party(party))
+	party.groups = range(6).map(func(i: int) -> Dictionary: return {angle = i * TAU / 6.0, seconds = 0.0})
+	check("from every side" in survival.describe_party(party), "or from everywhere")
+	# Compares the words with where the ships really appear.
+	start_survival()
+	var direction: String = survival._arrivals(survival.state.parties[0]).trim_prefix("from ")
+	choose("Let in")
+	var at: Vector2 = battle.ships.filter(func(ship: Dictionary) -> bool: return ship.enemy)[0].position
+	check(Hud.compass(at.angle()) in direction or direction == "every side",
+			"%s is where they come from: %s" % [direction, Hud.compass(at.angle())])
+
+
+func test_survival_text_fits() -> void:
+	var survival := start_survival()
+	change_run(func(data: Dictionary) -> void:
+		data.materiel = 1000.0
+		data.ships[1].condition.hull *= 0.5
+		data.ships[1].fittings = ["flak", "bunks"]
+		data.prizes = [data.ships[2].duplicate(true)]
+		data.prizes[0].name = "Not a Moment Too Soon")
+	for text_size: float in [0.8, 1.0, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", text_size)
+		for open: Callable in [survival.show_lull, survival.show_ship.bind(1), survival.ask_sale.bind(1),
+				survival.show_help.bind(survival.show_lull)]:
+			open.call()
+			await settle()
+			check(find_clipped(battle.hud._overlay).is_empty(), "%s fits at %d%%: %s" % [title(),
+					roundi(100 * text_size), find_clipped(battle.hud._overlay)])
+			for control in battle.hud._overlay.find_children("*", "Button", true, false):
+				check(control.text != "", "every button has a name")
+	survival.show_menu()
+	await settle()
+	check(find_clipped(battle.hud._overlay).is_empty(), "the menu fits")
+	survival.resume()
+	choose("Let in")
+	press_overlay_button("Begin")
+	battle.paused = true
+	beat_visitors()
+	await settle()
+	check(battle.hud._lesson.visible and find_clipped(battle.hud).is_empty(), "a beaten wave fits: %s"
+			% str(find_clipped(battle.hud)))
+	battle.end_visit()
+	await settle()
+	check(find_clipped(battle.hud._overlay).is_empty(), "the result fits")
+	battle.settings.change(&"text_scale", 1.0)

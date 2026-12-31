@@ -35,11 +35,35 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 ### Main menu [Decided]
 
 - **Tutorial:** teaches the player how to play.
-- **Campaign:** the story mode, added in a later milestone. Until then it is shown but cannot be chosen.
+- **Campaign:** the story mode.
+- **Survival:** wave after wave of visitors against one station. Added at the designer's request on 2026-12-30.
 - **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. **[Proposed]**
 - **Settings:** the same settings as during a battle.
 
 **[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped.
+
+### Survival [Proposed]
+
+The designer asked for a creative survival mode that comes in waves, on 2026-12-30. That is **[Decided]**, and everything below is a proposal that no person has played yet.
+
+**The idea:** the player looks after a station, and visitors keep turning up uninvited. This time they claim to be the peaceful ones. The run ends when the station falls, or when no ship is left to defend it. The result is the number of waves survived, kept for each difficulty.
+
+**Each wave is a battle of its own,** with a lull before the next. One battle that never ends was the alternative. Separate battles keep a length that people can finish in one sitting, can be saved in between, and need no new battle rules.
+
+- **Visiting hours:** a wave lasts 12 minutes at most, less than the 15 to 20 minutes of other battles, because a run has many of them. Whoever is left then goes home. If every visitor is out of action earlier, the player may end the wave, or use the time to board their ships.
+- **Damage stays.** Between waves, crews patch up only the worst of it. Ships that were put out of action are towed home, unless they were destroyed, seized or left without air or crew.
+- **Materiel** comes from each wave survived and from wrecks. It pays for repairs, light frigates and fittings.
+- **Fittings** improve one ship for the rest of the run, such as more power or longer barrels. Three random ones are for sale in each lull, and a ship has room for three.
+- **Seized ships** can join the fleet, up to six ships, or be sold. No one can hire a heavy cruiser, so seizing is the only way to get another.
+- **Two parties stand at the door, and the player lets in one.** The lull shows who they are, how strong, from which sides they come and whether they are after the station or the ships. Every fifth wave the landlord comes alone, about the rent.
+
+**Kinds of visitor** differ in how they fight, not only in strength: salesmen surround the player, bailiffs go for the station, relatives arrive one by one, lost tourists are worn and give up early, and creditors never surrender but pay well. The rest are in `data/survival.json`.
+
+**Difficulty** changes only the enemy commander, as elsewhere, and stays the same for a whole run. Each wave is worth 17% more points than the one before.
+
+**The run saves itself** in every lull. Leaving a wave halfway goes back to the lull before it, and the same choice brings the same battle.
+
+Automatic players survive about 9 waves if they spend well and 6 if they never spend anything. See `tools/run_survival.cpp`.
 
 ### Scope [Decided]
 
@@ -1096,6 +1120,7 @@ sim/         Simulation library with no engine dependencies
   fleet/
   boarding/
   campaign/
+  survival/
 client/      Rendering, input and interface
 data/        Tuning values and content definitions
 tests/       Unit and scenario tests

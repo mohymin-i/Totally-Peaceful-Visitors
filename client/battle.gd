@@ -63,12 +63,14 @@ var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").si
 @onready var map: BattleMap = $Map
 @onready var hud: Hud = $Layer/Hud
 var campaign: CampaignView
+var survival: SurvivalView
 
 
-## Runs before the map and the panels start, and they need both of these.
+## Runs before the map and the panels start, and they need all of these.
 func _enter_tree() -> void:
 	settings.load_saved()
 	campaign = $Campaign
+	survival = $Survival
 	$Map.battle = self
 	$Layer/Hud.battle = self
 
@@ -89,15 +91,15 @@ func close_battle() -> void:
 	tutorial = null
 	set_click_mode("select")
 	difficulties = BattleSim.new().list_difficulties(data_dir)
-	difficulty = _find_difficulty()
+	difficulty = _find_difficulty(settings.difficulty)
 
 
 func start_tutorial() -> void:
 	choose_battle(TUTORIAL)
 
 
-func _find_difficulty() -> Dictionary:
-	for wanted: String in [settings.difficulty, Settings.DEFAULT_DIFFICULTY]:
+func _find_difficulty(id: String) -> Dictionary:
+	for wanted: String in [id, Settings.DEFAULT_DIFFICULTY]:
 		for entry: Dictionary in difficulties:
 			if entry.id == wanted:
 				return entry
@@ -117,11 +119,18 @@ func new_battle(battle_seed: int) -> void:
 	_seed = battle_seed
 	sim = BattleSim.new()
 	difficulties = sim.list_difficulties(data_dir)
-	difficulty = _find_difficulty()
-	if scenario == TUTORIAL and not campaign.fighting and not difficulties.is_empty():
+	# A run of survival keeps the level it began with.
+	difficulty = _find_difficulty(survival.state.difficulty if survival.fighting else settings.difficulty)
+	if scenario == TUTORIAL and is_separate() and not difficulties.is_empty():
 		difficulty = difficulties[0]  # Lessons should not depend on the player's usual level.
-	var error := sim.start_campaign_battle(data_dir, campaign.sim, difficulty.get("id", "")) \
-			if campaign.fighting else sim.start(data_dir, scenario, battle_seed, difficulty.get("id", ""))
+	var level: String = difficulty.get("id", "")
+	var error := ""
+	if campaign.fighting:
+		error = sim.start_campaign_battle(data_dir, campaign.sim, level)
+	elif survival.fighting:
+		error = sim.start_survival_battle(data_dir, survival.sim, level)
+	else:
+		error = sim.start(data_dir, scenario, battle_seed, level)
 	if error != "":
 		printerr(error)
 		close_battle()
@@ -138,11 +147,16 @@ func new_battle(battle_seed: int) -> void:
 	_refresh()
 	select([_player_ships()[0]])
 	map.reset()
-	var lessons: Array = [] if campaign.fighting else _read_scenario(scenario).get("tutorial", [])
+	var lessons: Array = _read_scenario(scenario).get("tutorial", []) if is_separate() else []
 	tutorial = null if lessons.is_empty() else Tutorial.new(self, lessons)
 	if tutorial != null:
 		tutorial.begin()
 	hud.show_briefing()
+
+
+## Whether this battle belongs to neither a campaign nor a run of survival.
+func is_separate() -> bool:
+	return not campaign.fighting and not survival.fighting
 
 
 func replay() -> void:
@@ -208,7 +222,9 @@ func _process(delta: float) -> void:
 			if settings.pause_on_events and (event.kind in PAUSE_EVENTS
 					or (event.kind in OWN_PAUSE_EVENTS and not ships[event.ship].enemy)):
 				paused = true
-		if state.objective_status != objective_before and not state.finished:
+		var news: bool = survival.just_cleared() if survival.fighting \
+				else state.objective_status != objective_before and not state.finished
+		if news:
 			hud.log_objective()
 			if settings.pause_on_events:
 				paused = true
@@ -223,8 +239,18 @@ func _process(delta: float) -> void:
 	hud.refresh()
 
 
+## Ends a wave whose visitors are all beaten, although there would be time to go on.
+func end_visit() -> void:
+	if survival.is_cleared():
+		paused = true
+		_finish()
+
+
 func _finish() -> void:
 	_is_over = true
+	if survival.fighting:
+		survival.finish_battle()
+		return
 	if tutorial == null and not campaign.fighting:
 		settings.record_score(scenario, difficulty.id, state.score)
 	hud.show_result()

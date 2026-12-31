@@ -77,6 +77,7 @@ String order_name(const sim::Order& order) {
 
 String BattleSim::start(const String& data_dir, const String& scenario, int64_t seed,
                         const String& difficulty) {
+  visiting_seconds_.reset();
   try {
     scenario_ = sim::load_scenario(data_dir.utf8().get_data(), scenario.utf8().get_data());
   } catch (const std::exception& error) {
@@ -89,6 +90,7 @@ String BattleSim::start_campaign_battle(const String& data_dir,
                                         const godot::Ref<CampaignSim>& campaign,
                                         const String& difficulty) {
   if (campaign.is_null()) return "there is no campaign";
+  visiting_seconds_.reset();
   try {
     scenario_ = campaign->battle_scenario();
   } catch (const std::exception& error) {
@@ -100,6 +102,33 @@ String BattleSim::start_campaign_battle(const String& data_dir,
 
 void BattleSim::conclude(const godot::Ref<CampaignSim>& campaign) const {
   if (campaign.is_valid() && runner_) campaign->conclude(runner_->battle());
+}
+
+String BattleSim::start_survival_battle(const String& data_dir, const godot::Ref<SurvivalSim>& run,
+                                        const String& difficulty) {
+  if (run.is_null() || !run->is_waiting()) return "nobody is at the door";
+  try {
+    scenario_ = run->scenario();
+  } catch (const std::exception& error) {
+    return error.what();
+  }
+  visiting_seconds_ = run->visiting_seconds();
+  return begin(data_dir, run->battle_seed(), difficulty);
+}
+
+Dictionary BattleSim::conclude_survival(const godot::Ref<SurvivalSim>& run) const {
+  if (run.is_null() || !runner_ || !visiting_seconds_ || !run->is_waiting() ||
+      sim::survival::visit_status(runner_->battle(), *visiting_seconds_) ==
+          sim::survival::VisitStatus::kUnderway) {
+    return {};
+  }
+  return run->conclude(runner_->battle());
+}
+
+bool BattleSim::finished() const {
+  return runner_->finished() ||
+         (visiting_seconds_ &&
+          sim::survival::visit_over(runner_->battle(), *visiting_seconds_));
 }
 
 String BattleSim::begin(const String& data_dir, std::uint64_t seed, const String& difficulty) {
@@ -136,7 +165,7 @@ Array BattleSim::list_difficulties(const String& data_dir) const {
 
 Array BattleSim::advance(double seconds) {
   Array events;
-  for (int ticks = clock_->advance(seconds); ticks > 0 && !runner_->finished(); --ticks) {
+  for (int ticks = clock_->advance(seconds); ticks > 0 && !finished(); --ticks) {
     runner_->step();
     for (const sim::Event& event : runner_->battle().events()) {
       Dictionary entry;
@@ -198,7 +227,13 @@ Dictionary BattleSim::get_state() const {
   const sim::Battle& battle = runner_->battle();
   Dictionary state;
   state["seconds"] = battle.seconds();
-  state["finished"] = battle.finished();
+  state["finished"] = finished();
+  constexpr std::array kVisits{"underway", "cleared", "outlasted", "lost"};
+  state["visit"] = visiting_seconds_
+                       ? kVisits[static_cast<std::size_t>(
+                             sim::survival::visit_status(battle, *visiting_seconds_))]
+                       : "";
+  state["visit_seconds"] = visiting_seconds_.value_or(0.0) - battle.seconds();
   state["score"] = battle.score();
   constexpr std::array kStatuses{"pending", "met", "failed"};
   state["objective_status"] = kStatuses[static_cast<std::size_t>(battle.objective_status())];
@@ -449,6 +484,9 @@ void BattleSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("start_campaign_battle", "data_dir", "campaign", "difficulty"),
                        &BattleSim::start_campaign_battle);
   ClassDB::bind_method(D_METHOD("conclude", "campaign"), &BattleSim::conclude);
+  ClassDB::bind_method(D_METHOD("start_survival_battle", "data_dir", "run", "difficulty"),
+                       &BattleSim::start_survival_battle);
+  ClassDB::bind_method(D_METHOD("conclude_survival", "run"), &BattleSim::conclude_survival);
   ClassDB::bind_method(D_METHOD("list_difficulties", "data_dir"), &BattleSim::list_difficulties);
   ClassDB::bind_method(D_METHOD("advance", "seconds"), &BattleSim::advance);
   ClassDB::bind_method(D_METHOD("get_setup"), &BattleSim::get_setup);

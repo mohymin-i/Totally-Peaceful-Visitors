@@ -1,0 +1,183 @@
+{
+  "station_class": "supply_station",
+  "tuning": {
+    "visiting_seconds": 720,
+    "first_points": 300,
+    "growth": 1.17,
+    "most_visitors": 8,
+    "parties": 2,
+    "offers": 3,
+    "most_fittings": 3,
+    "most_ships": 6,
+    "start_materiel": 40,
+    "wage": 40,
+    "debris": 0.08,
+    "wreck": 0.15,
+    "prize": 0.4,
+    "repair": 0.5,
+    "hire": 0.8,
+    "hire_class": "light_frigate",
+    "patched_hull": 0.15,
+    "recruited": 0.6,
+    "prize_crew": 0.3,
+    "arrival_share": 0.8,
+    "arrival_spacing": 28,
+    "arrival_speed": 0.3,
+    "start_scatter": 4
+  },
+  "first_ships": [
+    { "name": "Kind Regards", "class": "heavy_cruiser" },
+    { "name": "Mild Concern", "class": "light_frigate" },
+    { "name": "Prior Arrangement", "class": "light_frigate" }
+  ],
+  "posts": [[16, 0], [12, 26], [12, -26], [30, 14], [30, -14], [2, 44]],
+  "places": [
+    {
+      "id": "open_house",
+      "name": "Open House",
+      "note": "A supply station above a quiet planet with two distant moons. Nobody wanted it until you moved in.",
+      "bodies": [
+        { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 },
+        { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
+        { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
+      ],
+      "station": [-40, 0],
+      "clockwise": false
+    },
+    {
+      "id": "the_corner_shop",
+      "name": "The Corner Shop",
+      "note": "A station low over a giant. Its bulk blocks shots, its pull bends every course, and there is no moon to hide behind.",
+      "bodies": [
+        { "position": [0, 0], "mu": 7, "radius": 24, "jump_radius": 215 }
+      ],
+      "station": [0, 58],
+      "clockwise": true
+    },
+    {
+      "id": "quiet_lodgings",
+      "name": "Quiet Lodgings",
+      "note": "A small world in a crowd of moons, which leave visitors few straight ways in.",
+      "bodies": [
+        { "position": [0, 0], "mu": 2, "radius": 10, "jump_radius": 170 },
+        { "position": [105, 40], "mu": 0.5, "radius": 5, "jump_radius": 90 },
+        { "position": [-85, 95], "mu": 0.5, "radius": 5, "jump_radius": 90 },
+        { "position": [-30, -125], "mu": 0.5, "radius": 5, "jump_radius": 90 }
+      ],
+      "station": [-38, 0],
+      "clockwise": false
+    }
+  ],
+  "visitors": [
+    {
+      "id": "salesmen",
+      "name": "Door-to-door salesmen",
+      "note": "Small ships from every side at once. They have an offer you cannot refuse, and they are standing in the way of the door.",
+      "aim": "ships", "from_wave": 1, "weight": 3,
+      "classes": { "light_frigate": 1 },
+      "points": 1.15, "pay": 1, "groups": 0, "around": true, "gap_seconds": 0,
+      "condition": 1, "opinion": 0
+    },
+    {
+      "id": "bailiffs",
+      "name": "Bailiffs",
+      "note": "They are here for the station, not for you. Whatever stands between them and the furniture is only an obstacle.",
+      "aim": "station", "from_wave": 1, "weight": 3,
+      "classes": { "heavy_cruiser": 1, "light_frigate": 1 },
+      "points": 1, "pay": 1, "groups": 1, "around": false, "gap_seconds": 0,
+      "condition": 1, "opinion": 0
+    },
+    {
+      "id": "lost_tourists",
+      "name": "Lost tourists",
+      "note": "Many, badly worn and badly led. They would rather be anywhere else and think well of you, so expect them to give up early.",
+      "aim": "ships", "from_wave": 1, "weight": 2,
+      "classes": { "light_frigate": 3, "heavy_cruiser": 1 },
+      "points": 0.85, "pay": 0.8, "groups": 2, "around": false, "gap_seconds": 60,
+      "condition": 0.6, "opinion": 60
+    },
+    {
+      "id": "relatives",
+      "name": "Distant relatives",
+      "note": "They arrive one at a time over several minutes, and each is sure to be the only one invited.",
+      "aim": "ships", "from_wave": 2, "weight": 2,
+      "classes": { "light_frigate": 2, "heavy_cruiser": 1 },
+      "points": 1.3, "pay": 1.1, "groups": 0, "around": false, "gap_seconds": 75,
+      "condition": 1, "opinion": 0
+    },
+    {
+      "id": "wedding_party",
+      "name": "A wedding party",
+      "note": "Both families, from opposite sides, and neither is speaking to the other. They will still agree about you.",
+      "aim": "ships", "from_wave": 3, "weight": 2,
+      "classes": { "light_frigate": 1, "heavy_cruiser": 1 },
+      "points": 1, "pay": 1.1, "groups": 2, "around": true, "gap_seconds": 0,
+      "condition": 1, "opinion": 0
+    },
+    {
+      "id": "birdwatchers",
+      "name": "Bird-watchers",
+      "note": "Patient people with extra hangars. They have brought the birds.",
+      "aim": "ships", "from_wave": 3, "weight": 2,
+      "classes": { "light_frigate": 1, "heavy_cruiser": 1 },
+      "points": 1, "pay": 1.1, "groups": 1, "around": false, "gap_seconds": 0,
+      "condition": 1, "opinion": 0, "fitting": "hangars"
+    },
+    {
+      "id": "creditors",
+      "name": "Creditors",
+      "note": "They expect no mercy and offer none. Nobody aboard will surrender, and no ship can be taken: they would sooner blow it up. It pays well to be rid of them.",
+      "aim": "station", "from_wave": 4, "weight": 2,
+      "classes": { "light_frigate": 1, "heavy_cruiser": 1 },
+      "points": 1.15, "pay": 1.7, "groups": 2, "around": false, "gap_seconds": 45,
+      "condition": 1, "opinion": -80
+    },
+    {
+      "id": "landlord",
+      "name": "The landlord",
+      "note": "Relic cruisers, well equipped and in no hurry. It is about the rent, and there is nobody else at the door today.",
+      "aim": "station", "every": 5,
+      "classes": { "heavy_cruiser": 1 },
+      "points": 1.15, "pay": 1.6, "groups": 1, "around": false, "gap_seconds": 0,
+      "condition": 1, "opinion": 0, "fitting": "plating"
+    }
+  ],
+  "fittings": [
+    { "id": "capacitors", "name": "Relic capacitors", "description": "Stores 35% more power, so shields hold longer.",
+      "price": 0.22, "changes": { "power": 1.35 } },
+    { "id": "reactor", "name": "Second reactor", "description": "Makes 40% more power, under fire and at rest.",
+      "price": 0.18, "changes": { "reactor": 1.4 } },
+    { "id": "plating", "name": "Old plating", "description": "30% more hull.",
+      "price": 0.2, "changes": { "hull": 1.3 } },
+    { "id": "loaders", "name": "Automatic loaders", "description": "Every gun reloads a fifth faster.",
+      "price": 0.22, "changes": { "reload": 0.8 } },
+    { "id": "barrels", "name": "Longer barrels", "description": "Every gun reaches 12% farther.",
+      "price": 0.22, "changes": { "range": 1.12 } },
+    { "id": "engines", "name": "Tuned engines", "description": "Speeds up, sails and turns 20% faster. Not for stations.",
+      "price": 0.12, "changes": { "engines": 1.2 } },
+    { "id": "flak", "name": "Flak batteries", "description": "Shoots down fighters more than twice as fast.",
+      "price": 0.08, "changes": { "anti_aircraft": 2.2 } },
+    { "id": "hangars", "name": "Extra hangars", "description": "Room for 75% more fighters.",
+      "price": 0.12, "changes": { "fighters": 1.75 } },
+    { "id": "clamps", "name": "Docking clamps", "description": "One more boarding craft and a third more defenders. Not for stations.",
+      "price": 0.1, "changes": { "boarding_craft": 1, "defenders": 1.33 } },
+    { "id": "bunks", "name": "Tighter bunks", "description": "A quarter more crew, for steadier guns and repairs.",
+      "price": 0.08, "changes": { "crew": 1.25 } }
+  ],
+  "visitor_names": [
+    "Second Notice", "Final Demand", "Kindly Remit", "Rightful Owner", "Late Fee",
+    "Per My Last Message", "Just Passing", "Wrong Address", "About the Noise", "Signature Required",
+    "Sorry We Missed You", "Terms and Conditions", "Standing Order", "Friendly Reminder",
+    "Proof of Purchase", "No Hard Feelings", "Any Other Business", "Previous Tenant", "Plus One",
+    "Open Invitation", "Brief Visit", "Mutual Acquaintance", "Small Print", "Final Reading",
+    "Handle with Care", "Return Visit", "Long Time No See", "Cold Caller", "Do Not Disturb",
+    "Fashionably Late", "Party of Six", "Dress Code", "Coat Check", "Forwarding Address",
+    "Service Charge", "Reasonable Force", "Without Prejudice", "Payable on Demand", "Door Ajar",
+    "Not a Moment Too Soon", "Outstanding Balance", "Quick Word"
+  ],
+  "hired_names": [
+    "Happy to Help", "Friend of a Friend", "Spare Key", "Helping Hand", "Good Neighbor",
+    "Casual Acquaintance", "Nothing Better to Do", "Between Jobs", "Loose End", "Fair Weather",
+    "Extra Pair of Hands", "House Sitter", "Paid in Advance", "References Available"
+  ]
+}

@@ -144,16 +144,9 @@ func autosave() -> void:
 	write_save(AUTOSAVE)
 
 
-## Replaces the file in one step, so that a crash cannot leave half of one. Returns whether it worked.
+## Returns whether it worked.
 func write_save(file: String) -> bool:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_dir))
-	var path := save_dir.path_join(file)
-	var written := FileAccess.open(path + ".new", FileAccess.WRITE)
-	var stored := written != null and written.store_string(sim.save())
-	if written != null:
-		written.close()
-	if not stored or DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".new"),
-			ProjectSettings.globalize_path(path)) != OK:
+	if not SafeFile.write(save_dir.path_join(file), sim.save()):
 		panels.announce("The campaign could not be saved. Is the disk full?")
 		return false
 	return true

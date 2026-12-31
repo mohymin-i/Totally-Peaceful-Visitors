@@ -23,6 +23,7 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
 | `battle`, `condition`, `fighter`, `objective`, `people`, `scenario`, `surrender` | Each battle rule, and errors in data files |
 | `carry_over`, `campaign`, `joining`, `news`, `story` | Ships that go from battle to battle, and everything between battles |
+| `survival` | Waves of visitors, the lulls between them, and saved runs |
 | `regression` | Bugs that were fixed and must not return |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
@@ -75,6 +76,14 @@ Play whole campaigns with an automatic admiral, by strategy, first seed, number 
 
 The strategies are `careful`, `bold`, `loner`, `reckless` and `all`. The summary shows how many reached the peace, where the others got stuck, and how long each key battle took. With a single campaign, it lists what happened instead. To compare tuning values, copy `data/`, change the copy and pass its path.
 
+Play whole runs of survival with an automatic host, by strategy, first seed, number of runs, difficulty and place:
+
+```sh
+./build/run_survival data all 1 12 normal open_house
+```
+
+The strategies are `careful`, `builder`, `mender`, `greedy`, `idle` and `all`. The summary shows the fewest, middle and most waves survived, and how dangerous each kind of visitor was. With a single run, it tells the story of that one.
+
 ## Play
 
 You need Godot 4.5 or newer. Build the extension that connects it to the simulation, import the project once, then start it:
@@ -92,6 +101,7 @@ The game opens on a menu:
 
 - **Tutorial** teaches the game in 16 short lessons, in a real battle against a practice station. Lessons wait for the player and can be skipped.
 - **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. If there is no way left to win, it tells you, and you can start over, go back to an earlier day, or fight to the bitter end for a better reputation next time. Nobody has played it to the end by hand yet, so expect rough edges.
+- **Survival** is one station against wave after wave of visitors. Between waves you repair, trade and choose who comes in next. It saves itself in every lull.
 - **Challenges** are separate battles with no story, at any of five difficulties.
 - **Settings** covers text size, contrast, motion and controls.
 
@@ -120,10 +130,10 @@ The whole game can be played by keyboard alone, or with a single mouse button th
 | `docs/CAMPAIGN_PAPER.md` | The campaign's economy, tested on paper |
 | `docs/IDEAS.md` | Suggestions waiting for review |
 | `docs/concepts/` | Concept art for ships, colors and the boarding view |
-| `sim/` | Simulation libraries for battles and the campaign, with no graphics or engine code |
+| `sim/` | Simulation libraries for battles, the campaign and survival, with no graphics or engine code |
 | `data/` | Tuning values and scenarios |
 | `client/` | Godot project, and the C++ extension that connects it to the simulation |
-| `tools/` | Command-line programs: the scenario runner, and the campaign runner with its automatic admiral |
+| `tools/` | Command-line programs: the scenario runner, the campaign runner with its automatic admiral, and the survival runner with its automatic host |
 | `tests/` | Automated tests |
 | `CLAUDE.md` | Working rules for Claude Code |
 

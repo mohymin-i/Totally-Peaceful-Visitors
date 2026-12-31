@@ -27,6 +27,15 @@ Worn ships that kept their bow to the enemy while pulling back won about 93% of 
 
 For the player, surrounding pays most when outgunned: in `stern_letter` the automatic player wins about 65 of 100 with it, against about 35 head-on. In `scheduling_conflict`, where the player has more ships, it makes no reliable difference.
 
+## 4. Is survival paced right?
+
+**Suggestion:** decide after playing a run. All of this is in `data/survival.json`.
+
+- A wave ends after 12 minutes at most. Section 3 of the design says that battles last about 15 to 20. Automatic players need about 8 on average.
+- Automatic players last about 9 waves, which is more than an hour at normal speed. Is that a good length for a run?
+- Does choosing between two parties feel like a real choice, or is one of them usually the obvious one?
+- Is it worth boarding ships for prizes? Automatic players seize only about one per run.
+
 ## Still needs a person
 
 Milestone 1 also needs playtesting: is the battle fun enough to replay?

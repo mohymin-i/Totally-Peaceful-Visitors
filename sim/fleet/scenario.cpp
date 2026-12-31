@@ -373,13 +373,6 @@ void check_start(const ShipSetup& setup, const Scenario& scenario) {
   }
 }
 
-void add_ship(Scenario& scenario, const ShipSetup& setup) {
-  require(std::ranges::find(scenario.ships, setup.name, &ShipSetup::name) == scenario.ships.end(),
-          "duplicate ship name: " + setup.name);
-  check_start(setup, scenario);
-  scenario.ships.push_back(setup);
-}
-
 Scenario read_scenario(const Json& json, const Rules& rules,
                        const std::vector<ShipClass>& classes) {
   const auto to_ticks = [&](double seconds) { return std::llround(seconds / rules.tick_seconds); };
@@ -476,6 +469,13 @@ std::vector<Difficulty> read_difficulties(const Json& json, const Json& base) {
 }
 
 }  // namespace
+
+void add_ship(Scenario& scenario, const ShipSetup& setup) {
+  require(std::ranges::find(scenario.ships, setup.name, &ShipSetup::name) == scenario.ships.end(),
+          "duplicate ship name: " + setup.name);
+  check_start(setup, scenario);
+  scenario.ships.push_back(setup);
+}
 
 std::vector<Difficulty> load_difficulties(const std::filesystem::path& data_dir) {
   const Json base = read_file(data_dir / "rules.json",

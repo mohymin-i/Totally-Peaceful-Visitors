@@ -282,6 +282,7 @@ func _is_asking() -> bool:
 ## The first screen.
 func show_menu() -> void:
 	battle.campaign.close()
+	battle.survival.close()
 	battle.close_battle()
 	_panels.hide()
 	if battle.difficulties.is_empty():
@@ -292,6 +293,8 @@ func show_menu() -> void:
 	for entry: Array in [
 			["Tutorial", "Learn to play, one step at a time.", battle.start_tutorial],
 			["Campaign", "The story, from one battle to the next.", battle.campaign.panels.show_menu],
+			["Survival", "One station, and visitor after visitor. See how long you can hold out.",
+				battle.survival.show_menu],
 			["Challenges", "Separate battles with no story, in any order.", show_battles],
 			["Settings", "Text size, contrast, motion, controls and more.",
 				show_settings.bind(show_menu)]]:
@@ -308,9 +311,12 @@ func show_abandon() -> void:
 	if battle.campaign.active:
 		show_menu()  # It is saved on the way out.
 		return
-	show_window("Leave for the main menu?", "This battle is not saved. The campaign will go on from "
-			+ "just before it." if battle.campaign.fighting else "This battle ends here and is not saved.",
-			[["Main menu", show_menu], ["Back", show_settings]])
+	var text := "This battle ends here and is not saved."
+	if battle.campaign.fighting:
+		text = "This battle is not saved. The campaign will go on from just before it."
+	elif battle.survival.fighting:
+		text = "This wave is not saved. The run will go on from the lull before it."
+	show_window("Leave for the main menu?", text, [["Main menu", show_menu], ["Back", show_settings]])
 
 
 func show_briefing() -> void:
@@ -331,8 +337,11 @@ func show_briefing() -> void:
 		text += "\n\n%s pauses, and orders work while paused. %s shows the controls." \
 				% [key.call("pause"), key.call("help")]
 		buttons.insert(1, ["How to play", show_help.bind(show_briefing)])
-		buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
-		if not battle.campaign.fighting:
+		if battle.survival.fighting:
+			buttons.insert(3, ["Back to the lull", battle.survival.resume])
+		else:
+			buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
+		if battle.is_separate():
 			buttons.insert(4, ["Challenges", show_battles])
 	show_window(battle.setup.title, text, buttons)
 
@@ -506,8 +515,8 @@ func _capture(event: InputEvent) -> void:
 ## The whole situation in words, for anyone who cannot read it off the map.
 func show_report() -> void:
 	battle.paused = true
-	var lines: Array[String] = ["%s. %s. Score %+d." % [_time(battle.state.seconds),
-			_objective_text(), roundi(battle.state.score)]]
+	var lines: Array[String] = ["%s. %s.%s" % [_time(battle.state.seconds), _objective_text(),
+			"" if battle.survival.fighting else " Score %+d." % roundi(battle.state.score)]]
 	if _reinforcement_text() != "":
 		lines.append(_reinforcement_text() + ".")
 	if _standing_text() != "":
@@ -608,8 +617,11 @@ func _where(position: Vector2) -> String:
 	var offset := position - from
 	if offset.length() < 1.0:
 		return "selected"
-	var direction := COMPASS[posmod(roundi(offset.angle() / (TAU / 8.0)), 8)]
-	return "%d %s of %s" % [roundi(offset.length()), direction, origin]
+	return "%d %s of %s" % [roundi(offset.length()), compass(offset.angle()), origin]
+
+
+static func compass(angle: float) -> String:
+	return COMPASS[posmod(roundi(angle / (TAU / 8.0)), 8)]
 
 
 func show_difficulties() -> void:
@@ -839,6 +851,7 @@ func refresh() -> void:
 		_speeds[i].set_pressed_no_signal(battle.speed == BattleView.SPEEDS[i])
 	_objective.text = _objective_text()
 	_score.text = "Score now: %+d" % roundi(battle.state.score)
+	_score.visible = not battle.survival.fighting
 	_reinforcements.text = _reinforcement_text()
 	_reinforcements.visible = _reinforcements.text != ""
 	for i: int in _cards:
@@ -850,6 +863,8 @@ func refresh() -> void:
 
 
 func _objective_text() -> String:
+	if battle.survival.fighting:
+		return battle.survival.wave_text()
 	var objective: Dictionary = battle.setup.objective
 	if objective.is_empty():
 		return "No objective"
@@ -978,12 +993,18 @@ func _refresh_fighters() -> void:
 
 func _refresh_lesson() -> void:
 	var tutorial := battle.tutorial
-	_lesson.visible = tutorial != null and not tutorial.is_over()
+	var cleared := battle.survival.is_cleared()
+	_lesson.visible = cleared or (tutorial != null and not tutorial.is_over())
 	if not _lesson.visible:
 		return
-	var title := tutorial.title()
-	var text := tutorial.text()
-	if tutorial.is_stuck():
+	var title := "The visitors have had enough"
+	var text := "Board their ships now if you want to keep any. Otherwise, show everyone out."
+	if not cleared:
+		title = tutorial.title()
+		text = tutorial.text()
+	if cleared:
+		_lesson_button.text = "End visiting hours"
+	elif tutorial.is_stuck():
 		title = "The station is lost"
 		text = "It was destroyed, so it cannot be taken any more. No harm done. It was insured."
 		_lesson_button.text = "Start again"
@@ -1070,6 +1091,10 @@ func _people(count: float) -> String:
 
 
 func _time(seconds: float) -> String:
+	return time_text(seconds)
+
+
+static func time_text(seconds: float) -> String:
 	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
 
 
@@ -1158,7 +1183,9 @@ func _build_lesson() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.set(&"accessibility_live", LIVE_POLITE)
 	_lesson_button = make_button("Skip", func() -> void:
-		if battle.tutorial.is_stuck():
+		if battle.survival.fighting:
+			battle.end_visit()
+		elif battle.tutorial.is_stuck():
 			battle.start_tutorial()
 		else:
 			battle.tutorial.advance())
@@ -1189,10 +1216,11 @@ func _rebuild_fleet() -> void:
 	for child in _fleet.get_children():
 		child.queue_free()
 	_cards.clear()
-	for i: int in battle.ships.size():
+	var own := range(battle.ships.size()).filter(func(i: int) -> bool: return not battle.ships[i].enemy)
+	# Stations come last, so that the first numbers belong to ships that can be sent somewhere.
+	for i: int in own.filter(func(i: int) -> bool: return battle.ships[i].can_maneuver) \
+			+ own.filter(func(i: int) -> bool: return not battle.ships[i].can_maneuver):
 		var ship: Dictionary = battle.ships[i]
-		if ship.enemy:
-			continue
 		var box := VBoxContainer.new()
 		var title := "%d  %s" % [_cards.size() + 1, ship.name]
 		var button := make_button(title, func() -> void:
@@ -1444,11 +1472,28 @@ func show_window(title: String, text: String, buttons: Array) -> void:
 		_overlay_buttons.get_child(0).grab_focus()
 
 
+## The choices inside the window, without the buttons below.
+func window_buttons() -> Array:
+	return window_content.find_children("*", "Button", true, false)
+
+
 ## Lets the keyboard start at the first choice inside the window instead of at the buttons below.
 func focus_window() -> void:
-	for control in window_content.find_children("*", "Button", true, false):
-		control.grab_focus()
+	if not window_buttons().is_empty():
+		window_buttons()[0].grab_focus()
+
+
+func window_scroll() -> int:
+	return _overlay_scroll.scroll_vertical
+
+
+## Goes back to a place in a window that was built again, for the eyes and for the keyboard.
+func return_to(choice: int, scrolled: int) -> void:
+	await get_tree().process_frame  # Before that, nothing has a position to scroll to.
+	if not _overlay.visible or window_buttons().is_empty():
 		return
+	_overlay_scroll.scroll_vertical = scrolled
+	window_buttons()[mini(choice, window_buttons().size() - 1)].grab_focus()
 
 
 func close_window() -> void:

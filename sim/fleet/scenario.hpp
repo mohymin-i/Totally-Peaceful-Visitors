@@ -81,6 +81,10 @@ BattleTemplate load_battle_template(const std::filesystem::path& file,
 Scenario build_scenario(const BattleTemplate& battle, std::span<const FleetShip> player,
                         std::span<const FleetShip> enemy, const Standing& standing);
 
+// Adds a ship by the same rules as one from a file. Throws std::runtime_error if its name is taken,
+// or if it could not start or stay safely where it is put.
+void add_ship(Scenario& scenario, const ShipSetup& setup);
+
 // Reads `data_dir`/scenarios/`name`.json and the shared files it depends on.
 // Throws std::runtime_error naming the file if anything is missing or invalid.
 Scenario load_scenario(const std::filesystem::path& data_dir, const std::string& name);
