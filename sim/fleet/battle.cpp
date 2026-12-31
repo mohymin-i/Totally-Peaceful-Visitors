@@ -103,7 +103,8 @@ CommandResult Battle::apply(const SetCourse& command) {
       !std::isfinite(command.final_heading.value_or(0.0))) {
     return CommandResult::kInvalidValue;
   }
-  CourseOrder course{command.waypoints, 0, command.final_heading};
+  CourseOrder course{command.waypoints, 0, command.final_heading,
+                     ships_[command.ship.index].motion.position};
   for (Vec2& waypoint : course.waypoints) waypoint = safe_goal(waypoint, bodies_, rules_.flight);
   ships_[command.ship.index].order = course;
   ships_[command.ship.index].ordered_heading.reset();
@@ -325,22 +326,25 @@ Vec2 Battle::engine_acceleration(Ship& ship) const {
   }
 
   if (auto* course = std::get_if<CourseOrder>(&ship.order)) {
-    const Vec2 position = ship.motion.position;
-    while (course->next + 1 < course->waypoints.size() &&
-           length(course->waypoints[course->next] - position) < rules_.flight.arrival_distance) {
+    const Flyer flyer = flyer_of(ship);
+    while (!course->on_last() &&
+           has_passed(flyer, course->previous(), course->waypoints[course->next],
+                      course->waypoints[course->next + 1], rules_.flight)) {
       ++course->next;
     }
-    const Vec2 goal = course->waypoints[course->next];
-    const bool last = course->next + 1 == course->waypoints.size();
-    if (last && length(goal - position) < rules_.flight.arrival_distance) {
+    const Vec2 goal = course->waypoints.back();
+    if (course->on_last() &&
+        length(goal - ship.motion.position) < rules_.flight.arrival_distance) {
       if (course->final_heading) ship.ordered_heading = course->final_heading;
       ship.hold_position = goal;
       ship.order = std::monostate{};
     } else {
       const bool leaving = boundary_share(bodies_, goal) > 1.0;
-      Vec2 wanted = fly_to(flyer_of(ship), goal, {}, last && !leaving, bodies_, rules_.flight);
-      if (!leaving) wanted = keep_inside(flyer_of(ship), wanted, bodies_, rules_.flight);
-      return keep_safe(flyer_of(ship), wanted, bodies_, rules_.flight);
+      Vec2 wanted = fly_course(flyer, course->previous(),
+                               std::span(course->waypoints).subspan(course->next), !leaving,
+                               bodies_, rules_.flight);
+      if (!leaving) wanted = keep_inside(flyer, wanted, bodies_, rules_.flight);
+      return keep_safe(flyer, wanted, bodies_, rules_.flight);
     }
   }
 
@@ -742,6 +746,7 @@ std::uint64_t Battle::state_hash() const {
       add(course->next);
       for (const Vec2 waypoint : course->waypoints) add_vec2(waypoint);
       add_optional(course->final_heading);
+      add_vec2(course->start);
     } else if (const auto* range = std::get_if<RangeOrder>(&order)) {
       add(range->target.index);
       add_number(range->range);

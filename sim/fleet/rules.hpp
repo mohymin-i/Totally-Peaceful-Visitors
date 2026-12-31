@@ -73,6 +73,8 @@ struct FlightRules {
   // Ships under control stay above this many body radii.
   double safe_altitude = 0.0;
   double arrival_distance = 0.0;
+  // How far a ship may stray from a sharp corner of its course. More means faster and wider turns.
+  double corner_room = 0.0;
   // Non-leaving ships stay within this share of the boundary radius.
   double boundary_margin = 0.0;
 };

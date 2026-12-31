@@ -72,6 +72,7 @@ Rules read_rules(const Json& json) {
   rules.flight.gravity_compensation = share(flight, "gravity_compensation");
   rules.flight.safe_altitude = positive(flight, "safe_altitude");
   rules.flight.arrival_distance = positive(flight, "arrival_distance");
+  rules.flight.corner_room = positive(flight, "corner_room");
   rules.flight.boundary_margin = share(flight, "boundary_margin");
   require(rules.flight.safe_altitude > 1.0, "safe_altitude must be above 1");
 

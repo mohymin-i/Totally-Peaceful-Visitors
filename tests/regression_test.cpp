@@ -4,10 +4,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <numbers>
+#include <vector>
 
 #include "sim/fleet/battle.hpp"
 #include "sim/fleet/commander.hpp"
 #include "sim/fleet/condition.hpp"
+#include "sim/fleet/flight.hpp"
 #include "sim/fleet/scenario_runner.hpp"
 
 namespace {
@@ -117,6 +119,69 @@ TEST_CASE("ships follow tightly drawn paths without looping back") {
       while (battle.ships()[ship].order.index() != 0 && battle.seconds() < fair_time) battle.step();
       CHECK(battle.ships()[ship].order.index() == 0);
     }
+  }
+}
+
+TEST_CASE("ships never fly loops on a drawn course, and end where it ends") {
+  sim::Scenario scenario = scenario_without_scatter();
+  scenario.objective.reset();
+  scenario.script.clear();
+  for (sim::ShipSetup& setup : scenario.ships) setup.ship_class.batteries.clear();
+  const std::vector<sim::ShipSetup> ships = scenario.ships;
+  const auto crosses = [](sim::Vec2 a, sim::Vec2 b, sim::Vec2 c, sim::Vec2 d) {
+    const auto side = [](sim::Vec2 from, sim::Vec2 to, sim::Vec2 point) {
+      return cross(to - from, point - from);
+    };
+    return side(a, b, c) * side(a, b, d) < 0.0 && side(c, d, a) * side(c, d, b) < 0.0;
+  };
+  const auto count_loops = [&](const std::vector<sim::Vec2>& path) {
+    int loops = 0;
+    for (std::size_t a = 0; a + 1 < path.size(); ++a) {
+      for (std::size_t b = a + 2; b + 1 < path.size(); ++b) {
+        loops += crosses(path[a], path[a + 1], path[b], path[b + 1]) ? 1 : 0;
+      }
+    }
+    return loops;
+  };
+  const auto is_free = [&](sim::Vec2 point) {
+    return sim::boundary_share(scenario.bodies, point) < 0.9 &&
+           length(sim::safe_goal(point, scenario.bodies, scenario.rules.flight) - point) < 1e-9;
+  };
+  for (int i = 0; i < 150; ++i) {
+    // Mostly strokes with bends as tight as people draw them. Every third course is a row of
+    // waypoints far apart, with sharp corners.
+    sim::Random random(static_cast<std::uint64_t>(i));
+    const bool has_corners = i % 3 == 0;
+    std::vector<sim::Vec2> course;
+    do {
+      course = {{random.uniform(-150.0, 150.0), random.uniform(-150.0, 150.0)}};
+      double heading = random.uniform(-3.0, 3.0);
+      double turn = 0.0;
+      for (int point = 0; point < (has_corners ? 4 : 12); ++point) {
+        course.push_back(course.back() + sim::Vec2{std::cos(heading), std::sin(heading)} *
+                                             (has_corners ? 70.0 : 20.0));
+        if (has_corners || point % 4 == 0) turn = random.uniform(-1.0, 1.0);
+        heading += has_corners ? 2.0 * turn : turn;
+      }
+    } while (!std::ranges::all_of(course, is_free) || count_loops(course) > 0);
+    const sim::Vec2 start = course.front();
+    const std::vector<sim::Vec2> waypoints(course.begin() + 1, course.end());
+    scenario.ships = {ships[static_cast<std::size_t>(i % 2)]};
+    scenario.ships[0].motion = {start, {random.uniform(-0.3, 0.3), random.uniform(-0.3, 0.3)}};
+
+    sim::Battle battle(scenario, sim::Random(1));
+    REQUIRE(battle.submit(sim::SetCourse{{0}, waypoints, {}}) == CommandResult::kAccepted);
+    std::vector<sim::Vec2> flown{start};
+    while (battle.ship({0}).order.index() != 0 && battle.seconds() < 1500.0) {
+      battle.step();
+      if (battle.tick() % 40 == 0) flown.push_back(battle.ship({0}).motion.position);
+    }
+    CAPTURE(i, start.x, start.y);
+    CHECK(count_loops(flown) == 0);
+    CHECK(battle.ship({0}).order.index() == 0);
+    const double end = battle.seconds() + 60.0;
+    while (battle.seconds() < end) battle.step();
+    CHECK(length(battle.ship({0}).motion.position - waypoints.back()) < 1.0);
   }
 }
 

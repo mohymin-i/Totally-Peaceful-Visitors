@@ -29,6 +29,16 @@ Vec2 fly_to(const Flyer& flyer, Vec2 goal, Vec2 goal_velocity, bool brake,
             std::span<const Body> bodies, const FlightRules& rules,
             double top_speed = std::numeric_limits<double>::infinity());
 
+// Follow a course of straight legs, of which the first began at `from`. The flyer aims a little ahead
+// of itself along the course, and slows down in time for each corner and, with `stop`, for the end.
+Vec2 fly_course(const Flyer& flyer, Vec2 from, std::span<const Vec2> waypoints, bool stop,
+                std::span<const Body> bodies, const FlightRules& rules);
+
+// Whether a flyer is done with a waypoint and should go on to the one after it. Being beyond it is
+// enough. Heavy ships cannot touch every point, and turning back for one would mean flying a loop.
+bool has_passed(const Flyer& flyer, Vec2 from, Vec2 waypoint, Vec2 after,
+                const FlightRules& rules);
+
 Vec2 fly_orbit(const Flyer& flyer, const OrbitOrder& orbit, const Body& body,
                const FlightRules& rules);
 

@@ -17,6 +17,8 @@ const PREDICTION_INTERVAL := 0.25
 ## Shorter right-drags count as a click.
 const DRAG_PIXELS := 12.0
 const WAYPOINT_PIXELS := 40.0
+## A stroke that begins this close to a ship begins at the ship, in map units.
+const BESIDE_SHIP := 40.0
 const PICK_PIXELS := 22.0
 
 var settings := Settings.new()
@@ -629,17 +631,36 @@ func _finish_path(screen: Vector2) -> void:
 	var end := map.to_world(screen)
 	var path := PackedVector2Array([end])
 	var heading: Variant = null
-	if _draw_start.distance_to(screen) > DRAG_PIXELS:
+	var is_stroke := _draw_start.distance_to(screen) > DRAG_PIXELS
+	if is_stroke:
 		path = drawn_path.duplicate()
-		if path[-1].distance_to(end) > 0.5:
+		# Takes the place of a point just before it. A hand that slips while letting go would otherwise
+		# turn the ship around.
+		if path.size() > 1 and map.to_screen(path[-1]).distance_to(screen) < WAYPOINT_PIXELS / 2.0:
+			path[-1] = end
+		else:
 			path.append(end)
 		# The end of the stroke sets the final facing.
-		if path.size() > 1:
-			heading = (path[-1] - path[-2]).angle()
-	_give_course(path, heading)
+		heading = (path[-1] - path[-2]).angle()
+	_give_course(path, heading, is_stroke)
 
 
-func _give_course(path: PackedVector2Array, heading: Variant) -> void:
+## The part of a stroke that is still ahead of a ship. A stroke that begins beside a ship means "from
+## here on", so nobody should fly back to its first point.
+static func ahead_of(ship: Vector2, stroke: PackedVector2Array) -> PackedVector2Array:
+	if ship.distance_to(stroke[0]) > BESIDE_SHIP:
+		return stroke
+	var first := 0
+	while first + 1 < stroke.size() \
+			and ship.distance_to(stroke[first + 1]) <= ship.distance_to(stroke[first]):
+		first += 1
+	if first + 1 < stroke.size() \
+			and ship.distance_to(stroke[first]) <= stroke[first].distance_to(stroke[first + 1]):
+		first += 1
+	return stroke.slice(first)
+
+
+func _give_course(path: PackedVector2Array, heading: Variant, is_stroke := false) -> void:
 	_cancel_drawing()
 	# Keep ships in formation instead of stacking them on one point.
 	var center := Vector2.ZERO
@@ -652,6 +673,8 @@ func _give_course(path: PackedVector2Array, heading: Variant) -> void:
 			# Spacing must not push a ship over the boundary when the drawn path stays inside.
 			var spread := not sim.is_inside(point) or sim.is_inside(point + offset)
 			own_path.append(point + offset if spread else point)
+		if is_stroke:
+			own_path = ahead_of(ships[ship].position, own_path)
 		return sim.set_course(ship, own_path, heading))
 
 

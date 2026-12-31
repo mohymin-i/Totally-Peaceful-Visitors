@@ -32,6 +32,10 @@ struct CourseOrder {
   std::vector<Vec2> waypoints;
   std::size_t next = 0;
   std::optional<double> final_heading;
+  Vec2 start;  // Where the ship was when it got the order.
+
+  Vec2 previous() const { return next == 0 ? start : waypoints[next - 1]; }
+  bool on_last() const { return next + 1 == waypoints.size(); }
 };
 struct RangeOrder {
   ShipId target;

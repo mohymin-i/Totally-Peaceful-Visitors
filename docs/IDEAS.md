@@ -4,6 +4,24 @@ Suggestions waiting for review. Nothing here is approved or scheduled, and `GAME
 
 **How to use this file:** new ideas go under the heading that fits, with the date and where they came from. When one is chosen, build it and remove it from here. When one is turned down, move it to the last section with the reason, so that it is not suggested again.
 
+## Easier to understand
+
+The designer played on 2026-12-30 and found the game not very intuitive. These come from a review of the rules, the lessons and the first battle on that day, most useful first.
+
+A newcomer's plan is to select everyone and attack the target. In `supply_station` that won 0 of 60 battles on Easy and on Normal, and lost every ship within 6 to 8 minutes. The automatic commander won 100% and 86% of the same battles.
+
+- **A first battle that the obvious plan can win.** Fewer guards, or guards that arrive later. Luring and taking turns can come in the second battle.
+- **Say why a battle was lost.** For example: "Kind Regards fought on for 1:20 without shields." Warn during the battle too, with a button that pulls the ship back.
+- **Stances that count during an attack.** "Cautious" does nothing once a ship has an order, so a cautious ship told to attack fights until it is lost.
+- **One order to take a ship.** Today the player must stop attacking, close in, wait, and then send a party. "Board" could do all of it, and wait for the right moment.
+- **Attacking must not ruin the mission by accident.** The same click that disables a station destroys it the second time, which loses a battle about taking it. Right-clicking a disabled ship could close in on it, with "Finish off" as a separate button.
+- **Fewer buttons at once.** About 40 are visible with one ship selected, all equally prominent, and Crash and Surrender sit beside everyday orders. Show attack, move, pull back, board and leave, and put the rest behind "More".
+- **Ranges in words.** "Outside its reach", "Broadside" and "Close" instead of a slider from 5 to 110.
+- **Show whether guns can hit.** Mark a ship whose guns cannot reach or do not bear, and draw a line from each ship to its target.
+- **Drag a box to select ships.** Most games of this kind have it, and dragging with the left button does nothing here.
+- **Shorter lessons that teach how to win.** The 16 lessons have about 530 words and explain controls. None is about guards or outnumbering.
+- **Help by topic.** It is one text of over 400 words that also covers mutiny and quarter, which nobody meets in a first battle.
+
 ## Accessibility
 
 From the accessibility audit of 2026-12-26 unless noted.

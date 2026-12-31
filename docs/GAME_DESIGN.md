@@ -707,6 +707,9 @@ Unit concepts are **[Decided]**. Roles are **[Proposed]**.
 - Heavier ships accelerate and turn more slowly.
 - Gravity affects ships, missiles, projectiles and debris.
 - A flight computer handles routine corrections. The player gives destinations and maneuvers, not individual thruster inputs.
+- **[Decided]** Gravity bends the way there, but a ship ends up where the player pointed, without needless loops. (2026-12-30)
+- To do that, ships follow the line of a course and slow down in time for its corners. A waypoint counts as passed once the ship is beyond it. Touching every point was the rule before. Heavy ships missed some, and flew loops to go back for them.
+- A drawn stroke that begins beside a ship means "from here on", so no ship flies back to where the stroke began.
 - Compress distances and time. True scale would make crossing a system take far too long.
 - Use a fixed timestep and semi-implicit Euler integration, which keeps orbits much more stable than explicit Euler at similar cost.
 

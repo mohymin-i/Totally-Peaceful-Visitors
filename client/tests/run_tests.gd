@@ -37,7 +37,7 @@ func _initialize() -> void:
 			"the game opens on the menu")
 
 	var tests: Array[Callable] = [test_briefing_and_pause, test_selection, test_drawn_course,
-			test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
+			test_strokes_begin_at_the_ship, test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
 			test_ship_settings, test_boarding, test_crash_needs_confirmation, test_predictions,
 			test_leave_and_result, test_costly_result, test_replay_repeats_exactly, test_invalid_ships,
 			test_missing_data, test_every_battle, test_hold_progress,
@@ -267,6 +267,31 @@ func test_drawn_course() -> void:
 	check(battle.ships[CRUISER].position.distance_to(Vector2(-100, 50)) < 8.0,
 			"the ship reaches the end of the line")
 	check(battle.ships[CRUISER].fixed_facing, "the stroke sets the final facing")
+
+
+func test_strokes_begin_at_the_ship() -> void:
+	var stroke := PackedVector2Array([Vector2(-10, 0), Vector2(5, 2), Vector2(30, 5), Vector2(60, 5)])
+	check(BattleView.ahead_of(Vector2.ZERO, stroke) == stroke.slice(2),
+			"points behind and beside the ship are left out")
+	check(BattleView.ahead_of(Vector2(-100, 0), stroke) == stroke, "a stroke far away is flown whole")
+	check(BattleView.ahead_of(Vector2(60, 5), PackedVector2Array([Vector2(60, 5)])).size() == 1,
+			"something is always left")
+	# The whole fleet, with a stroke that begins behind it and ends with a slip of the hand.
+	battle.select(battle._player_ships())
+	var center := Vector2.ZERO
+	for ship in battle.selected:
+		center += battle.ships[ship].position / battle.selected.size()
+	var from := battle.map.to_screen(center) - Vector2(25, 0)
+	var to := from + Vector2(200, 0)
+	drag(from, to, false)
+	mouse(MOUSE_BUTTON_RIGHT, to - Vector2(30, 0), false)
+	for ship in battle.selected:
+		var lowest: float = battle.ships[ship].position.x
+		for point: Vector2 in battle.paths[ship]:
+			lowest = minf(lowest, point.x)
+		check(lowest > battle.ships[ship].position.x - 1.0, "nobody flies back to where it began")
+	run_battle(300)
+	check(absf(battle.ships[CRUISER].heading) < 0.1, "and the slip does not turn the ships around")
 
 
 func test_course_near_boundary() -> void:
