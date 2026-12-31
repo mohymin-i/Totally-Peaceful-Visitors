@@ -154,6 +154,7 @@ void read_capitals(const Json& json, Content& content) {
 void read_rules(const Json& json, Content& content) {
   content.worst_weather = positive(json.at("travel"), "worst_weather");
   require(content.worst_weather >= 1.0, "ships cannot be faster than couriers");
+  content.couriers_caught = share(json.at("travel"), "couriers_caught");
 
   const Json& economy = json.at("economy");
   EconomyRules& rules = content.economy;

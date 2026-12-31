@@ -421,9 +421,17 @@ func give(refusal: String, done: String, at := -1) -> void:
 	refresh()
 	_note_end()
 	var delay := sim.courier_days(at) if at >= 0 else 0
-	panels.announce(done + ("." if delay == 0 else ". The order needs %s to arrive." % NewsText.days(delay)))
+	panels.announce(done + ("." if delay == 0 else ". The order needs %s to arrive.%s" % [
+			NewsText.days(delay), courier_risk(at)]))
 	autosave()
 	_next_window()
+
+
+## A warning if an order for a system may be caught on the way, as far as the player knows.
+func courier_risk(at: int) -> String:
+	var places: Array = sim.courier_dangers(at).map(
+			func(stop: int) -> String: return systems[stop].name)
+	return "" if places.is_empty() else " Enemies at %s may catch the courier." % " and ".join(places)
 
 
 func _unhandled_input(event: InputEvent) -> void:

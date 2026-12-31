@@ -1,6 +1,6 @@
 {
   "days_per_month": 30,
-  "travel": { "worst_weather": 1.25 },
+  "travel": { "worst_weather": 1.25, "couriers_caught": 0.3 },
   "economy": {
     "minimum_materiel": 18,
     "minimum_manpower": 1,

@@ -328,6 +328,8 @@ struct Content {
   std::vector<Route> routes;
   std::vector<StartFleet> fleets;
   double worst_weather = 1.0;
+  // How often an enemy fleet catches a courier that passes the system it is in.
+  double couriers_caught = 0.0;
   EconomyRules economy;
   RepairRules repairs;
   AftermathRules aftermath;

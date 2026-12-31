@@ -314,7 +314,8 @@ func ask_send() -> void:
 				func(stop: int) -> String: return campaign.systems[stop].name))
 	text += " Once under way, a fleet can only turn at the next system."
 	if delay > 0:
-		text += "\n\nA courier needs %s to reach the fleet first." % NewsText.days(delay)
+		text += "\n\nA courier needs %s to reach the fleet first.%s" % [NewsText.days(delay),
+				campaign.courier_risk(at)]
 	campaign.running = false
 	hud.show_window("Send %s to %s?" % [name, to.name], text, [
 			["Send", func() -> void:
@@ -840,8 +841,8 @@ func show_help() -> void:
 			+ "%s, %s and %s move the pointer, and %s chooses what is under it. %s and %s zoom.\n\n"
 			+ "Nothing travels faster than a ship, and that includes news. The map shows each system as you "
 			+ "last heard of it, with the age in days behind its name. Orders for distant fleets "
-			+ "travel by courier. You give them from the flagship, and between systems you hear nothing at "
-			+ "all.\n\n"
+			+ "travel by courier, and enemy fleets on the way may catch them. You give them from the flagship, "
+			+ "and between systems you hear nothing at all.\n\n"
 			+ "On the map, a disc is yours. A square is the League, a hexagon the Purples and a triangle the "
 			+ "Concern. Independent worlds are rings, and pirates a cross. An arrowhead on the right is a "
 			+ "fleet of yours, and one on the left somebody else's. Four corners mark the next battle of the "

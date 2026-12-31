@@ -58,6 +58,8 @@ class Campaign {
   const Sighting& known(PartyId party, SystemId system) const {
     return state_.parties[party.index].known[system.index];
   }
+  // Where enemies of a party were last seen on the way of an order it would send now.
+  std::vector<SystemId> courier_dangers(PartyId from, SystemId to) const;
   // Whether news of that day has reached the party.
   bool has_heard(PartyId party, SystemId at, int day) const { return known(party, at).day >= day; }
 
@@ -185,6 +187,10 @@ class Campaign {
   Result check_assault(PartyId from, FleetId fleet) const;
 
   void move_fleets();
+  // Lets fleets catch the couriers that pass them today.
+  void watch_couriers();
+  // Whether fleets of one party stop the couriers of another.
+  bool stops_couriers(PartyId watcher, PartyId sender) const;
   void deliver_orders();
   void finish_work();
   void pay_everyone();

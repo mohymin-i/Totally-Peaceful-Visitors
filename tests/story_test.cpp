@@ -553,7 +553,7 @@ TEST_CASE("campaigns saved before last stands existed still load") {
     REQUIRE(found != std::string::npos);
     text.replace(found, part.size(), instead);
   };
-  remove("\"version\":6", "\"version\":5");
+  remove("\"version\":7", "\"version\":5");
   remove("\"hope\":0,");
   remove("\"fought_on\":false,");
   remove(",\"weak_since\":null");

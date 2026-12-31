@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <regex>
 
 #include "sim/campaign/campaign.hpp"
 #include "sim/campaign/save.hpp"
@@ -488,4 +489,139 @@ TEST_CASE("an order that reaches a fleet after it was captured changes nothing")
   wait(game, 2);
   CHECK(game.find_fleet(theirs)->in_port());
   CHECK(game.find_fleet(theirs)->owner == kPlayer);
+}
+
+// --- Couriers ---
+
+namespace {
+
+// The player's frigate is far from the flagship, and the League's cruiser waits halfway. Whoever can
+// catch a courier always does.
+struct Passage {
+  campaign::Campaign game;
+  campaign::FleetId frigate;
+  campaign::FleetId league;
+  campaign::SystemId halfway;
+  campaign::SystemId far;
+};
+Passage passage(bool at_war) {
+  campaign::Content data = content();
+  data.couriers_caught = 1.0;
+  auto start = settled();
+  start.submit(kPlayer, campaign::TransferShip{ship_named(start, "Mild Concern"), {}});
+  const auto frigate = fleet_with(start, "Mild Concern");
+  const auto league = fleet_with(start, "Rightful Owner");
+  const auto far = place("lief_cot");
+  const auto way = data.path(start.seat(kPlayer).at, far);
+  REQUIRE(way.size() > 1);
+  auto state = start.state();
+  // Nobody else is there, and the player has never heard of anyone there.
+  std::erase_if(state.fleets,
+                [&](const campaign::Fleet& fleet) { return fleet.at == way.front(); });
+  state.parties[kPlayer.index].known[way.front().index].view.fleets.clear();
+  std::ranges::find(state.fleets, frigate, &campaign::Fleet::id)->at = far;
+  std::ranges::find(state.fleets, league, &campaign::Fleet::id)->at = way.front();
+  state.parties[party("greens").index].at_war = at_war;
+  return {campaign::Campaign(data, state), frigate, league, way.front(), far};
+}
+bool heard(const campaign::Campaign& game, campaign::PartyId reader, EventKind kind) {
+  return std::ranges::any_of(game.news(), [&](const campaign::Message& message) {
+    return message.reader == reader && message.event.kind == kind;
+  });
+}
+
+}  // namespace
+
+TEST_CASE("an enemy on the way catches an order, and the player only notices the silence") {
+  auto [game, frigate, league, halfway, far] = passage(true);
+  const int days = game.content().courier_days(game.seat(kPlayer).at, far);
+  REQUIRE(game.submit(kPlayer, campaign::MoveFleet{frigate, halfway}) == Result::kAccepted);
+  int caught = 0;
+  for (int day = 1; day < 2 * days; ++day) {
+    REQUIRE(game.step());
+    if (happened(game, EventKind::kCourierCaught)) caught = day;
+    CHECK_FALSE(heard(game, kPlayer, EventKind::kCourierCaught));
+    CHECK_FALSE(heard(game, kPlayer, EventKind::kOrderLost));
+  }
+  CHECK(caught == game.content().courier_days(game.seat(kPlayer).at, halfway));
+  CHECK(game.find_fleet(frigate)->at == far);
+  CHECK(game.find_fleet(frigate)->in_port());
+  // By now, a reply would have been back.
+  REQUIRE(game.step());
+  CHECK(heard(game, kPlayer, EventKind::kOrderLost));
+  CHECK(game.state().couriers.empty());
+}
+
+TEST_CASE("only enemies who are able to stop a courier do") {
+  const auto arrives = [](Passage passage) {
+    auto& game = passage.game;
+    REQUIRE(game.submit(kPlayer, campaign::MoveFleet{passage.frigate, passage.halfway}) ==
+            Result::kAccepted);
+    wait(game, game.content().courier_days(game.seat(kPlayer).at, passage.far));
+    return !game.find_fleet(passage.frigate)->in_port();
+  };
+  CHECK_FALSE(arrives(passage(true)));
+  CHECK(arrives(passage(false)));
+  Passage wrecked = passage(true);
+  auto state = wrecked.game.state();
+  for (auto& ship : std::ranges::find(state.fleets, wrecked.league, &campaign::Fleet::id)->ships) {
+    ship.condition.hull = 0.01;
+  }
+  wrecked.game = campaign::Campaign(wrecked.game.content(), state);
+  CHECK(arrives(wrecked));
+  Passage lucky = passage(true);
+  campaign::Content calm = lucky.game.content();
+  calm.couriers_caught = 0.0;
+  lucky.game = campaign::Campaign(calm, lucky.game.state());
+  CHECK(arrives(lucky));
+}
+
+TEST_CASE("the player can catch the couriers of an enemy and read their orders") {
+  auto [game, frigate, league, halfway, far] = passage(true);
+  const auto greens = party("greens");
+  auto state = game.state();
+  // The other way round: the player waits on the way from the League's capital.
+  const auto way = game.content().path(state.parties[greens.index].seat, far);
+  REQUIRE(way.size() > 1);
+  std::ranges::find(state.fleets, league, &campaign::Fleet::id)->at = far;
+  std::ranges::find(state.fleets, flagship_fleet(game), &campaign::Fleet::id)->at = way.front();
+  game = campaign::Campaign(game.content(), state);
+  const auto goal = place("rathe_stead");
+  REQUIRE(game.submit(greens, campaign::MoveFleet{league, goal}) == Result::kAccepted);
+  wait(game, game.content().courier_days(game.seat(greens).at, way.front()));
+  REQUIRE(heard(game, kPlayer, EventKind::kCourierCaught));
+  const auto message = std::ranges::find(game.news(), kPlayer, &campaign::Message::reader);
+  CHECK(message->event.other == greens);
+  CHECK(message->event.detail == game.content().systems[goal.index].name);
+  for (int i = 0; i < 300; ++i) {
+    REQUIRE(game.step());
+    CHECK_FALSE(heard(game, greens, EventKind::kCourierCaught));
+  }
+  CHECK(game.find_fleet(league)->at == far);
+}
+
+TEST_CASE("the dangers named before an order are those the player has heard of") {
+  auto [game, frigate, league, halfway, far] = passage(true);
+  CHECK(game.courier_dangers(kPlayer, far).empty());
+  wait(game, game.content().courier_days(game.seat(kPlayer).at, halfway) + 1);
+  CHECK(game.courier_dangers(kPlayer, far) == std::vector{halfway});
+  CHECK(game.courier_dangers(kPlayer, halfway).empty());
+}
+
+TEST_CASE("couriers survive saving, and those from older saves get through") {
+  auto [game, frigate, league, halfway, far] = passage(true);
+  REQUIRE(game.submit(kPlayer, campaign::MoveFleet{frigate, halfway}) == Result::kAccepted);
+  REQUIRE(game.step());
+  const auto finish = [&](campaign::Campaign copy) {
+    wait(copy, copy.content().courier_days(copy.seat(kPlayer).at, far));
+    return !copy.find_fleet(frigate)->in_port();
+  };
+  const std::string saved = campaign::save(game);
+  CHECK_FALSE(finish(campaign::load(game.content(), saved)));
+  std::string old = std::regex_replace(saved, std::regex(R"("version":7)"), "\"version\":6");
+  old = std::regex_replace(
+      old, std::regex(R"re(,"sent_day":\d+,"sent_from":\{"index":\d+\})re"), "");
+  old = std::regex_replace(old, std::regex(R"("caught":false,)"), "");
+  REQUIRE(old.size() < saved.size() - 40);
+  CHECK(finish(campaign::load(game.content(), old)));
 }

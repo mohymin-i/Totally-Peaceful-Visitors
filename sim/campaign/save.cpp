@@ -111,7 +111,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PartyState, purse, opinion, seat, unpaid_days
                                    days_without_ships, at_war, ally, favor, next_plan_day, missions,
                                    strikes_from_day, lair_known, known)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Construction, at, owner, ship_class, name, ready_day)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Courier, from, command, to, arrives_day)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Courier, from, command, to, arrives_day, sent_from, sent_day,
+                                   caught)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Event, kind, day, at, who, other, detail)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Message, reader, event)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(HeardNews, day, event)
@@ -137,14 +138,24 @@ namespace {
 using Json = nlohmann::json;
 
 // Raise this whenever the saved state changes shape.
-constexpr int kVersion = 6;
+constexpr int kVersion = 7;
 
 // Version 5 knew no last stands.
 void update_from_5(Json& json) {
-  json["version"] = kVersion;
+  json["version"] = 6;
   json.at("state").at("story").update(
       {{"hope", Hope::kSome}, {"weak_since", nullptr}, {"fought_on", false}});
   json.at("state").at("admiral").update({{"legend", false}, {"campaign", 0}});
+}
+
+// In version 6, nobody could catch a courier. Those on their way then still get through.
+void update_from_6(Json& json) {
+  json["version"] = 7;
+  for (Json& courier : json.at("state").at("couriers")) {
+    courier["sent_from"] = courier.at("to");
+    courier["sent_day"] = courier.at("arrives_day");
+    courier["caught"] = false;
+  }
 }
 
 template <typename Items>
@@ -180,6 +191,7 @@ Campaign load(Content content, const std::string& text) {
   try {
     Json json = Json::parse(text);
     if (json.at("version") == 5) update_from_5(json);
+    if (json.at("version") == 6) update_from_6(json);
     if (json.at("version").get<int>() != kVersion) {
       throw std::runtime_error("it comes from another version of the game");
     }

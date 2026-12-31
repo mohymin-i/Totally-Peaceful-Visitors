@@ -840,7 +840,9 @@ Implementation is **[Proposed]**:
 
 - It applies only to the story's campaign layer, between star systems. It never affects sensors, orders or communication during a battle.
 - Standalone battles and multiplayer do not use it.
-- Messages and orders are carried by ships and can be delayed. That they can also be intercepted or lost is *not built yet*.
+- Messages and orders are carried by ships and can be delayed.
+- **Caught couriers:** a fleet catches three in ten enemy couriers that pass the system it is in, and reads the order. The sender only notices when no answer comes. Orders name the known dangers on their way before they are sent.
+- Only orders can be caught. News travels with every ship, so nobody can stop it, and letters between rulers are left alone, because everyone wants their own to arrive.
 - Each faction stores its own last-known state of every system, with the date of that information.
 - The campaign map shows what the player **knows**, including its age.
 - The enemy campaign AI follows the same rule and never reads the true campaign state.

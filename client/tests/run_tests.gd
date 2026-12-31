@@ -2091,6 +2091,12 @@ func test_campaign_orders() -> void:
 	campaign.panels.ask_send()
 	press_overlay_button("Send")
 	check(campaign.fleet_place(campaign.fleets[1]).begins_with("sent to"), "a distant fleet is out of sight")
+	var risks: Array = range(campaign.systems.size()).map(campaign.courier_risk).filter(
+			func(risk: String) -> bool: return risk != "")
+	check(not risks.is_empty() and risks.size() < campaign.systems.size(),
+			"some orders have to pass a known enemy")
+	check(risks.all(func(risk: String) -> bool: return risk.ends_with(" may catch the courier.")),
+			"the danger is named")
 	campaign.select_system(0)
 	campaign.panels.ask_build(0, "light_frigate")
 	press_overlay_button("Build")
@@ -2178,7 +2184,8 @@ func test_campaign_news_text() -> void:
 			"militia_raised", "crews_unpaid", "system_changed", "battle", "ship_lost", "ship_captured",
 			"ship_recovered", "ship_returned", "prisoners_taken", "prisoners_returned", "offer_accepted",
 			"offer_refused", "revolt_began", "revolt_crushed", "vote_lost", "raided", "allied",
-			"favor_asked", "favor_done", "band_destroyed", "peace_offered", "peace_signed"]:
+			"favor_asked", "favor_done", "band_destroyed", "peace_offered", "peace_signed", "order_lost",
+			"courier_caught"]:
 		for who: int in [0, 1]:
 			var event := {kind = kind, day = 3, heard = 5, at = 1, who = who, other = 1 - who,
 					detail = "revolt" if kind == "system_changed" else "Mild Concern"}

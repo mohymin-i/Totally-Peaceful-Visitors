@@ -37,7 +37,9 @@ void Campaign::report(EventKind kind, SystemId at, PartyId who, PartyId other, s
   events_.push_back(event);
   for (std::size_t i = 0; i < state_.parties.size(); ++i) {
     const PartyId reader{i};
-    if (is_public(kind) || reader == who || reader == other) state_.mail.push_back({reader, event});
+    // Whoever catches a courier keeps quiet about it.
+    const bool involved = reader == who || (reader == other && kind != EventKind::kCourierCaught);
+    if (is_public(kind) || involved) state_.mail.push_back({reader, event});
   }
 }
 
@@ -74,6 +76,21 @@ void Campaign::record_history() {
       history.erase(history.begin());
     }
   }
+}
+
+std::vector<SystemId> Campaign::courier_dangers(PartyId from, SystemId to) const {
+  std::vector<SystemId> dangers;
+  for (const SystemId stop : content_.path(seat(from).at, to)) {
+    if (stop == to) break;
+    const std::vector<SeenFleet>& fleets = known(from, stop).view.fleets;
+    const bool watched = std::ranges::any_of(fleets, [&](const SeenFleet& fleet) {
+      const bool able =
+          std::ranges::any_of(fleet.ships, [](const SeenShip& ship) { return ship.points > 0.0; });
+      return able && stops_couriers(fleet.owner, from);
+    });
+    if (watched) dangers.push_back(stop);
+  }
+  return dangers;
 }
 
 void Campaign::update_known(PartyId party) {

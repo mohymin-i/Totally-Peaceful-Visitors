@@ -95,6 +95,8 @@ The years are the median. Every other campaign was still undecided after 30 year
 | Nobody attacked a worn-out player during the acts against the Purples and the Yellows, so ruinous victories had no price | A faction at war also takes systems of the player that it has no claim to |
 | An order that reached a fleet after its capture crashed the game | Such an order now fails |
 
+**Catching couriers** came later, and did not make campaigns harder. Of 20 campaigns each, `careful` reached the peace in 17, `bold` in 16 and `loner` in 13, against 14, 17 and 9 without it. Differences this small are chance.
+
 **Still open:** the second act remains the hardest, Manpower stops mattering later on, and a campaign takes 12 to 20 years on the map.
 
 ## Hopeless campaigns
