@@ -36,7 +36,16 @@ For the player, surrounding pays most when outgunned: in `stern_letter` the auto
 - Does choosing between two parties feel like a real choice, or is one of them usually the obvious one?
 - Is it worth boarding ships for prizes? Automatic players seize only about one per run.
 
-## 5. Is the level creator easy to understand?
+## 5. Is the endless wave hard enough, and fair?
+
+**Suggestion:** decide after two or three visits on Normal. All of this is in the `endless` part of `data/survival.json`.
+
+- Are you hard pressed early enough? Automatic defenders keep their shields up for about the first 9 minutes, and fall after about 11.
+- Does playing well pay off? Defenders who get no orders last only about a minute less than the automatic commander, and nobody has measured a person.
+- Should the levels differ more? The automatic player lasts 12 minutes on Easy and 10 on Almost impossible.
+- Can you still follow the map with ten or more visitors on it?
+
+## 6. Is the level creator easy to understand?
 
 **Suggestion:** decide after making one level from nothing and one from a copy.
 

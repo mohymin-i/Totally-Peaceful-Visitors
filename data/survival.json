@@ -25,6 +25,21 @@
     "arrival_speed": 0.3,
     "start_scatter": 4
   },
+  "endless": {
+    "briefing": "Somebody has passed on your address. Visitors turn up one by one at first, and then in groups, each larger and better equipped than the last. There are no visiting hours, so nobody goes home, and there is no lull to repair or trade in. Word of each group reaches you shortly before it does. Hold out for as long as you can.",
+    "first_points": 150,
+    "growth": 1.15,
+    "more_ships": 0.34,
+    "most_ships": 8,
+    "most_present": 14,
+    "most_fittings": 8,
+    "warning_seconds": 30,
+    "stagger_seconds": 8,
+    "gap_seconds": 75,
+    "gap_shrink": 0.97,
+    "least_gap_seconds": 40,
+    "visitors": ["salesmen", "bailiffs", "relatives", "wedding_party", "birdwatchers", "landlord"]
+  },
   "first_ships": [
     { "name": "Kind Regards", "class": "heavy_cruiser" },
     { "name": "Mild Concern", "class": "light_frigate" },

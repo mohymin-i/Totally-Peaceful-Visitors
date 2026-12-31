@@ -28,37 +28,47 @@ Battle::Battle(const Scenario& scenario, Random random)
       random_(random),
       boarding_seed_(random_.next()) {
   const double scatter = scenario.start_scatter;
-  for (const ShipSetup& setup : scenario.ships) {
-    Ship ship;
-    ship.name = setup.name;
-    ship.side = setup.side;
-    ship.ship_class = setup.ship_class;
-    ship.motion = setup.motion;
-    ship.heading = angle_difference(0.0, setup.heading);  // Within half a turn either way.
-    ship.arrives_at_seconds = setup.arrives_at_seconds;
+  for (ShipSetup setup : scenario.ships) {
     // Stations keep their exact position, because scatter would disturb their orbit.
-    if (ship.can_maneuver()) {
-      ship.motion.position.x += random_.uniform(-scatter, scatter);
-      ship.motion.position.y += random_.uniform(-scatter, scatter);
+    if (setup.ship_class.max_acceleration > 0.0) {
+      setup.motion.position.x += random_.uniform(-scatter, scatter);
+      setup.motion.position.y += random_.uniform(-scatter, scatter);
     }
-    ship.status = setup.arrives_at_seconds > 0.0 ? ShipStatus::kNotArrived : ShipStatus::kActive;
-    const ShipCondition condition = setup.condition.value_or(new_condition(setup.ship_class));
-    ship.hull = condition.hull;
-    ship.gauges = condition.gauges;
-    ship.population = condition.population;
-    ship.boarding_craft = condition.boarding_craft;
-    ship.fighters = condition.fighters;
-    ship.power = setup.ship_class.power_capacity;
-    for (const Gauge gauge : kGauges) {
-      // Anything too worn to restart does not work at the start either.
-      ship.failed[gauge] = ship.ship_class.gauges[gauge] > 0.0 &&
-                           ship.gauge_fraction(gauge) < restart_share(gauge, rules_);
-    }
-    ship.reloads.assign(setup.ship_class.batteries.size(), 0.0);
-    ship.hold_position = ship.motion.position;
-    start_points_.push_back(current_points(ship, 0.0, rules_.points));
-    ships_.push_back(ship);
+    add(setup);
   }
+}
+
+void Battle::add(const ShipSetup& setup) {
+  Ship ship;
+  ship.name = setup.name;
+  ship.side = setup.side;
+  ship.ship_class = setup.ship_class;
+  ship.motion = setup.motion;
+  ship.heading = angle_difference(0.0, setup.heading);  // Within half a turn either way.
+  ship.arrives_at_seconds = setup.arrives_at_seconds;
+  ship.status = setup.arrives_at_seconds > 0.0 ? ShipStatus::kNotArrived : ShipStatus::kActive;
+  const ShipCondition condition = setup.condition.value_or(new_condition(setup.ship_class));
+  ship.hull = condition.hull;
+  ship.gauges = condition.gauges;
+  ship.population = condition.population;
+  ship.boarding_craft = condition.boarding_craft;
+  ship.fighters = condition.fighters;
+  ship.power = setup.ship_class.power_capacity;
+  for (const Gauge gauge : kGauges) {
+    // Anything too worn to restart does not work at the start either.
+    ship.failed[gauge] = ship.ship_class.gauges[gauge] > 0.0 &&
+                         ship.gauge_fraction(gauge) < restart_share(gauge, rules_);
+  }
+  ship.reloads.assign(setup.ship_class.batteries.size(), 0.0);
+  ship.hold_position = ship.motion.position;
+  start_points_.push_back(current_points(ship, 0.0, rules_.points));
+  ships_.push_back(ship);
+}
+
+void Battle::expect(const ShipSetup& setup) {
+  add(setup);
+  // Even if it is due already, so that its arrival is reported like any other.
+  ships_.back().status = ShipStatus::kNotArrived;
 }
 
 // --- Commands ---
@@ -283,10 +293,12 @@ void Battle::move_ships() {
     if (crashed) {
       const bool is_news = ship.active() && !ship.air_lost;
       ship.status = ShipStatus::kDestroyed;
+      calm(ship);
       events_.push_back({EventKind::kDestroyed, id_of(ship), id_of(ship)});
       if (is_news) spread_news(ship);
     } else if (ship.active() && boundary_share(bodies_, ship.motion.position) > 1.0) {
       ship.status = ShipStatus::kDeparted;
+      calm(ship);
       events_.push_back({EventKind::kDeparted, id_of(ship), id_of(ship)});
     }
   }

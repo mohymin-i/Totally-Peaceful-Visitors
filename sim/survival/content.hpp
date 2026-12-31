@@ -124,6 +124,28 @@ struct Tuning {
   double start_scatter = 0.0;
 };
 
+// The one wave that never ends. See endless.hpp.
+struct EndlessTuning {
+  std::string briefing;
+  // Points that the first group is worth, and how much more each group brings.
+  double first_points = 0.0;
+  double growth = 0.0;
+  // How many more ships each group may have than the one before, usually less than one.
+  double more_ships = 0.0;
+  int most_ships = 0;     // In one group.
+  int most_present = 0;   // Of all groups, so that a battle stays readable.
+  int most_fittings = 0;  // For each ship.
+  // From the news of a group to its first ship, and from each of its ships to the next.
+  double warning_seconds = 0.0;
+  double stagger_seconds = 0.0;
+  // From one group to the next, by which share that shrinks each time, and the least it can be.
+  double gap_seconds = 0.0;
+  double gap_shrink = 0.0;
+  double least_gap_seconds = 0.0;
+  // Kinds that come. Some only make sense where the player can choose, or read about them first.
+  std::vector<std::string> visitors;
+};
+
 struct FirstShip {
   std::string name;
   std::string ship_class;
@@ -141,6 +163,7 @@ struct Content {
   std::vector<ShipClass> ship_classes;
   std::string station_class;
   Tuning tuning;
+  EndlessTuning endless;
   std::vector<Fitting> fittings;
   std::vector<VisitorKind> visitors;
   std::vector<Place> places;

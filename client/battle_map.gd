@@ -77,6 +77,8 @@ func _draw() -> void:
 	for i: int in battle.ships.size():
 		if battle.ships[i].status not in ["not_arrived", "departed", "destroyed"]:
 			_draw_ship(i)
+		elif battle.survival.endless and battle.ships[i].status == "not_arrived":
+			_draw_arrival(battle.ships[i])
 	for swarm: Dictionary in battle.state.swarms:
 		_draw_swarm(swarm)
 	# On the left, above where the fleet arrives and below the bars. Last, so it makes way for the names
@@ -95,6 +97,16 @@ func _draw_paused() -> void:
 	_label(Vector2(get_viewport_rect().size.x / 2.0, battle.hud.map_top() + 32.0
 			* battle.settings.text_scale), "PAUSED", _color(&"warning"), 22)
 	_draw_labels()
+
+
+## Where an announced visitor will appear, and when, so that somebody can be there to say hello.
+func _draw_arrival(ship: Dictionary) -> void:
+	var middle := to_screen(ship.position)
+	var color := _color(&"enemy")
+	draw_polyline(PackedVector2Array([middle + Vector2(0, -9), middle + Vector2(9, 0),
+			middle + Vector2(0, 9), middle + Vector2(-9, 0), middle + Vector2(0, -9)]), color, 1.5, true)
+	_label(middle + Vector2(0, 26), "◆ IN %s" % Hud.time_text(maxf(0.0, ship.arrives_at
+			- battle.state.seconds)), color, 12)
 
 
 func _draw_gun_arcs(ship: Dictionary) -> void:

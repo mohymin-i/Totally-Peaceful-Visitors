@@ -121,14 +121,17 @@ func new_battle(battle_seed: int) -> void:
 	_seed = battle_seed
 	sim = BattleSim.new()
 	difficulties = sim.list_difficulties(data_dir)
-	# A run of survival keeps the level it began with.
-	difficulty = _find_difficulty(survival.state.difficulty if survival.fighting else settings.difficulty)
+	# A run of survival in waves keeps the level it began with.
+	difficulty = _find_difficulty(survival.state.get("difficulty", settings.difficulty)
+			if survival.fighting else settings.difficulty)
 	if scenario == TUTORIAL and is_separate() and not difficulties.is_empty():
 		difficulty = difficulties[0]  # Lessons should not depend on the player's usual level.
 	var level: String = difficulty.get("id", "")
 	var error := ""
 	if campaign.fighting:
 		error = sim.start_campaign_battle(data_dir, campaign.sim, level)
+	elif survival.endless:
+		error = sim.start_endless(data_dir, survival.place, battle_seed, level)
 	elif survival.fighting:
 		error = sim.start_survival_battle(data_dir, survival.sim, level)
 	elif creator.playing:
@@ -229,8 +232,13 @@ func _process(delta: float) -> void:
 				paused = true
 		var news: bool = survival.just_cleared() if survival.fighting \
 				else state.objective_status != objective_before and not state.finished
-		if news:
+		var coming := survival.announcement()
+		if coming != "":
+			hud.log_news(coming)
+			news = true
+		elif news:
 			hud.log_objective()
+		if news:
 			if settings.pause_on_events:
 				paused = true
 		if state.finished:

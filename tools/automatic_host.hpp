@@ -3,6 +3,7 @@
 #include <span>
 #include <string>
 
+#include "sim/survival/endless.hpp"
 #include "sim/survival/survival.hpp"
 
 // A simple way to spend a lull, to measure the balance of survival without a player. The battles
@@ -30,3 +31,18 @@ struct Visit {
 };
 // Fights the battle that is waiting, with automatic commanders on both sides.
 Visit play_visit(sim::survival::Survival& run, const sim::CommanderRules& visitors);
+
+struct EndlessVisit {
+  double seconds = 0.0;
+  int groups = 0;
+  sim::survival::EndlessTally tally;
+  int most_present = 0;
+  bool station_lost = false;
+  // When each group was announced, and the points of all visitors who were there at that time.
+  std::vector<double> group_seconds;
+  std::vector<double> group_points;
+};
+// Defends a place until it falls, or for `most_seconds`.
+EndlessVisit play_endless(const sim::survival::Content& content, const sim::survival::Place& place,
+                          const sim::CommanderRules& visitors, std::uint64_t seed,
+                          double most_seconds);

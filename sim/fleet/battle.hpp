@@ -81,6 +81,11 @@ class Battle {
   // what an accepted one caused.
   CommandResult submit(const Command& command);
 
+  // Announces a ship that the scenario did not know about. It arrives at its time, or with the next
+  // step if that has passed. Not a command, because nobody in the battle decides it: like the
+  // scenario, it says who takes part. Earlier ships keep their numbers.
+  void expect(const ShipSetup& setup);
+
   // Advances the battle by one fixed timestep.
   void step();
 
@@ -152,6 +157,7 @@ class Battle {
   std::uint64_t state_hash() const;
 
  private:
+  void add(const ShipSetup& setup);
   CommandResult apply(const SetCourse& command);
   CommandResult apply(const HoldRange& command);
   CommandResult apply(const HoldOrbit& command);

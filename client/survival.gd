@@ -7,6 +7,8 @@ extends Node
 const SAVE := "run.json"
 ## Best results are kept with those of the challenges, as the number of waves survived.
 const RECORD := "survival"
+## The same for endless visits, in minutes held.
+const ENDLESS_RECORD := "endless"
 const FATES: Dictionary = {safe = "still with you", recovered = "out of action, but towed home",
 		lost = "lost", prize = "seized", salvaged = "sold for scrap", escaped = "went home"}
 
@@ -14,14 +16,20 @@ var battle: BattleView
 var hud: Hud
 ## Null while no run is open.
 var sim: SurvivalSim
-## Whether a wave is on screen.
+## Whether a wave is on screen, and whether it is the one that never ends. That one has no run around
+## it: no lulls, no Materiel and nothing to save.
 var fighting := false
+var endless := false
+## Where the endless one takes place, by id.
+var place := ""
 var state: Dictionary = {}
 ## Where to save. Tests replace it, so that they never touch a player's run.
 var save_dir := "user://survival"
 
 ## Whether the player knows that every visitor of this wave is beaten.
 var _is_told := false
+## How many groups of an endless visit the player knows about.
+var _announced := 0
 ## Which button of the window was used last, so that the next one can go on from there.
 var _chosen := 0
 
@@ -37,39 +45,61 @@ func _enter_tree() -> void:
 func show_menu() -> void:
 	close()
 	battle.close_battle()
-	var text := "You look after a station, and visitors keep turning up. Nobody invited them. Hold out " \
-			+ "for as many waves as you can."
+	hud.show_window("Survival", "You look after a station, and visitors keep turning up. Nobody invited "
+			+ "them.", [["Back", hud.show_menu]])
 	var saved := _saved()
-	if saved != null:
-		text += " Whoever starts a new run gives up the one that can be continued."
-	hud.show_window("Survival", text, [["How it works", show_help.bind(show_menu)], ["Back", hud.show_menu]])
 	if saved != null:
 		var run := saved.get_state()
 		hud.add_choice("Continue", resume)
 		_add_note("Wave %d at %s, on %s." % [run.wave, run.place, _level_name(run.difficulty)])
+	hud.add_choice("In waves", show_places.bind(false))
+	_add_note("One party at a time, with a lull after each to repair, trade and choose who comes in next. "
+			+ "The run is saved in every lull. %s" % best_results())
+	hud.add_choice("Endless", show_places.bind(true))
+	_add_note("One wave that never ends. They come one by one, then in larger and larger groups with "
+			+ "stronger and stronger ships, and there is no lull. %s" % best_times())
+	hud.focus_window()
+
+
+## Where a new run takes place, and how hard it is.
+func show_places(is_endless: bool) -> void:
+	var text := "Where do you live?"
+	if not is_endless and _saved() != null:
+		text += " Whoever starts a new run gives up the one that can be continued."
+	var back := show_places.bind(is_endless)
+	hud.show_window("Endless" if is_endless else "In waves", text, [
+			["How it works", (show_endless_help if is_endless else show_help).bind(back)], ["Back", show_menu]])
 	var levels := battle.difficulties
-	for place: Dictionary in SurvivalSim.new().list_places(battle.data_dir):
-		hud.add_choice(place.name, begin.bind(place.id)).accessibility_description = place.note
-		_add_note(place.note)
-	var level := hud.add_options("Difficulty of a new run", levels.map(
+	for entry: Dictionary in SurvivalSim.new().list_places(battle.data_dir):
+		hud.add_choice(entry.name, (begin_endless if is_endless else begin).bind(entry.id)) \
+				.accessibility_description = entry.note
+		_add_note(entry.note)
+	var level := hud.add_options("Difficulty", levels.map(
 			func(entry: Dictionary) -> String: return entry.name))
-	level.select(maxi(0, levels.find(battle.difficulty)))
+	level.select(maxi(0, levels.find_custom(
+			func(entry: Dictionary) -> bool: return entry.id == battle.settings.difficulty)))
 	level.item_selected.connect(func(index: int) -> void:
 		battle.settings.change(&"difficulty", levels[index].id)
 		battle.difficulty = levels[index])
-	var best := best_results()
-	if best != "":
-		_add_note(best)
 	hud.focus_window()
 
 
 ## The waves survived at each level that was tried, or "".
 func best_results() -> String:
+	return _best(RECORD, func(best: float) -> String: return _waves(roundi(best)))
+
+
+## The time held in endless visits at each level that was tried, or "".
+func best_times() -> String:
+	return _best(ENDLESS_RECORD, func(best: float) -> String: return _time(60.0 * best))
+
+
+func _best(record: String, describe: Callable) -> String:
 	var parts: Array[String] = []
 	for level: Dictionary in battle.difficulties:
-		var best := battle.settings.best_score(RECORD, level.id)
+		var best := battle.settings.best_score(record, level.id)
 		if not is_nan(best):
-			parts.append("%s on %s" % [_waves(roundi(best)), level.name])
+			parts.append("%s on %s" % [describe.call(best), level.name])
 	return "" if parts.is_empty() else "Your best: %s." % ", ".join(parts)
 
 
@@ -91,9 +121,32 @@ func show_help(back: Callable) -> void:
 			[["Back", back]])
 
 
-func begin(place: String) -> void:
+func show_endless_help(back: Callable) -> void:
+	hud.show_window("How an endless visit works", "\n\n".join([
+			"It is a single battle beside your station. It ends when the station falls, or when nobody is left "
+			+ "to defend it. The time you held out is your result, and it also counts if you leave early.",
+			"At first they come alone. Every group after that is worth more than the last: more ships, then "
+			+ "bigger ones, then better equipped ones. Every fifth group is the landlord's. The time between "
+			+ "groups shrinks, and if you beat everyone, the next group is called at once.",
+			"Word of a group reaches you before it arrives, and the map shows where each ship will appear. Some "
+			+ "go for the station and some for your ships.",
+			"Nobody among them gives up a place at the door to rest, so ships that keep pressing on run out of "
+			+ "power. Yours can take turns. There is no workshop, so what is lost stays lost."]),
+			[["Back", back]])
+
+
+func begin_endless(where: String) -> void:
+	close()
+	place = where
+	endless = true
+	fighting = true
+	_announced = 0
+	battle.new_battle(int(Time.get_unix_time_from_system()))
+
+
+func begin(where: String) -> void:
 	var fresh := SurvivalSim.new()
-	var error := fresh.start(battle.data_dir, place, int(Time.get_unix_time_from_system() * 1000.0),
+	var error := fresh.start(battle.data_dir, where, int(Time.get_unix_time_from_system() * 1000.0),
 			battle.difficulty.id)
 	if error != "":
 		hud.show_error(error)
@@ -115,13 +168,17 @@ func resume() -> void:
 func _open(opened: SurvivalSim) -> void:
 	sim = opened
 	fighting = false
+	endless = false
 	state = sim.get_state()
 
 
 ## Puts the run away. It was saved when the lull began and after every order since.
 func close() -> void:
+	if endless:
+		_record_time()
 	sim = null
 	fighting = false
+	endless = false
 	state = {}
 
 
@@ -293,8 +350,34 @@ func just_cleared() -> bool:
 	return is_news
 
 
+## Tells of a group in an endless visit, but only the first time. Otherwise "".
+func announcement() -> String:
+	if not endless or battle.state.endless.groups <= _announced:
+		return ""
+	var group: Dictionary = battle.state.endless
+	_announced = group.groups
+	return "Group %d is on its way: %s, %s from %s" % [group.groups, group.name.to_lower(),
+			"1 ship" if group.ships == 1 else "%d ships" % group.ships,
+			_sides(group.angles.map(func(angle: float) -> String: return "the " + Hud.compass(angle)))]
+
+
+## Who else is on the way in an endless visit, or "" if nobody is.
+func coming_text() -> String:
+	var coming := battle.ships.filter(
+			func(ship: Dictionary) -> bool: return ship.status == "not_arrived")
+	if coming.is_empty():
+		return ""
+	coming.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.arrives_at < b.arrives_at)
+	var from: Vector2 = coming[0].position - battle.setup.bodies[0].position
+	return "%d on the way, %s from the %s in %s" % [coming.size(), "the next" if coming.size() > 1
+			else "coming", Hud.compass(from.angle()), _time(coming[0].arrives_at - battle.state.seconds)]
+
+
 ## The top bar during a wave.
 func wave_text() -> String:
+	if endless:
+		return "%s. %d here, %d beaten" % [battle.setup.title, battle.state.endless.present,
+				battle.state.endless.beaten]
 	if battle.state.visit == "cleared":
 		return "%s. All beaten, %s left to board them" % [battle.setup.title, _time(battle.state.visit_seconds)]
 	var left := battle.ships.filter(func(ship: Dictionary) -> bool:
@@ -305,6 +388,9 @@ func wave_text() -> String:
 
 ## Ends the wave and says what became of everyone.
 func finish_battle() -> void:
+	if endless:
+		_finish_endless()
+		return
 	var report := battle.sim.conclude_survival(sim)
 	if report.is_empty():
 		return
@@ -333,6 +419,33 @@ func finish_battle() -> void:
 			tally.beaten, tally.seized, best_results()])
 	hud.show_window("The visitors are staying", "\n".join(lines),
 			[["New run", show_menu], ["Main menu", hud.show_menu]])
+
+
+func _finish_endless() -> void:
+	var before := battle.settings.best_score(ENDLESS_RECORD, battle.difficulty.id)
+	_record_time()
+	var tally: Dictionary = battle.state.endless
+	var station: Dictionary = battle.ships[0]
+	var lines: Array[String] = [("%s has fallen." % station.name if station.status != "active"
+			or station.air_lost else "Nobody is left to defend %s." % station.name)
+			+ " You held out for %s on %s. Groups sent: %d. Visitors beaten: %d, seized: %d."
+			% [_time(battle.state.seconds), battle.difficulty.name, tally.groups, tally.beaten, tally.seized]]
+	if not is_nan(before):
+		lines.append("That is your best time yet." if battle.state.seconds > 60.0 * before
+				else "Your best time is %s." % _time(60.0 * before))
+	lines.append("")
+	for ship: Dictionary in battle.ships:
+		if not ship.enemy:
+			lines.append("%s: %s" % [ship.name, ship.status])
+	hud.show_window("The visitors are staying", "\n".join(lines), [
+			["Try again", begin_endless.bind(place)], ["Survival", show_menu], ["Main menu", hud.show_menu]])
+
+
+func _record_time() -> void:
+	if battle.state.get("seconds", 0.0) > 0.0:
+		# The settings keep nothing above 100.
+		battle.settings.record_score(ENDLESS_RECORD, battle.difficulty.id,
+				minf(battle.state.seconds / 60.0, 100.0))
 
 
 # --- Words ---

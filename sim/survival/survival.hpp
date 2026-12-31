@@ -12,41 +12,14 @@
 #include "sim/fleet/battle_result.hpp"
 #include "sim/fleet/scenario.hpp"
 #include "sim/survival/content.hpp"
+#include "sim/survival/visitors.hpp"
 
 namespace sim::survival {
 
 // A run of survival: wave after wave of visitors, each a battle of its own, and a lull between any
-// two for repairs, trade and the choice of who comes in next. Separate battles were preferred over
-// one that never ends, because each keeps to the usual length, the run can be saved between them,
-// and nothing about the battle rules has to change.
-
-// Classes, fittings and the like are kept by id, so that saved runs outlast changes to the data.
-struct HostShip {
-  std::string name;
-  std::string ship_class;
-  std::vector<std::string> fittings;
-  ShipCondition condition;
-};
-
-struct Visitor {
-  std::string name;
-  std::string ship_class;
-  std::vector<std::string> fittings;
-  std::size_t group = 0;
-};
-
-// Visitors who arrive together.
-struct Group {
-  double angle = 0.0;  // Seen from the first body.
-  double arrives_seconds = 0.0;
-};
-
-// A party at the door.
-struct Party {
-  std::string kind;
-  std::vector<Group> groups;
-  std::vector<Visitor> ships;
-};
+// two for repairs, trade and the choice of who comes in next. Because the battles are separate,
+// each keeps to the usual length, and the run can be saved between them.
+// For the other way to play, see endless.hpp.
 
 enum class Phase {
   kLull,   // The player repairs, trades and chooses who comes in.
@@ -207,12 +180,10 @@ class Survival {
 
   // Gets everything ready for a lull before the current wave.
   void prepare_lull(Random& random);
-  Party gather(const VisitorKind& kind, std::vector<std::string>& taken, Random& random) const;
   std::vector<std::string> names_in_use() const;
   bool has_room(const HostShip& ship) const;
   // What a crew can do without help or Materiel.
   void rest(HostShip& ship) const;
-  ShipCondition visitor_condition(const VisitorKind& kind, const ShipClass& type) const;
 
   Content content_;
   State state_;

@@ -36,7 +36,7 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 
 - **Tutorial:** teaches the player how to play.
 - **Campaign:** the story mode.
-- **Survival:** wave after wave of visitors against one station. Added at the designer's request on 2026-12-30.
+- **Survival:** visitors against one station, either wave after wave or in one wave that never ends. Added at the designer's request on 2026-12-30.
 - **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. **[Proposed]**
 - **Level creator:** players make battles of their own and play them. Added at the designer's request on 2026-12-30.
 - **Settings:** the same settings as during a battle.
@@ -45,11 +45,18 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 
 ### Survival [Proposed]
 
-The designer asked for a creative survival mode that comes in waves, on 2026-12-30. That is **[Decided]**, and everything below is a proposal that no person has played yet.
+**[Decided]** The designer asked for two things on 2026-12-30:
 
-**The idea:** the player looks after a station, and visitors keep turning up uninvited. This time they claim to be the peaceful ones. The run ends when the station falls, or when no ship is left to defend it. The result is the number of waves survived, kept for each difficulty.
+- A creative survival mode that comes in waves.
+- An endless survival wave. New ships appear one by one, then in larger and larger groups, with more and more powerful ships. The player should be hard pressed to defend against them.
 
-**Each wave is a battle of its own,** with a lull before the next. One battle that never ends was the alternative. Separate battles keep a length that people can finish in one sitting, can be saved in between, and need no new battle rules.
+Everything below is a proposal that no person has played yet. That includes offering the two side by side, as "In waves" and "Endless".
+
+**The idea:** the player looks after a station, and visitors keep turning up uninvited. This time they claim to be the peaceful ones. It ends when the station falls, or when no ship is left to defend it.
+
+#### In waves
+
+The result is the number of waves survived, kept for each difficulty. Each wave is a battle of its own, with a lull before the next, so a run can be saved in between.
 
 - **Visiting hours:** a wave lasts 12 minutes at most, less than the 15 to 20 minutes of other battles, because a run has many of them. Whoever is left then goes home. If every visitor is out of action earlier, the player may end the wave, or use the time to board their ships.
 - **Damage stays.** Between waves, crews patch up only the worst of it. Ships that were put out of action are towed home, unless they were destroyed, seized or left without air or crew.
@@ -65,6 +72,21 @@ The designer asked for a creative survival mode that comes in waves, on 2026-12-
 **The run saves itself** in every lull. Leaving a wave halfway goes back to the lull before it, and the same choice brings the same battle.
 
 Automatic players survive about 9 waves if they spend well and 6 if they never spend anything. See `tools/run_survival.cpp`.
+
+#### Endless
+
+The result is the time held out, kept for each difficulty. It is one battle without lulls, trade or saving, and leaving early still counts.
+
+- **Groups grow in number, class and equipment.** The first three are a single light frigate each. Every group is worth 15% more points than the one before, and may have one more ship about every third group, up to eight. Points that ships do not use up buy fittings.
+- **Groups come faster and faster:** 75 seconds apart at first, and 40 at the least. If nobody is left, the next one is called at once, so playing well brings stronger visitors sooner.
+- **Each group is announced** 30 seconds ahead, with its side and size, and the map marks where every ship will appear. Being hard pressed should come from the visitors, not from surprise. Its ships arrive one by one.
+- **At most 14 visitors** are present or on their way at once. More would be hard to follow on the map.
+- **Visitors never pull back to rest.** With others always arriving, the enemy commander rested most of its ships, and fights dragged on without a result. Without rest, about twice as many visitors are beaten. The player's ships can still take turns.
+- **Lost tourists and creditors stay away,** because what they think of the player applies to a whole battle and not to one group.
+
+Groups are drawn by rules from the same kinds of visitor as the waves. A fixed list was the alternative: easier to tune, but it would end, and every visit would be the same.
+
+Automatic defenders last about 11 minutes on Normal, and are outnumbered for half of that. They beat about 4 visitors. Difficulty changes little: about 12 minutes on Easy and 10 on Almost impossible.
 
 ### Level creator [Proposed]
 

@@ -71,8 +71,10 @@ target_link_libraries(campaign PUBLIC sim PRIVATE project_warnings nlohmann_json
 # Like the campaign, it only uses battles from the outside.
 add_library(survival
   sim/survival/content.cpp
+  sim/survival/endless.cpp
   sim/survival/save.cpp
-  sim/survival/survival.cpp)
+  sim/survival/survival.cpp
+  sim/survival/visitors.cpp)
 target_link_libraries(survival PUBLIC sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
 
 option(TPV_BUILD_CLIENT "Build the Godot extension used by client/" OFF)
@@ -122,6 +124,7 @@ if(BUILD_TESTING)
     tests/story_test.cpp
     tests/surrender_test.cpp
     tests/survival_test.cpp
+    tests/endless_test.cpp
     tools/automatic_admiral.cpp
     tools/automatic_host.cpp)
   target_link_libraries(sim_tests PRIVATE campaign survival sim project_warnings Catch2::Catch2WithMain)

@@ -320,6 +320,8 @@ func show_abandon() -> void:
 	var text := "This battle ends here and is not saved."
 	if battle.campaign.fighting:
 		text = "This battle is not saved. The campaign will go on from just before it."
+	elif battle.survival.endless:
+		text = "An endless visit cannot be continued later. The time you have held out counts."
 	elif battle.survival.fighting:
 		text = "This wave is not saved. The run will go on from the lull before it."
 	show_window("Leave for the main menu?", text, [["Main menu", show_menu], ["Back", show_settings]])
@@ -343,7 +345,7 @@ func show_briefing() -> void:
 		text += "\n\n%s pauses, and orders work while paused. %s shows the controls." \
 				% [key.call("pause"), key.call("help")]
 		buttons.insert(1, ["How to play", show_help.bind(show_briefing)])
-		if battle.survival.fighting:
+		if battle.survival.fighting and not battle.survival.endless:
 			buttons.insert(3, ["Back to the lull", battle.survival.resume])
 		else:
 			buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
@@ -833,7 +835,11 @@ func _fights_on(ship: int) -> bool:
 
 ## Says that the objective has been met or lost, or is open again.
 func log_objective() -> void:
-	log_line("%s  %s" % [_time(battle.state.seconds), _objective_text()])
+	log_news(_objective_text())
+
+
+func log_news(text: String) -> void:
+	log_line("%s  %s" % [_time(battle.state.seconds), text])
 
 
 ## A ship's name, marked if it is an enemy, as on the map.
@@ -899,6 +905,8 @@ func _objective_text() -> String:
 
 
 func _reinforcement_text() -> String:
+	if battle.survival.endless:
+		return battle.survival.coming_text()
 	var next: Dictionary = {}
 	for ship: Dictionary in battle.ships:
 		if ship.status == "not_arrived" and (next.is_empty() or ship.arrives_at < next.arrives_at):

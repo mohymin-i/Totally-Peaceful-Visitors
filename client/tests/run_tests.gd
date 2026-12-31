@@ -63,7 +63,9 @@ func _initialize() -> void:
 			test_campaign_one_button, test_campaign_shows_only_what_is_known, test_campaign_news_text,
 			test_survival_by_keyboard, test_survival_wave, test_survival_can_restart_a_wave,
 			test_survival_orders, test_survival_ends, test_survival_saves, test_survival_words,
-			test_survival_text_fits, test_creator_first_level, test_creator_by_mouse,
+			test_survival_text_fits, test_endless_from_the_menu, test_endless_groups,
+			test_endless_ends, test_endless_keeps_the_run, test_endless_text_fits,
+			test_creator_first_level, test_creator_by_mouse,
 			test_creator_by_keyboard, test_creator_one_button, test_creator_fields,
 			test_creator_typing_stays_with_its_ship, test_creator_objectives, test_creator_undo,
 			test_creator_explains_problems, test_creator_copies_challenges, test_creator_list,
@@ -2281,6 +2283,9 @@ func test_survival_by_keyboard() -> void:
 	check(title() == "Survival", "the menu opens survival: " + title())
 	press_key(KEY_ENTER)
 	await settle()
+	check(title() == "In waves", "the first choice is a run in waves: " + title())
+	press_key(KEY_ENTER)
+	await settle()
 	check(title() == "Before wave 1", "the first place begins a run: " + title())
 	check(root.gui_get_focus_owner().text.begins_with("Let in"), "the keyboard starts at the door")
 	press_key(KEY_ENTER)
@@ -2438,6 +2443,7 @@ func test_survival_saves() -> void:
 	FileAccess.open(path, FileAccess.WRITE).store_string("nonsense")
 	press_overlay_button("Survival")
 	check("Continue" not in window_choices(), "a damaged run is not offered")
+	press_overlay_button("In waves")
 	press_overlay_button("Open House")
 	check(title() == "Before wave 1", "but a new one can begin")
 
@@ -2499,6 +2505,136 @@ func test_survival_text_fits() -> void:
 	await settle()
 	check(find_clipped(battle.hud._overlay).is_empty(), "the result fits")
 	battle.settings.change(&"text_scale", 1.0)
+
+
+# --- Endless visits ---
+
+func start_endless() -> SurvivalView:
+	battle.hud.show_menu()
+	battle.survival.begin_endless("open_house")
+	press_overlay_button("Begin")
+	battle.paused = true
+	return battle.survival
+
+
+func test_endless_from_the_menu() -> void:
+	battle.settings.best_scores.clear()
+	battle.hud.show_menu()
+	press_overlay_button("Survival")
+	check("Endless" in window_choices(), "survival has a wave that never ends")
+	press_overlay_button("Endless")
+	press_overlay_button("How it works")
+	check(title() == "How an endless visit works", "it is explained: " + title())
+	press_overlay_button("Back")
+	press_overlay_button("Quiet Lodgings")
+	check(title() == "Endless visit" and battle.ships[0].name == "Quiet Lodgings", "it begins: " + title())
+	check(not battle.hud._overlay_buttons.get_children().any(func(button: Button) -> bool:
+			return button.text in ["Back to the lull", "Challenges"]), "without a way back to a lull")
+	press_overlay_button("Difficulty: Normal")
+	press_overlay_button("Hard")
+	check(battle.difficulty.id == "hard" and battle.ships[0].name == "Quiet Lodgings"
+			and battle.survival.endless, "the level can be changed")
+	battle.settings.change(&"difficulty", Settings.DEFAULT_DIFFICULTY)
+	battle.hud.show_menu()
+	check(battle.settings.best_scores.is_empty(), "nothing is recorded before it has begun")
+	check(not battle.survival.endless and battle.is_separate(), "leaving closes it")
+
+
+func test_endless_groups() -> void:
+	var survival := start_endless()
+	battle.settings.pause_on_events = true
+	battle.paused = false
+	battle._process(0.1)
+	await settle()
+	check(battle.paused, "the news of a group can pause the battle")
+	battle.settings.pause_on_events = false
+	check("Group 1 is on its way: " in messages() and "1 ship from the " in messages(),
+			"and is told: " + messages())
+	check("1 on the way, coming from the " in battle.hud._reinforcements.text
+			and " in 0:" in battle.hud._reinforcements.text, "the bar counts down: "
+			+ battle.hud._reinforcements.text)
+	check(battle.hud._objective.text == "Endless visit. 0 here, 0 beaten", "and counts visitors: "
+			+ battle.hud._objective.text)
+	check(not battle.hud._score.visible, "there is no score")
+	battle.hud.show_report()
+	check("on the way" in battle.hud._overlay_text.text and "Score" not in battle.hud._overlay_text.text,
+			"the report has it too")
+	battle.hud.close_window()
+	battle.select([1])
+	run_battle(35.0)
+	await settle()
+	check("has arrived" in messages() and "1 here" in battle.hud._objective.text, "the visitor arrives")
+	surrender_side(true)
+	run_battle(0.5)
+	await settle()
+	check("Group 2 is on its way" in messages(), "the next one follows when nobody is left")
+	check("1 beaten" in battle.hud._objective.text and not survival.is_cleared(), "but the visit goes on")
+	check(survival.announcement() == "", "each group is told once")
+
+
+func test_endless_ends() -> void:
+	battle.settings.best_scores.clear()
+	var survival := start_endless()
+	run_battle(90.0)
+	battle.sim.surrender(0)
+	battle._refresh()
+	await settle()
+	check(title() == "The visitors are staying" and battle.hud._overlay_text.text.begins_with(
+			"Open House has fallen. You held out for 1:3"), "the end says how long it took: "
+			+ battle.hud._overlay_text.text)
+	var best := battle.settings.best_score("endless", "normal")
+	check(best > 1.4 and best < 1.7, "the time is kept: %f" % best)
+	press_overlay_button("Try again")
+	check(survival.endless and battle.ships[0].name == "Open House" and battle.state.seconds == 0.0,
+			"it can be tried again")
+	press_overlay_button("Begin")
+	battle.paused = true
+	run_battle(120.0)
+	battle.hud.show_abandon()
+	check("counts" in battle.hud._overlay_text.text, "leaving early says what is kept")
+	press_overlay_button("Main menu")
+	check(battle.settings.best_score("endless", "normal") > best, "and the longer time is kept")
+	press_overlay_button("Survival")
+	check("Your best: 2:0" in window_labels(), "the menu shows it: " + window_labels())
+	battle.settings.best_scores.clear()
+
+
+func test_endless_keeps_the_run() -> void:
+	var saved := start_survival().sim.save()
+	start_endless()
+	run_battle(40.0)
+	battle.sim.surrender(0)
+	battle._refresh()
+	await settle()
+	press_overlay_button("Survival")
+	press_overlay_button("Continue")
+	check(title() == "Before wave 1" and battle.survival.sim.save() == saved, "the run in waves is untouched")
+	choose("Let in")
+	check(battle.setup.title.begins_with("Wave 1: ") and battle.survival.announcement() == "",
+			"and its waves are ordinary ones")
+	battle.settings.best_scores.clear()
+
+
+func test_endless_text_fits() -> void:
+	battle.settings.best_scores.clear()
+	for text_size: float in [0.8, 1.0, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", text_size)
+		var survival := start_endless()
+		run_battle(1.0)
+		await settle()
+		check(find_clipped(battle.hud).is_empty(), "the battle fits at %d%%: %s" % [roundi(100 * text_size),
+				find_clipped(battle.hud)])
+		battle.sim.surrender(0)
+		battle._refresh()
+		await settle()
+		for open: Callable in [func() -> void: pass, survival.show_menu, survival.show_places.bind(true),
+				survival.show_places.bind(false), survival.show_endless_help.bind(survival.show_menu)]:
+			open.call()
+			await settle()
+			check(find_clipped(battle.hud._overlay).is_empty(), "%s fits at %d%%: %s" % [title(),
+					roundi(100 * text_size), find_clipped(battle.hud._overlay)])
+	battle.settings.change(&"text_scale", 1.0)
+	battle.settings.best_scores.clear()
 
 
 # --- Level creator ---

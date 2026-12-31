@@ -53,4 +53,10 @@ void ScenarioRunner::step() {
   battle_.step();
 }
 
+void ScenarioRunner::send_enemy(const ShipSetup& setup, Plan plan) {
+  if (!enemy_) throw std::runtime_error("nobody commands the enemy");
+  battle_.expect(setup);
+  enemy_->assign({battle_.ships().size() - 1}, plan);
+}
+
 }  // namespace sim

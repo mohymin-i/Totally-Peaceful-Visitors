@@ -82,3 +82,33 @@ Visit play_visit(survival::Survival& run, const sim::CommanderRules& visitors) {
   visit.report = run.conclude(runner.battle());
   return visit;
 }
+
+EndlessVisit play_endless(const survival::Content& content, const survival::Place& place,
+                          const sim::CommanderRules& visitors, std::uint64_t seed,
+                          double most_seconds) {
+  sim::Random random(seed);
+  survival::Endless endless(content, place, sim::Random(random.next()));
+  sim::ScenarioRunner runner(endless.scenario(), sim::Random(random.next()),
+                             sim::PlayerControl::kAutomatic, sim::Tactic::kStandard,
+                             survival::tireless(visitors));
+  EndlessVisit visit;
+  const sim::Battle& battle = runner.battle();
+  while (!survival::has_fallen(battle) && battle.seconds() < most_seconds) {
+    endless.update(runner);
+    if (endless.groups() > visit.groups) {
+      visit.groups = endless.groups();
+      visit.group_seconds.push_back(battle.seconds());
+      double points = 0.0;
+      for (std::size_t i = 0; i < battle.ships().size(); ++i) {
+        if (battle.ships()[i].side == sim::Side::kEnemy) points += battle.points({i});
+      }
+      visit.group_points.push_back(points);
+    }
+    runner.step();
+    visit.most_present = std::max(visit.most_present, survival::tally(battle).present);
+  }
+  visit.seconds = battle.seconds();
+  visit.tally = survival::tally(battle);
+  visit.station_lost = !battle.ships().front().active() || battle.ships().front().air_lost;
+  return visit;
+}

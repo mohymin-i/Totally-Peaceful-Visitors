@@ -82,6 +82,34 @@ Tuning read_tuning(const Json& json, const Content& content) {
   return tuning;
 }
 
+EndlessTuning read_endless(const Json& json, const Content& content) {
+  EndlessTuning tuning;
+  tuning.briefing = json.at("briefing").get<std::string>();
+  tuning.first_points = positive(json, "first_points");
+  tuning.growth = positive(json, "growth");
+  tuning.more_ships = not_negative(json, "more_ships");
+  tuning.most_ships = positive_count(json, "most_ships");
+  tuning.most_present = positive_count(json, "most_present");
+  tuning.most_fittings = count(json, "most_fittings");
+  tuning.warning_seconds = not_negative(json, "warning_seconds");
+  tuning.stagger_seconds = not_negative(json, "stagger_seconds");
+  tuning.gap_seconds = positive(json, "gap_seconds");
+  tuning.gap_shrink = share(json, "gap_shrink");
+  tuning.least_gap_seconds = positive(json, "least_gap_seconds");
+  tuning.visitors = json.at("visitors").get<std::vector<std::string>>();
+  require(tuning.growth >= 1.0, "the growth of an endless visit must be at least 1");
+  require(tuning.most_ships <= tuning.most_present, "most_ships must not be above most_present");
+  // Otherwise nobody could come first.
+  bool can_begin = false;
+  for (const std::string& id : tuning.visitors) {
+    const VisitorKind& kind = content.visitor(id);  // Refuses kinds that do not exist.
+    can_begin = can_begin || (kind.every == 0 && kind.from_wave == 1);
+  }
+  require(can_begin,
+          "an endless visit needs a kind of visitor that comes from the first wave on");
+  return tuning;
+}
+
 Fitting read_fitting(const Json& json) {
   Fitting fitting;
   fitting.id = json.at("id").get<std::string>();
@@ -165,6 +193,7 @@ Content read_content(const Json& json, Content content) {
                                   return kind.every == 0 && kind.from_wave == 1;
                                 }) >= content.tuning.parties,
           "too few visitors can come in the first wave");
+  content.endless = read_endless(json.at("endless"), content);
   for (const Json& entry : json.at("places")) content.places.push_back(read_place(entry));
   require_unique(content.places, "place");
   for (const Json& entry : json.at("first_ships")) {

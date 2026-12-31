@@ -10,6 +10,7 @@
 
 #include "client/extension/campaign_sim.hpp"
 #include "client/extension/survival_sim.hpp"
+#include "sim/survival/endless.hpp"
 #include "sim/core/fixed_step_clock.hpp"
 #include "sim/fleet/scenario_runner.hpp"
 
@@ -43,6 +44,10 @@ class BattleSim : public godot::RefCounted {
                                       const godot::Ref<SurvivalSim>& run,
                                       const godot::String& difficulty);
   godot::Dictionary conclude_survival(const godot::Ref<SurvivalSim>& run) const;
+
+  // The same for the wave that never ends, at a place from the survival data.
+  godot::String start_endless(const godot::String& data_dir, const godot::String& place,
+                              int64_t seed, const godot::String& difficulty);
 
   // Every difficulty from easiest to hardest, or nothing if the data could not be loaded, which
   // start() then explains.
@@ -96,10 +101,15 @@ class BattleSim : public godot::RefCounted {
                       const godot::String& difficulty);
   godot::String submit(const sim::Command& command);
   bool finished() const;
+  // Makes the next battle an ordinary one, unless told otherwise.
+  void forget_visitors();
+  godot::Dictionary describe_endless() const;
 
   std::optional<sim::Scenario> scenario_;
   // How long visitors stay, during survival only.
   std::optional<double> visiting_seconds_;
+  // Who comes next, during an endless visit only.
+  std::optional<sim::survival::Endless> endless_;
   std::optional<sim::ScenarioRunner> runner_;
   std::optional<sim::FixedStepClock> clock_;
 };

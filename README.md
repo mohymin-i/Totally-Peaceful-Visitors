@@ -23,7 +23,7 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
 | `battle`, `condition`, `fighter`, `objective`, `people`, `scenario`, `surrender` | Each battle rule, and errors in data files |
 | `carry_over`, `campaign`, `joining`, `news`, `story` | Ships that go from battle to battle, and everything between battles |
-| `survival` | Waves of visitors, the lulls between them, and saved runs |
+| `survival` | Waves of visitors, the lulls between them, saved runs, and the endless wave |
 | `regression` | Bugs that were fixed and must not return |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
@@ -84,6 +84,8 @@ Play whole runs of survival with an automatic host, by strategy, first seed, num
 
 The strategies are `careful`, `builder`, `mender`, `greedy`, `idle` and `all`. The summary shows the fewest, middle and most waves survived, and how dangerous each kind of visitor was. With a single run, it tells the story of that one.
 
+`endless` in place of a strategy plays the endless wave instead. The summary shows the fewest, lower quarter, middle, upper quarter and most minutes held out.
+
 ## Play
 
 You need Godot 4.5 or newer. Build the extension that connects it to the simulation, import the project once, then start it:
@@ -101,7 +103,9 @@ The game opens on a menu:
 
 - **Tutorial** teaches the game in 16 short lessons, in a real battle against a practice station. Lessons wait for the player and can be skipped.
 - **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. If there is no way left to win, it tells you, and you can start over, go back to an earlier day, or fight to the bitter end for a better reputation next time. Nobody has played it to the end by hand yet, so expect rough edges.
-- **Survival** is one station against wave after wave of visitors. Between waves you repair, trade and choose who comes in next. It saves itself in every lull.
+- **Survival** is one station against uninvited visitors, in one of two ways:
+  - **In waves,** you repair, trade and choose who comes in next between battles. It saves itself in every lull.
+  - **Endless** is a single battle that you can only lose. Visitors come one by one, then in larger and stronger groups, and your result is how long you hold out.
 - **Challenges** are separate battles with no story, at any of five difficulties.
 - **Level creator** is for battles of your own. Start from an even fight or a copy of a challenge, place ships and planets on the map, choose the objective, and play it. Trial battles show whether it is fair. Every change is saved at once.
 - **Settings** covers text size, contrast, motion and controls.

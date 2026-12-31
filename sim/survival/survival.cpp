@@ -2,84 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
-#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <utility>
 
 #include "sim/fleet/condition.hpp"
-#include "sim/fleet/flight.hpp"
 #include "sim/fleet/points.hpp"
 
 namespace sim::survival {
 namespace {
 
-constexpr double kFullTurn = 2.0 * std::numbers::pi;
-constexpr ShipId kStation{0};
 // Less than this is not worth a repair crew.
 constexpr double kNothing = 0.01;
-
-std::size_t pick(std::size_t count, Random& random) {
-  return std::min(count - 1,
-                  static_cast<std::size_t>(random.uniform(0.0, static_cast<double>(count))));
-}
-
-// One of `items`, more often the greater its weight.
-template <typename Item>
-const Item& pick_weighted(const std::vector<const Item*>& items, Random& random) {
-  const double total =
-      std::accumulate(items.begin(), items.end(), 0.0,
-                      [](double sum, const Item* item) { return sum + item->weight; });
-  double left = random.uniform(0.0, total);
-  for (const Item* item : items) {
-    left -= item->weight;
-    if (left < 0.0) return *item;
-  }
-  return *items.back();
-}
-
-void change(ShipClass& type, Stat stat, double value) {
-  switch (stat) {
-    case Stat::kHull:
-      type.hull *= value;
-      break;
-    case Stat::kEngines:
-      type.max_acceleration *= value;
-      type.cruise_speed *= value;
-      type.turn_rate *= value;
-      break;
-    case Stat::kPower:
-      type.power_capacity *= value;
-      break;
-    case Stat::kReactor:
-      type.reactor_output *= value;
-      break;
-    case Stat::kRange:
-      for (Battery& battery : type.batteries) battery.weapon.range *= value;
-      break;
-    case Stat::kReload:
-      for (Battery& battery : type.batteries) battery.weapon.reload_seconds *= value;
-      break;
-    case Stat::kAntiAircraft:
-      type.anti_aircraft *= value;
-      break;
-    case Stat::kFighters:
-      type.fighters = std::round(type.fighters * value);
-      break;
-    case Stat::kCrew:
-      type.crew *= value;
-      type.gauges[Gauge::kCrew] *= value;
-      break;
-    case Stat::kDefenders:
-      type.defenders *= value;
-      type.gauges[Gauge::kDefenders] *= value;
-      break;
-    case Stat::kBoardingCraft:
-      type.boarding_craft += static_cast<int>(std::lround(value));
-      break;
-  }
-}
 
 // Stations have neither engines nor anywhere to send a boarding party.
 bool suits(const Fitting& fitting, const ShipClass& type) {
@@ -87,43 +21,6 @@ bool suits(const Fitting& fitting, const ShipClass& type) {
          std::ranges::none_of(fitting.changes, [](const auto& change) {
            return change.first == Stat::kEngines || change.first == Stat::kBoardingCraft;
          });
-}
-
-double worth_of(const ShipClass& type, const ShipCondition& condition, const PointsRules& rules) {
-  Ship ship;
-  ship.ship_class = type;
-  ship.hull = condition.hull;
-  ship.gauges = condition.gauges;
-  ship.fighters = condition.fighters;
-  ship.boarding_craft = condition.boarding_craft;
-  return current_points(ship, 0.0, rules);
-}
-
-// Moves every part of a condition a share of the way to another.
-ShipCondition mended(const ShipCondition& now, const ShipCondition& goal, double share) {
-  const auto toward = [&](double from, double to) { return from + share * (to - from); };
-  ShipCondition result;
-  result.hull = toward(now.hull, goal.hull);
-  for (const Gauge gauge : kGauges) {
-    result.gauges[gauge] = toward(now.gauges[gauge], goal.gauges[gauge]);
-  }
-  result.population = toward(now.population, goal.population);
-  result.fighters = toward(now.fighters, goal.fighters);
-  result.boarding_craft =
-      now.boarding_craft +
-      static_cast<int>(std::floor(share * (goal.boarding_craft - now.boarding_craft) + 1e-9));
-  return result;
-}
-
-double heading_to(Vec2 from, Vec2 to) { return angle_of(to - from); }
-
-// Where to appear when coming from a direction: just inside the boundary and clear of any moon.
-Vec2 arrival_point(const Scenario& scenario, double angle, double share) {
-  constexpr int kPoints = 360;
-  const auto outline = boundary_outline(scenario.bodies, kPoints);
-  const auto index = static_cast<int>(std::lround(angle / kFullTurn * kPoints)) % kPoints;
-  return pull_inside(scenario.bodies,
-                     outline[static_cast<std::size_t>((index + kPoints) % kPoints)], share);
 }
 
 void check(bool condition, const char* problem) {
@@ -226,11 +123,7 @@ Survival::Survival(Content content, State state)
 
 ShipClass Survival::outfitted(const std::string& ship_class,
                               std::span<const std::string> fittings) const {
-  ShipClass type = content_.ship_class(ship_class);
-  for (const std::string& id : fittings) {
-    for (const auto& [stat, value] : content_.fitting(id).changes) change(type, stat, value);
-  }
-  return type;
+  return survival::outfitted(content_, ship_class, fittings);
 }
 
 double Survival::full_worth(const HostShip& ship) const {
@@ -390,13 +283,6 @@ std::vector<std::string> Survival::names_in_use() const {
   return names;
 }
 
-ShipCondition Survival::visitor_condition(const VisitorKind& kind, const ShipClass& type) const {
-  ShipCondition condition = mended({}, new_condition(type), kind.condition);
-  // Whatever state they are in, they came with some hope and enough craft to leave.
-  condition.boarding_craft = type.boarding_craft;
-  return condition;
-}
-
 void Survival::rest(HostShip& ship) const {
   const ShipClass type = outfitted(ship);
   ShipCondition& now = ship.condition;
@@ -423,11 +309,15 @@ void Survival::prepare_lull(Random& random) {
 
   state_.parties.clear();
   std::vector<std::string> taken = names_in_use();
+  const auto limits = [&](const VisitorKind& kind) {
+    return PartyLimits{usual_points(state_.wave) * kind.points, content_.tuning.most_visitors,
+                       content_.tuning.most_fittings};
+  };
   const auto regular = std::ranges::find_if(content_.visitors, [&](const VisitorKind& kind) {
     return kind.every > 0 && state_.wave % kind.every == 0;
   });
   if (regular != content_.visitors.end()) {
-    state_.parties.push_back(gather(*regular, taken, random));
+    state_.parties.push_back(gather(content_, *regular, limits(*regular), taken, random));
     return;
   }
   std::vector<const VisitorKind*> kinds;
@@ -437,83 +327,9 @@ void Survival::prepare_lull(Random& random) {
   while (!kinds.empty() &&
          state_.parties.size() < static_cast<std::size_t>(content_.tuning.parties)) {
     const VisitorKind& kind = pick_weighted(kinds, random);
-    state_.parties.push_back(gather(kind, taken, random));
+    state_.parties.push_back(gather(content_, kind, limits(kind), taken, random));
     std::erase(kinds, &kind);
   }
-}
-
-Party Survival::gather(const VisitorKind& kind, std::vector<std::string>& taken,
-                       Random& random) const {
-  Party party;
-  party.kind = kind.id;
-  std::vector<std::string> standard;
-  if (!kind.fitting.empty()) standard.push_back(kind.fitting);
-  const auto cost = [&](const std::string& id) {
-    const ShipClass type = outfitted(id, standard);
-    return worth_of(type, visitor_condition(kind, type), content_.rules.points);
-  };
-  double left = usual_points(state_.wave) * kind.points;
-  while (party.ships.size() < static_cast<std::size_t>(content_.tuning.most_visitors)) {
-    std::vector<const ClassWeight*> affordable;
-    for (const ClassWeight& entry : kind.classes) {
-      if (cost(entry.ship_class) <= left) affordable.push_back(&entry);
-    }
-    // Somebody has to come, even if they are more than was asked for.
-    if (affordable.empty() && party.ships.empty()) {
-      affordable.push_back(&*std::ranges::min_element(
-          kind.classes, {}, [&](const ClassWeight& entry) { return cost(entry.ship_class); }));
-    }
-    if (affordable.empty()) break;
-    const ClassWeight& chosen = pick_weighted(affordable, random);
-    std::vector<std::string> names;
-    std::ranges::copy_if(content_.visitor_names, std::back_inserter(names),
-                         [&](const std::string& name) {
-                           return std::ranges::find(taken, name) == taken.end();
-                         });
-    check(!names.empty(), "there are no names left");
-    taken.push_back(names[pick(names.size(), random)]);
-    party.ships.push_back({taken.back(), chosen.ship_class, standard, 0});
-    left -= cost(chosen.ship_class);
-  }
-
-  // Better equipment for whatever is left, which matters once no more ships may come.
-  std::vector<std::pair<std::size_t, const Fitting*>> choices;
-  for (std::size_t i = 0; i < party.ships.size(); ++i) {
-    for (const Fitting& fitting : content_.fittings) {
-      if (fitting.id != kind.fitting) choices.emplace_back(i, &fitting);
-    }
-  }
-  while (!choices.empty()) {
-    const auto chosen =
-        choices.begin() + static_cast<std::ptrdiff_t>(pick(choices.size(), random));
-    Visitor& ship = party.ships[chosen->first];
-    const Fitting& fitting = *chosen->second;
-    choices.erase(chosen);
-    const double price = fitting.price * full_points(content_.ship_class(ship.ship_class),
-                                                     content_.rules.points);
-    if (price > left ||
-        ship.fittings.size() >= static_cast<std::size_t>(content_.tuning.most_fittings)) {
-      continue;
-    }
-    ship.fittings.push_back(fitting.id);
-    left -= price;
-  }
-
-  const std::size_t groups =
-      kind.groups == 0 ? party.ships.size()
-                       : std::min(party.ships.size(), static_cast<std::size_t>(kind.groups));
-  const double first = random.uniform(0.0, kFullTurn);
-  for (std::size_t i = 0; i < groups; ++i) {
-    const double angle =
-        i == 0 ? first
-        : kind.around
-            ? first + kFullTurn * static_cast<double>(i) / static_cast<double>(groups)
-            : random.uniform(0.0, kFullTurn);
-    party.groups.push_back(
-        {std::fmod(angle, kFullTurn), kind.gap_seconds * static_cast<double>(i)});
-  }
-  for (std::size_t i = 0; i < party.ships.size(); ++i) party.ships[i].group = i % groups;
-  return party;
 }
 
 // --- Battles ---
@@ -524,54 +340,12 @@ Scenario Survival::scenario() const {
   const VisitorKind& kind = content_.visitor(party.kind);
   const Tuning& tuning = content_.tuning;
 
-  Scenario scenario;
-  scenario.rules = content_.rules;
+  Scenario scenario = receiving(content_, state_.place, state_.ships);
   scenario.title = "Wave " + std::to_string(state_.wave) + ": " + kind.name;
   scenario.briefing = kind.note;
   scenario.duration_ticks = std::llround(tuning.visiting_seconds / content_.rules.tick_seconds);
-  scenario.start_scatter = tuning.start_scatter;
-  scenario.bodies = state_.place.bodies;
   scenario.standing = {kind.opinion, 0.0, content_.rules.surrender.neutral};
-
-  const Body& planet = scenario.bodies.front();
-  const Vec2 from_planet = state_.place.station - planet.position;
-  // Everyone circles the planet in the same direction, so that nobody drifts apart by waiting.
-  const auto circling = [&](double radius, double angle) {
-    const Vec2 out{std::cos(angle), std::sin(angle)};
-    const Vec2 way = left_of(out) * state_.place.turn;
-    return std::pair{Motion{planet.position + out * radius,
-                            way * circular_orbit_speed(planet.mu, radius)},
-                     angle_of(way)};
-  };
-  for (std::size_t i = 0; i < state_.ships.size(); ++i) {
-    const HostShip& ship = state_.ships[i];
-    const Post post = i == kStation.index ? Post{} : content_.posts[i - 1];
-    const double radius = length(from_planet) + post.out;
-    const auto [motion, heading] = circling(
-        radius, angle_of(from_planet) + state_.place.turn * post.along / length(from_planet));
-    add_ship(scenario, {ship.name, Side::kPlayer, outfitted(ship), motion, heading, 0.0,
-                        ship.condition});
-  }
-
-  for (std::size_t group = 0; group < party.groups.size(); ++group) {
-    const Vec2 middle =
-        arrival_point(scenario, party.groups[group].angle, tuning.arrival_share);
-    const Vec2 inward = direction(state_.place.station - middle);
-    const auto members = std::ranges::count(party.ships, group, &Visitor::group);
-    double place = -0.5 * static_cast<double>(members - 1);
-    for (const Visitor& ship : party.ships) {
-      if (ship.group != group) continue;
-      // Side by side, and never so far out that they would leave again at once.
-      const Vec2 beside = middle + left_of(inward) * (tuning.arrival_spacing * place++);
-      const Vec2 at = safe_goal(pull_inside(scenario.bodies, beside, tuning.arrival_share),
-                                scenario.bodies, content_.rules.flight);
-      const ShipClass type = outfitted(ship.ship_class, ship.fittings);
-      add_ship(scenario, {ship.name, Side::kEnemy, type,
-                          {at, inward * tuning.arrival_speed},
-                          heading_to(at, state_.place.station),
-                          party.groups[group].arrives_seconds, visitor_condition(kind, type)});
-    }
-  }
+  for (const ShipSetup& ship : arrivals(content_, state_.place, party)) add_ship(scenario, ship);
 
   // Raiders go for whatever the objective protects, and hunters for ships. See ScenarioRunner.
   Objective objective;

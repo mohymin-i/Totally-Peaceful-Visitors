@@ -41,6 +41,9 @@ From the accessibility audit of 2026-12-26 unless noted.
 
 ## Survival and level creator
 
+- **Help during an endless visit.** Repairs, a new ship or a fitting for beating a whole group. Today what is lost stays lost, so a visit can only go downhill. (2026-12-30, from building the endless wave)
+- **A larger class of visitor.** Late groups can only bring more and better equipped heavy cruisers, because there is no bigger warship yet. (2026-12-30, from building the endless wave)
+- **Seized visitors join in.** A ship seized during an endless visit could fight for the station in the same battle. (2026-12-30, from building the endless wave)
 - **Survival at a place of your own.** Use the planets of an own level as the place for a run. (2026-12-30, from building the level creator)
 - **What the enemy thinks of the player, in own levels.** Files can set it with `standing`, and it decides who surrenders and shows mercy, but the creator has no fields for it. (2026-12-30, from building the level creator)
 - **Worn ships in own levels.** Ships always start whole. Starting with damage or a small crew would allow last stands and rescues. (2026-12-30, from building the level creator)

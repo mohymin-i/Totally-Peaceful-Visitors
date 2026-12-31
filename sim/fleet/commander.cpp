@@ -108,6 +108,15 @@ bool should_lure(const Battle& battle, const Ship& ship, std::optional<ShipId> p
 
 }  // namespace
 
+void Commander::assign(ShipId id, Plan plan) {
+  if (own_plans_.size() <= id.index) own_plans_.resize(id.index + 1);
+  own_plans_[id.index] = plan;
+}
+
+Plan Commander::plan_for(ShipId id) const {
+  return id.index < own_plans_.size() ? own_plans_[id.index].value_or(plan_) : plan_;
+}
+
 void Commander::update(Battle& battle) {
   const auto interval = std::max<std::int64_t>(
       1, std::llround(rules_for(battle).decision_seconds / battle.rules().tick_seconds));
@@ -154,6 +163,7 @@ void Commander::command_fighters(Battle& battle, ShipId id) const {
 void Commander::command_ship(Battle& battle, ShipId id) {
   const CommanderRules& rules = rules_for(battle);
   const Ship& ship = battle.ship(id);
+  const Plan plan = plan_for(id);
 
   // The ship must stay close until its party reports back.
   if (has_party_aboard(battle, id)) return;
@@ -163,14 +173,14 @@ void Commander::command_ship(Battle& battle, ShipId id) {
   const bool disabled_target = side_ == Side::kPlayer && battle.target_taken();
   const bool holding = disabled_target && battle.objective()->kind == ObjectiveKind::kTake;
   const bool nearly_done = disabled_target && !battle.hold_contested();
-  const bool raiding = plan_ == Plan::kRaid || plan_ == Plan::kRush;
-  const bool may_give_up = raiding || (plan_ == Plan::kHunt && side_ == Side::kPlayer);
+  const bool raiding = plan == Plan::kRaid || plan == Plan::kRush;
+  const bool may_give_up = raiding || (plan == Plan::kHunt && side_ == Side::kPlayer);
   // A ship without air is lost wherever it goes, so its vital crew might as well stay.
   const bool worn_out =
       !ship.air_lost && (ship.hull_fraction() < rules.leave_hull ||
                          (raiding && battle.seconds() > rules.leave_seconds));
   const bool too_late = battle.seconds() > rules.give_up_seconds;
-  if (mission_over(battle) || (may_give_up && (too_late || (worn_out && !nearly_done)))) {
+  if (mission_over(battle, plan) || (may_give_up && (too_late || (worn_out && !nearly_done)))) {
     leave(battle, id);
     return;
   }
@@ -209,7 +219,7 @@ void Commander::command_ship(Battle& battle, ShipId id) {
   // A prize can wait until the target is held, and is not worth sailing under a station's guns for.
   if (ship.boarding_craft > 0 && !interference && !holding) {
     const auto prize = choose_prize(battle, ship, rules.prize_distance);
-    if (prize && !(plan_ == Plan::kRaid && under_station_guns(battle, battle.ship(*prize)))) {
+    if (prize && !(plan == Plan::kRaid && under_station_guns(battle, battle.ship(*prize)))) {
       battle.submit(SetTarget{id, std::nullopt});
       battle.submit(HoldRange{id, *prize, battle.rules().boarding.range / 2.0});
       return;
@@ -218,18 +228,18 @@ void Commander::command_ship(Battle& battle, ShipId id) {
 
   std::optional<ShipId> prey;
   constexpr double kAnywhere = std::numeric_limits<double>::infinity();
-  if (plan_ == Plan::kGuard) {
+  if (plan == Plan::kGuard) {
     // Reinforcements arrive to hunt, so they ignore the guard radius.
     const bool hunting = ship.arrives_at_seconds > 0.0;
     prey = choose_prey(battle, ship, hunting ? kAnywhere : rules.guard_radius, center,
                        rules.focus_fire);
-  } else if (plan_ == Plan::kHunt) {
+  } else if (plan == Plan::kHunt) {
     prey = choose_prey(battle, ship, kAnywhere, center, rules.focus_fire);
     // Stations cannot maneuver and are not prey, so finish with whatever still works.
     if (!prey) prey = battle.nearest_active_enemy(ship);
   } else {
     // Deal with nearby guards first, then go for the target.
-    if (plan_ == Plan::kRaid || holding) {
+    if (plan == Plan::kRaid || holding) {
       prey = choose_prey(battle, ship, ship.ship_class.longest_range(), ship.motion.position,
                          rules.focus_fire);
     }
@@ -242,7 +252,7 @@ void Commander::command_ship(Battle& battle, ShipId id) {
     if (!prey) prey = battle.objective_target();
   }
 
-  if (plan_ == Plan::kRaid && should_lure(battle, ship, prey, rules.lure_reach)) {
+  if (plan == Plan::kRaid && should_lure(battle, ship, prey, rules.lure_reach)) {
     const double reach = battle.ship(*battle.objective_target()).ship_class.longest_range();
     battle.submit(SetTarget{id, prey == battle.objective_target() ? std::nullopt : prey});
     battle.submit(HoldRange{id, *battle.objective_target(), reach * rules.lure_reach});
@@ -275,9 +285,9 @@ bool Commander::can_rest(const Battle& battle, ShipId id) const {
   return false;
 }
 
-bool Commander::mission_over(const Battle& battle) const {
+bool Commander::mission_over(const Battle& battle, Plan plan) const {
   // The enemy only leaves if it came to raid. Otherwise it stays to drive the player off.
-  return (side_ == Side::kPlayer || plan_ == Plan::kRaid) &&
+  return (side_ == Side::kPlayer || plan == Plan::kRaid) &&
          battle.objective_status() != ObjectiveStatus::kPending;
 }
 

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <exception>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <map>
@@ -131,15 +132,67 @@ void summarize(const std::string& title, std::vector<Record> records) {
   std::cout << std::defaultfloat;
 }
 
+// Shares `count` jobs among all processors but one.
+void run_all(int count, const std::function<void(int)>& job) {
+  std::atomic<int> next = 0;
+  std::vector<std::jthread> workers;
+  const unsigned cores = std::max(2U, std::thread::hardware_concurrency()) - 1;
+  for (unsigned i = 0; i < std::min(cores, static_cast<unsigned>(count)); ++i) {
+    workers.emplace_back([&] {
+      for (int k = next++; k < count; k = next++) job(k);
+    });
+  }
+}
+
+void play_endless_runs(const survival::Content& content, const survival::Place& place,
+                       const sim::Difficulty& level, std::uint64_t seed, int runs) {
+  constexpr double kMostSeconds = 2.0 * 3600.0;
+  std::vector<EndlessVisit> visits(static_cast<std::size_t>(runs));
+  run_all(runs, [&](int k) {
+    visits[static_cast<std::size_t>(k)] = play_endless(
+        content, place, level.commander, seed + static_cast<std::uint64_t>(k), kMostSeconds);
+  });
+  std::ranges::sort(visits, {}, &EndlessVisit::seconds);
+  const auto count = static_cast<double>(runs);
+  const auto at = [&](double share) {
+    return visits[static_cast<std::size_t>(share * (count - 1.0) + 0.5)].seconds / 60.0;
+  };
+  double groups = 0.0;
+  double beaten = 0.0;
+  double driven_off = 0.0;
+  double most_present = 0.0;
+  int stations = 0;
+  for (const EndlessVisit& visit : visits) {
+    groups += visit.groups;
+    beaten += visit.tally.beaten;
+    driven_off += visit.tally.driven_off;
+    most_present += visit.most_present;
+    stations += visit.station_lost ? 1 : 0;
+  }
+  std::cout << std::fixed << std::setprecision(1) << "endless, " << level.id << ", " << place.id
+            << ": minutes " << at(0.0) << " / " << at(0.25) << " / " << at(0.5) << " / "
+            << at(0.75) << " / " << at(1.0) << "  groups " << groups / count << "  beaten "
+            << beaten / count << "  driven off " << driven_off / count << "  most present "
+            << most_present / count << "  station fell in " << stations << " of " << runs << '\n';
+  if (runs == 1) {
+    for (std::size_t i = 0; i < visits[0].group_seconds.size(); ++i) {
+      std::cout << "  group " << i + 1 << " after " << visits[0].group_seconds[i] / 60.0
+                << " minutes, all visitors now worth " << visits[0].group_points[i] << '\n';
+    }
+  }
+  std::cout << std::defaultfloat;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   if (argc < 4 || argc > 7) {
-    std::cerr << "usage: run_survival <data-dir> <strategy|all> <first-seed> [runs [difficulty|all "
-                 "[place]]]\nstrategies:\n";
+    std::cerr << "usage: run_survival <data-dir> <strategy|all|endless> <first-seed> "
+                 "[runs [difficulty|all [place]]]\nstrategies:\n";
     for (const HostStrategy& strategy : host_strategies()) {
       std::cerr << "  " << strategy.name << ": " << strategy.description << '\n';
     }
+    std::cerr << "  endless: Not a strategy. Plays the wave that never ends\n";
     return EXIT_FAILURE;
   }
   try {
@@ -152,23 +205,19 @@ int main(int argc, char** argv) {
     bool found = false;
     for (const sim::Difficulty& level : sim::load_difficulties(argv[1])) {
       if (level_id != "all" && level_id != level.id) continue;
+      if (wanted == "endless") {
+        found = true;
+        play_endless_runs(content, place, level, seed, runs);
+        continue;
+      }
       for (const HostStrategy& strategy : host_strategies()) {
         if (wanted != "all" && wanted != strategy.name) continue;
         found = true;
         std::vector<Record> records(static_cast<std::size_t>(runs));
-        std::atomic<int> next = 0;
-        std::vector<std::jthread> workers;
-        const unsigned cores = std::max(2U, std::thread::hardware_concurrency()) - 1;
-        for (unsigned i = 0; i < std::min(cores, static_cast<unsigned>(runs)); ++i) {
-          workers.emplace_back([&] {
-            for (int k = next++; k < runs; k = next++) {
-              records[static_cast<std::size_t>(k)] =
-                  play(content, place, strategy, level, seed + static_cast<std::uint64_t>(k),
-                       runs == 1);
-            }
-          });
-        }
-        workers.clear();  // Waits for all of them.
+        run_all(runs, [&](int k) {
+          records[static_cast<std::size_t>(k)] = play(
+              content, place, strategy, level, seed + static_cast<std::uint64_t>(k), runs == 1);
+        });
         summarize(strategy.name + ", " + level.id + ", " + place.id, std::move(records));
       }
     }

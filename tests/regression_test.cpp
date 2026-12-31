@@ -7,6 +7,7 @@
 
 #include "sim/fleet/battle.hpp"
 #include "sim/fleet/commander.hpp"
+#include "sim/fleet/condition.hpp"
 #include "sim/fleet/scenario_runner.hpp"
 
 namespace {
@@ -236,4 +237,34 @@ TEST_CASE("crews stop aiming at a ship once their own side has seized it") {
   while (battle.ship(kEnemyFrigate).active() && battle.seconds() < 120.0) battle.step();
   REQUIRE(battle.ship(kEnemyFrigate).status == ShipStatus::kSeized);
   CHECK_FALSE(battle.ship(kCruiser).target);
+}
+
+TEST_CASE("a wavering ship that leaves or crashes stops wavering") {
+  sim::Scenario scenario = scenario_without_scatter();
+  scenario.ships.resize(3);
+  scenario.objective.reset();
+  scenario.standing.opinion = 100.0;  // Enemies who like the player waver early.
+  for (std::size_t i = 0; i < 2; ++i) {
+    sim::ShipSetup& ship = scenario.ships[i];
+    ship.side = sim::Side::kEnemy;
+    ship.condition = sim::new_condition(ship.ship_class);
+    ship.condition->gauges[sim::Gauge::kMorale] = 0.0;
+  }
+  // One is about to cross the boundary, and the other to fall into the planet.
+  const sim::Body& planet = scenario.bodies.front();
+  const sim::Vec2 edge = sim::boundary_outline(scenario.bodies, 4).front();
+  scenario.ships[0].motion = {edge * 0.99, direction(edge) * 2.0};
+  scenario.ships[1].motion = {planet.position + sim::Vec2{0.0, planet.radius + 3.0}, {0.0, -2.0}};
+
+  sim::Battle battle(scenario, sim::Random(1));
+  battle.step();
+  REQUIRE(battle.ship({0}).unrest == sim::Unrest::kWavering);
+  REQUIRE(battle.ship({1}).unrest == sim::Unrest::kWavering);
+  while ((battle.ship({0}).active() || battle.ship({1}).active()) && battle.seconds() < 20.0) {
+    battle.step();
+  }
+  REQUIRE(battle.ship({0}).status == ShipStatus::kDeparted);
+  REQUIRE(battle.ship({1}).status == ShipStatus::kDestroyed);
+  CHECK(battle.ship({0}).unrest == sim::Unrest::kNone);
+  CHECK(battle.ship({1}).unrest == sim::Unrest::kNone);
 }

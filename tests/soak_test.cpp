@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "sim/fleet/scenario_runner.hpp"
+#include "sim/survival/endless.hpp"
 
 namespace {
 
@@ -50,6 +51,11 @@ class Inspector {
   }
 
   std::string find_problem(const sim::Battle& battle) {
+    // Ships that were announced since the last tick. They bring their own fighters.
+    for (std::size_t i = statuses_.size(); i < battle.ships().size(); ++i) {
+      statuses_.push_back(ShipStatus::kNotArrived);
+      total_fighters_ += battle.ships()[i].fighters;
+    }
     double fighters = 0.0;
     for (std::size_t i = 0; i < battle.ships().size(); ++i) {
       const sim::Ship& ship = battle.ships()[i];
@@ -177,6 +183,27 @@ TEST_CASE("automated battles never reach an impossible state") {
     }
     CAPTURE(seed, runner.battle().seconds());
     CHECK(problem == "");
+  }
+}
+
+TEST_CASE("endless visits never reach an impossible state") {
+  namespace survival = sim::survival;
+  const survival::Content content = survival::load_content(TPV_DATA_DIR);
+  for (std::uint64_t seed = 1; seed <= 9; ++seed) {
+    survival::Endless endless(content, content.places[seed % content.places.size()],
+                              sim::Random(seed));
+    sim::ScenarioRunner runner(endless.scenario(), sim::Random(seed));
+    Inspector inspector(runner.battle());
+    std::string problem;
+    while (!survival::has_fallen(runner.battle()) && runner.battle().seconds() < 3600.0 &&
+           problem.empty()) {
+      endless.update(runner);
+      runner.step();
+      problem = inspector.find_problem(runner.battle());
+    }
+    CAPTURE(seed, runner.battle().seconds(), endless.groups());
+    CHECK(problem == "");
+    CHECK(survival::has_fallen(runner.battle()));
   }
 }
 
