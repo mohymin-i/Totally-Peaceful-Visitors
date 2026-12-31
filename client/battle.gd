@@ -64,6 +64,7 @@ var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").si
 @onready var hud: Hud = $Layer/Hud
 var campaign: CampaignView
 var survival: SurvivalView
+var creator: LevelCreator
 
 
 ## Runs before the map and the panels start, and they need all of these.
@@ -71,6 +72,7 @@ func _enter_tree() -> void:
 	settings.load_saved()
 	campaign = $Campaign
 	survival = $Survival
+	creator = $Creator
 	$Map.battle = self
 	$Layer/Hud.battle = self
 
@@ -129,6 +131,8 @@ func new_battle(battle_seed: int) -> void:
 		error = sim.start_campaign_battle(data_dir, campaign.sim, level)
 	elif survival.fighting:
 		error = sim.start_survival_battle(data_dir, survival.sim, level)
+	elif creator.playing:
+		error = sim.start_level(data_dir, creator.level.text(), battle_seed, level)
 	else:
 		error = sim.start(data_dir, scenario, battle_seed, level)
 	if error != "":
@@ -154,9 +158,10 @@ func new_battle(battle_seed: int) -> void:
 	hud.show_briefing()
 
 
-## Whether this battle belongs to neither a campaign nor a run of survival.
+## Whether this battle comes from the files of the game, and not from a campaign, a run of survival or
+## the level creator.
 func is_separate() -> bool:
-	return not campaign.fighting and not survival.fighting
+	return not campaign.fighting and not survival.fighting and not creator.playing
 
 
 func replay() -> void:
@@ -251,7 +256,7 @@ func _finish() -> void:
 	if survival.fighting:
 		survival.finish_battle()
 		return
-	if tutorial == null and not campaign.fighting:
+	if tutorial == null and is_separate():
 		settings.record_score(scenario, difficulty.id, state.score)
 	hud.show_result()
 
@@ -417,7 +422,7 @@ func ship_at(screen: Vector2) -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if setup.is_empty():
-		return  # The star map or a menu is open. See CampaignView.
+		return  # Another map or a menu is open. See CampaignView and LevelCreator.
 	if hud.is_blocking():
 		if _drawing:  # Waypoints stay, so that help can be read halfway through placing them.
 			_cancel_drawing()

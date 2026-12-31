@@ -89,6 +89,11 @@ void add_ship(Scenario& scenario, const ShipSetup& setup);
 // Throws std::runtime_error naming the file if anything is missing or invalid.
 Scenario load_scenario(const std::filesystem::path& data_dir, const std::string& name);
 
+// Reads a scenario from text instead of a file, for levels that players make. It must also be
+// playable: there is an objective, an enemy, and a ship of the player's that can maneuver and is
+// there from the start. Throws std::runtime_error saying what is wrong.
+Scenario read_level(const std::filesystem::path& data_dir, const std::string& text);
+
 // Reads `data_dir`/difficulties.json, from easiest to hardest. Throws like load_scenario.
 std::vector<Difficulty> load_difficulties(const std::filesystem::path& data_dir);
 

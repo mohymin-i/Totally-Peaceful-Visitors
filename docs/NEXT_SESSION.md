@@ -36,6 +36,14 @@ For the player, surrounding pays most when outgunned: in `stern_letter` the auto
 - Does choosing between two parties feel like a real choice, or is one of them usually the obvious one?
 - Is it worth boarding ships for prizes? Automatic players seize only about one per run.
 
+## 5. Is the level creator easy to understand?
+
+**Suggestion:** decide after making one level from nothing and one from a copy.
+
+- Is it clear what to do first, without opening the help?
+- Is anything missing that you wanted to build?
+- Do trial battles agree with how hard a level feels? Automatic commanders fight them, and people play differently.
+
 ## Still needs a person
 
 Milestone 1 also needs playtesting: is the battle fun enough to replay?

@@ -26,6 +26,10 @@ class BattleSim : public godot::RefCounted {
   godot::String start(const godot::String& data_dir, const godot::String& scenario, int64_t seed,
                       const godot::String& difficulty);
 
+  // The same for a level as text, in the format of the scenario files.
+  godot::String start_level(const godot::String& data_dir, const godot::String& level,
+                            int64_t seed, const godot::String& difficulty);
+
   // The same for the battle that a campaign is waiting for.
   godot::String start_campaign_battle(const godot::String& data_dir,
                                       const godot::Ref<CampaignSim>& campaign,

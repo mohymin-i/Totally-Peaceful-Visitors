@@ -121,6 +121,7 @@ func _ready() -> void:
 	_surrender_dialog = _dialog("Surrender?", "Surrender", battle.surrender)
 	battle.settings.changed.connect(apply_settings)
 	battle.campaign.panels.build(self)
+	battle.creator.panels.build(self)
 	apply_settings()
 
 
@@ -138,6 +139,7 @@ func apply_settings() -> void:
 	if not battle.ships.is_empty():
 		_rebuild_fleet()
 	battle.campaign.panels.apply_settings()
+	battle.creator.panels.apply_settings()
 
 
 func scaled(size: float) -> int:
@@ -213,6 +215,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if battle.campaign.active:
 				battle.campaign.panels.focus_first()
+			elif battle.creator.active:
+				battle.creator.panels.focus_first()
 			else:
 				_pause.grab_focus()
 
@@ -283,6 +287,7 @@ func _is_asking() -> bool:
 func show_menu() -> void:
 	battle.campaign.close()
 	battle.survival.close()
+	battle.creator.close()
 	battle.close_battle()
 	_panels.hide()
 	if battle.difficulties.is_empty():
@@ -296,6 +301,7 @@ func show_menu() -> void:
 			["Survival", "One station, and visitor after visitor. See how long you can hold out.",
 				battle.survival.show_menu],
 			["Challenges", "Separate battles with no story, in any order.", show_battles],
+			["Level creator", "Make battles of your own, and play them.", battle.creator.show_menu],
 			["Settings", "Text size, contrast, motion, controls and more.",
 				show_settings.bind(show_menu)]]:
 		var button := add_choice(entry[0], entry[2])
@@ -308,8 +314,8 @@ func show_menu() -> void:
 
 ## Asks first, because a battle cannot be continued later.
 func show_abandon() -> void:
-	if battle.campaign.active:
-		show_menu()  # It is saved on the way out.
+	if battle.campaign.active or battle.creator.active:
+		show_menu()  # Both are saved.
 		return
 	var text := "This battle ends here and is not saved."
 	if battle.campaign.fighting:
@@ -343,6 +349,8 @@ func show_briefing() -> void:
 			buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
 		if battle.is_separate():
 			buttons.insert(4, ["Challenges", show_battles])
+		elif battle.creator.playing:
+			buttons.insert(4, ["Edit the level", battle.creator.edit])
 	show_window(battle.setup.title, text, buttons)
 
 
@@ -698,7 +706,7 @@ func show_result() -> void:
 	show_window("%s: %+d" % [title, roundi(score)], "\n".join(lines), [
 		["New battle", func() -> void: battle.new_battle(int(Time.get_unix_time_from_system()))],
 		["Replay this one", func() -> void: battle.replay()],
-		["Challenges", show_battles],
+		["Edit the level", battle.creator.edit] if battle.creator.playing else ["Challenges", show_battles],
 		["Main menu", show_menu],
 	])
 
@@ -1449,7 +1457,8 @@ func _build_overlay() -> void:
 		# Tab must not wander behind an open window.
 		_panels.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _overlay.visible \
 				else Control.FOCUS_BEHAVIOR_INHERITED
-		battle.campaign.panels.set_blocked(_overlay.visible))
+		battle.campaign.panels.set_blocked(_overlay.visible)
+		battle.creator.panels.set_blocked(_overlay.visible))
 	_overlay.hide()
 
 
@@ -1516,7 +1525,7 @@ func replace_button(text: String, action: Callable) -> void:
 
 
 ## A line with a name and something to fill in, inside the window.
-func _add_field(title: String, field: Control) -> void:
+func add_field(title: String, field: Control) -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 12)
 	window_content.add_child(row)
@@ -1531,7 +1540,18 @@ func _add_field(title: String, field: Control) -> void:
 func add_input(title: String, text: String) -> LineEdit:
 	var field := LineEdit.new()
 	field.text = text
-	_add_field(title, field)
+	add_field(title, field)
+	return field
+
+
+## A field for a paragraph. Tab leaves it like any other field, so that the keyboard is not caught.
+func add_text(title: String, text: String) -> TextEdit:
+	var field := TextEdit.new()
+	field.text = text
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	field.tab_input_mode = false
+	add_field(title, field)
+	field.custom_minimum_size = Vector2(scaled(420), scaled(120))
 	return field
 
 
@@ -1539,7 +1559,7 @@ func add_options(title: String, options: Array) -> OptionButton:
 	var field := OptionButton.new()
 	for option: String in options:
 		field.add_item(option)
-	_add_field(title, field)
+	add_field(title, field)
 	return field
 
 
@@ -1705,11 +1725,12 @@ func _make_theme() -> Theme:
 		result.set_color(state, "PopupMenu", text)
 	result.set_color("font_disabled_color", "PopupMenu", dim)
 	result.set_stylebox("focus", "HSlider", focus)
-	result.set_stylebox("normal", "LineEdit", _box(settings.color(&"track"), 7, edge))
-	result.set_stylebox("focus", "LineEdit", focus)
-	result.set_color("font_color", "LineEdit", text)
-	result.set_color("caret_color", "LineEdit", text)
-	result.set_color("selection_color", "LineEdit", settings.color(&"pressed"))
+	for field: String in ["LineEdit", "TextEdit"]:
+		result.set_stylebox("normal", field, _box(settings.color(&"track"), 7, edge))
+		result.set_stylebox("focus", field, focus)
+		result.set_color("font_color", field, text)
+		result.set_color("caret_color", field, text)
+		result.set_color("selection_color", field, settings.color(&"pressed"))
 	result.set_stylebox("panel", "TooltipPanel", _box(settings.color(&"panel"), 8, edge))
 	result.set_color("font_color", "TooltipLabel", text)
 	return result

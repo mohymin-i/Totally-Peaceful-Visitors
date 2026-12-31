@@ -1,0 +1,50 @@
+{
+  "most_ships": { "player": 7, "enemy": 12 },
+  "most_bodies": 6,
+  "trial_battles": 10,
+  "ahead_speed": 0.3,
+  "seconds": { "least": 0, "most": 1800 },
+  "body_limits": {
+    "mu": [0.05, 10],
+    "radius": [2, 40],
+    "jump_radius": [40, 400]
+  },
+  "body_kinds": [
+    { "name": "Small moon", "mu": 0.3, "radius": 4, "jump_radius": 75 },
+    { "name": "Moon", "mu": 0.5, "radius": 5, "jump_radius": 95 },
+    { "name": "Small planet", "mu": 2, "radius": 10, "jump_radius": 170 },
+    { "name": "Planet", "mu": 3, "radius": 12, "jump_radius": 200 },
+    { "name": "Giant", "mu": 7, "radius": 24, "jump_radius": 215 }
+  ],
+  "names": {
+    "player": [
+      "Kind Regards", "Mild Concern", "Prior Arrangement", "Happy to Help", "Good Neighbor",
+      "Spare Key", "Helping Hand", "Modest Estate", "House Sitter"
+    ],
+    "enemy": [
+      "Rightful Owner", "Second Notice", "Final Notice", "Penalty Clause", "Late Fee",
+      "Small Print", "Quick Word", "Standing Order", "Brief Visit", "Provisional Depot One",
+      "Service Charge", "Previous Tenant", "Forwarding Address", "Kindly Remit"
+    ]
+  },
+  "new_level": {
+    "title": "New Level",
+    "goal": "Put every enemy ship out of action.",
+    "briefing": "Put every enemy ship out of action.",
+    "duration_seconds": 1800,
+    "start_scatter": 4,
+    "bodies": [{ "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 }],
+    "objective": { "type": "defeat" },
+    "ships": [
+      {
+        "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
+        "position": [-140, 0], "velocity": [0.3, 0], "heading_degrees": 0, "movement": "ahead"
+      },
+      {
+        "name": "Second Notice", "side": "enemy", "class": "heavy_cruiser",
+        "position": [140, 0], "velocity": [-0.3, 0], "heading_degrees": 180, "movement": "ahead"
+      }
+    ],
+    "script": []
+  }
+}

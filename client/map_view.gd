@@ -5,6 +5,19 @@ extends Node2D
 
 const POINTER_SPEED := 420.0
 const PAN_SPEED := 600.0
+const METAL := Color("2b3033")
+const MIN_SHIP_PIXELS := 30.0
+## Hull outline seen from above, as shares of ship length: a chisel bow and stepped sides.
+const HULL: Array[Vector2] = [
+	Vector2(0.50, 0.02), Vector2(0.42, 0.05), Vector2(0.24, 0.06), Vector2(0.21, 0.09),
+	Vector2(0.06, 0.09), Vector2(0.03, 0.12), Vector2(-0.16, 0.12), Vector2(-0.19, 0.10),
+	Vector2(-0.36, 0.10), Vector2(-0.39, 0.07), Vector2(-0.48, 0.07),
+]
+const STATION: Array[Vector2] = [
+	Vector2(0.50, 0.10), Vector2(0.22, 0.10), Vector2(0.22, 0.26), Vector2(0.10, 0.26),
+	Vector2(0.10, 0.46), Vector2(-0.10, 0.46), Vector2(-0.10, 0.26), Vector2(-0.22, 0.26),
+	Vector2(-0.22, 0.10), Vector2(-0.50, 0.10),
+]
 
 var battle: BattleView
 var _pointer := Vector2.ZERO
@@ -196,3 +209,66 @@ static func beside(area: Rect2, panels: Array[Rect2]) -> Rect2:
 			continue
 		area.position.x = panel.end.x if middle >= panel.end.x else panel.position.x - area.size.x
 	return area
+
+
+# --- Space and ships ---
+
+## The boundary and every body, each as {position, radius, safe_radius}.
+func _draw_space(outline: PackedVector2Array, bodies: Array) -> void:
+	for i in range(0, outline.size(), 2):
+		draw_line(to_screen(outline[i]), to_screen(outline[(i + 1) % outline.size()]),
+				Color(_color(&"warning"), 0.55), 1.2, true)
+
+	for body: Dictionary in bodies:
+		var middle := to_screen(body.position)
+		var radius: float = float(body.radius) * _zoom
+		draw_circle(middle, radius, Color("3a4148"), true, -1.0, true)
+		draw_circle(middle + Vector2(-0.12, -0.12) * radius, radius * 0.85, Color("4a525a"),
+				true, -1.0, true)
+		draw_circle(middle, radius, _color(&"edge"), false, 1.5, true)
+		_dashed_circle(middle, float(body.safe_radius) * _zoom, Color(_color(&"dim"), 0.6), 36)
+
+
+func _ship_pixels(length: float) -> float:
+	return maxf(length * _zoom, MIN_SHIP_PIXELS * (0.75 + 0.08 * length))
+
+
+func _draw_hull(middle: Vector2, size: float, heading: float, color: Color, can_maneuver: bool,
+		is_burning := false) -> void:
+	var half: Array[Vector2] = HULL if can_maneuver else STATION
+	var outline := PackedVector2Array(half)
+	for i in range(half.size() - 1, -1, -1):
+		outline.append(Vector2(half[i].x, -half[i].y))
+	var placement := Transform2D(-heading, middle).scaled_local(Vector2(size, size))
+	if can_maneuver:
+		for side: float in [-0.045, 0.0, 0.045]:
+			var nozzle := placement * PackedVector2Array([Vector2(-0.47, side - 0.017),
+					Vector2(-0.55, side - 0.02), Vector2(-0.55, side + 0.02), Vector2(-0.47, side + 0.017)])
+			draw_colored_polygon(nozzle, _color(&"warning") if is_burning else METAL)
+	var points := placement * outline
+	draw_colored_polygon(points, color)
+	points.append(points[0])
+	# From far away these lines would cover the whole hull, and with it the color of its side.
+	draw_polyline(points, METAL.darkened(0.4), clampf(size * 0.012, 0.4, 1.5), true)
+	if size > 60.0:
+		draw_line(placement * Vector2(-0.3, 0.0), placement * Vector2(0.3, 0.0), METAL, size * 0.03, true)
+
+
+## Marks what is chosen. Sides differ by shape as well as color: brackets for the player, a diamond
+## for enemies.
+func _draw_marker(middle: Vector2, reach: float, is_enemy: bool) -> void:
+	if is_enemy:
+		draw_polyline(PackedVector2Array([middle + Vector2(0, -reach), middle + Vector2(reach, 0),
+				middle + Vector2(0, reach), middle + Vector2(-reach, 0), middle + Vector2(0, -reach)]),
+				_color(&"warning"), 1.5, true)
+		return
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var at := middle + corner * reach * 0.8
+		draw_polyline(PackedVector2Array([at - Vector2(corner.x * 7, 0), at,
+				at - Vector2(0, corner.y * 7)]), _color(&"text"), 1.5, true)
+
+
+func _dashed_circle(middle: Vector2, radius: float, color: Color, dashes: int) -> void:
+	for i in dashes:
+		var start := TAU * i / dashes
+		draw_arc(middle, radius, start, start + TAU / dashes * 0.55, 6, color, 1.2, true)

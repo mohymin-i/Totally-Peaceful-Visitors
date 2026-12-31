@@ -28,6 +28,7 @@ func _initialize() -> void:
 	await process_frame
 	battle.campaign.save_dir = "user://test_campaign_%d" % OS.get_process_id()
 	battle.survival.save_dir = "user://test_survival_%d" % OS.get_process_id()
+	battle.creator.save_dir = "user://test_levels_%d" % OS.get_process_id()
 	# Without a window, Godot starts with a tiny square one and undoes any earlier change.
 	root.size = Vector2i(1600, 900)
 	await process_frame
@@ -62,7 +63,12 @@ func _initialize() -> void:
 			test_campaign_one_button, test_campaign_shows_only_what_is_known, test_campaign_news_text,
 			test_survival_by_keyboard, test_survival_wave, test_survival_can_restart_a_wave,
 			test_survival_orders, test_survival_ends, test_survival_saves, test_survival_words,
-			test_survival_text_fits]
+			test_survival_text_fits, test_creator_first_level, test_creator_by_mouse,
+			test_creator_by_keyboard, test_creator_one_button, test_creator_fields,
+			test_creator_typing_stays_with_its_ship, test_creator_objectives, test_creator_undo,
+			test_creator_explains_problems, test_creator_copies_challenges, test_creator_list,
+			test_creator_damaged_files, test_creator_trials, test_creator_orbits,
+			test_creator_text_fits]
 	var wanted := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	for i in tests.size():
 		var test := tests[i]
@@ -75,6 +81,7 @@ func _initialize() -> void:
 		var started := Time.get_ticks_msec()
 		battle.campaign.close()
 		battle.survival.close()
+		battle.creator.close()
 		remove_saves()
 		start_battle()
 		await test.call()
@@ -88,7 +95,7 @@ func _initialize() -> void:
 # --- Helpers ---
 
 func remove_saves() -> void:
-	for place: String in [battle.campaign.save_dir, battle.survival.save_dir]:
+	for place: String in [battle.campaign.save_dir, battle.survival.save_dir, battle.creator.save_dir]:
 		var folder := ProjectSettings.globalize_path(place)
 		if DirAccess.dir_exists_absolute(folder):
 			for file in DirAccess.get_files_at(folder):
@@ -155,16 +162,26 @@ func click(button: MouseButton, at: Vector2, shift := false) -> void:
 	mouse(button, at, false, shift)
 
 
-func drag(from: Vector2, to: Vector2, release := true) -> void:
-	mouse(MOUSE_BUTTON_RIGHT, from, true)
+func drag(from: Vector2, to: Vector2, release := true, button := MOUSE_BUTTON_RIGHT) -> void:
+	mouse(button, from, true)
 	for i in range(1, 11):
 		var event := InputEventMouseMotion.new()
 		event.position = from.lerp(to, i / 10.0)
 		event.global_position = event.position
-		event.button_mask = MOUSE_BUTTON_MASK_RIGHT
+		event.button_mask = 1 << (button - 1)
 		root.push_input(event, true)
 	if release:
-		mouse(MOUSE_BUTTON_RIGHT, to, false)
+		mouse(button, to, false)
+
+
+## Types into whatever has the keyboard, in place of what was there.
+func type_text(text: String) -> void:
+	root.gui_get_focus_owner().select_all()
+	for letter in text:
+		var event := InputEventKey.new()
+		event.unicode = letter.unicode_at(0)
+		event.pressed = true
+		root.push_input(event, true)
 
 
 func press_key(key: Key) -> void:
@@ -2481,4 +2498,444 @@ func test_survival_text_fits() -> void:
 	battle.end_visit()
 	await settle()
 	check(find_clipped(battle.hud._overlay).is_empty(), "the result fits")
+	battle.settings.change(&"text_scale", 1.0)
+
+
+# --- Level creator ---
+
+func start_level() -> LevelCreator:
+	battle.hud.show_menu()
+	battle.creator.show_menu()
+	press_overlay_button("New level")
+	press_overlay_button("A planet and two ships")
+	await settle()
+	return battle.creator
+
+
+func saved_level() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(battle.creator._path(battle.creator.file)))
+
+
+func press_panel_button(text: String) -> void:
+	for button: Button in battle.creator.panels.find_children("*", "Button", true, false):
+		if button.text == text and button.is_visible_in_tree() and not button.disabled:
+			button.pressed.emit()
+			return
+	check(false, "the creator has a button called " + text)
+
+
+## The field of the details with this name.
+func field(title: String) -> Control:
+	for control: Control in battle.creator.panels._details.find_children("*", "Control", true, false):
+		if control.accessibility_name == title:
+			return control
+	check(false, "there is a field called " + title)
+	return null
+
+
+func pick(options: OptionButton, text: String) -> void:
+	for i in options.item_count:
+		if options.get_item_text(i) == text:
+			options.select(i)
+			options.item_selected.emit(i)
+			return
+	check(false, "%s offers %s" % [options.accessibility_name, text])
+
+
+func ship_place(index: int) -> Vector2:
+	return Level.place(battle.creator.level.data.ships[index])
+
+
+func test_creator_first_level() -> void:
+	battle.settings.best_scores.clear()
+	battle.hud.show_menu()
+	press_overlay_button("Level creator")
+	check(title() == "Level creator" and window_choices() == ["New level"], "the list starts out empty")
+	var creator := await start_level()
+	check(creator.active and creator.problem == "", "a new level can be played at once: " + creator.problem)
+	check(saved_level().title == "Untitled", "and is saved")
+	press_panel_button("Play")
+	check(creator.playing and battle.setup.title == "Untitled", "it is played in the battle view")
+	check(battle.hud._overlay_buttons.get_children().all(
+			func(button: Button) -> bool: return button.text != "Challenges"), "challenges are elsewhere")
+	press_overlay_button("Begin")
+	battle.paused = true
+	battle.sim.surrender(0)
+	battle._refresh()
+	await settle()
+	check(title().begins_with("Defeat"), "it ends like any battle: " + title())
+	check(battle.settings.best_scores.is_empty(), "but no record is kept")
+	press_overlay_button("Edit the level")
+	await settle()
+	check(creator.active and not creator.playing and battle.setup.is_empty(), "the map returns")
+	press_panel_button("Play")
+	press_overlay_button("Difficulty: Normal")
+	press_overlay_button("Easy")
+	check(battle.difficulty.id == "easy" and creator.playing, "it can be played at any level")
+	battle.settings.change(&"difficulty", Settings.DEFAULT_DIFFICULTY)
+	press_overlay_button("Edit the level")
+	await settle()
+	press_key(KEY_ESCAPE)
+	press_overlay_button("Main menu")
+	check(not creator.active and title() == "Totally Peaceful Visitors", "the menu closes it")
+
+
+func test_creator_by_mouse() -> void:
+	var creator := await start_level()
+	var map := creator.map
+	var from := map.to_screen(ship_place(0))
+	click(MOUSE_BUTTON_LEFT, from)
+	check(creator.kind == "ship" and creator.index == 0, "a click chooses a ship")
+	check(ship_place(0) == Vector2(-140, 0), "without moving it")
+	drag(from, from + Vector2(60, -40), true, MOUSE_BUTTON_LEFT)
+	var wanted := map.to_world(from + Vector2(60, -40))
+	check(ship_place(0).distance_to(wanted) < 0.2, "dragging moves it")
+	check(Level.place(saved_level().ships[0]).distance_to(wanted) < 0.2, "and the file follows")
+	drag(map.to_screen(ship_place(0)), from, true, MOUSE_BUTTON_LEFT)
+	creator.undo()
+	check(ship_place(0).distance_to(wanted) < 0.2, "each drag is one step to undo")
+	click(MOUSE_BUTTON_RIGHT, map.to_screen(Vector2(-100, 60)))
+	check(ship_place(0).distance_to(Vector2(-100, 60)) < 0.2, "the other button moves it at once")
+	click(MOUSE_BUTTON_LEFT, map.to_screen(Vector2.ZERO))
+	check(creator.kind == "body", "planets can be chosen too")
+	click(MOUSE_BUTTON_LEFT, map.to_screen(Vector2(20, 100)))
+	check(creator.kind == "", "and empty space chooses nothing")
+
+
+func test_creator_by_keyboard() -> void:
+	var creator := await start_level()
+	press_key(KEY_E)
+	check(creator.kind == "ship" and creator.index == 0, "a key steps through the ships")
+	press_key(KEY_E)
+	press_key(KEY_E)
+	check(creator.kind == "body" and creator.index == 0, "then the planets")
+	press_key(KEY_E)
+	check(creator.kind == "ship" and creator.index == 0, "and around")
+	creator.map.move_pointer(Vector2(-200, -100))
+	var at := creator.map.to_world(creator.map.pointer())
+	press_key(KEY_M)
+	check(ship_place(0).distance_to(at) < 0.2, "a key moves the ship to the pointer")
+	creator.map.move_pointer(Vector2(0, -80))
+	press_key(KEY_F)
+	check(absf(creator.level.data.ships[0].heading_degrees - 90.0) < 0.5, "another turns it")
+	creator.map.move_pointer(Vector2(0, 80))
+	creator.choose("", -1)
+	press_key(KEY_ENTER)
+	check(creator.kind == "ship" and "Kind Regards" in creator.panels._latest.text,
+			"Enter chooses what is there and says so")
+	press_key(KEY_T)
+	check(title() == "Report" and "Enemy Second Notice, heavy cruiser" in battle.hud._overlay_text.text,
+			"the report describes the level")
+	press_key(KEY_ESCAPE)
+	press_key(KEY_F1)
+	check(title() == "How the level creator works", "help is one key away")
+	press_key(KEY_ESCAPE)
+	press_key(KEY_TAB)
+	check(root.gui_get_focus_owner() == creator.panels._play, "Tab reaches the panels")
+	press_key(KEY_ESCAPE)
+	press_key(KEY_ESCAPE)
+	check(title() == "Settings", "Escape opens the settings")
+	battle.settings.change(&"text_scale", 1.2)
+	battle.settings.change(&"text_scale", 1.0)
+
+
+func test_creator_one_button() -> void:
+	var creator := await start_level()
+	press_panel_button("◆ Second Notice")
+	check(creator.kind == "ship" and creator.index == 1, "the list chooses ships")
+	press_panel_button("Move here")
+	click(MOUSE_BUTTON_LEFT, creator.map.to_screen(Vector2(90, 90)))
+	check(ship_place(1).distance_to(Vector2(90, 90)) < 0.2, "a click can move")
+	press_panel_button("Turn here")
+	click(MOUSE_BUTTON_LEFT, creator.map.to_screen(Vector2(0, 90)))
+	check(absf(creator.level.data.ships[1].heading_degrees - 180.0) < 1.0, "or turn")
+	press_panel_button("Select")
+	press_panel_button("Zoom in")
+	press_panel_button("Show all")
+
+
+func test_creator_fields() -> void:
+	var creator := await start_level()
+	var data := func() -> Dictionary: return creator.level.data.ships[creator.index]
+	press_panel_button("Add an enemy")
+	check(title() == "Add an enemy", "the class is asked for")
+	choose("Supply Station")
+	check(creator.kind == "ship" and data.call()["class"] == "supply_station", "a station is added")
+	check(creator.problem == "", "at a place where it can start: " + creator.problem)
+	field("East").value = -40.0
+	field("North").value = 5.0
+	check(ship_place(creator.index) == Vector2(-40, 5), "numbers move it")
+	check(data.call().movement == "orbit_left" and data.call().velocity[1] < 0.0, "it stays in orbit")
+	pick(field("When the battle begins"), "In orbit, clockwise")
+	check(data.call().velocity[1] > 0.0, "either way around")
+	field("Facing, in degrees").value = 45.0
+	check(data.call().heading_degrees == 45.0, "it can face anywhere")
+	field("Arrives after seconds").value = 120.0
+	check(data.call().arrives_at_seconds == 120.0, "it can come later")
+	field("Arrives after seconds").value = 0.0
+	check(not data.call().has("arrives_at_seconds"), "or not")
+	pick(field("Class"), "Light Frigate")
+	pick(field("Side"), "Yours")
+	check(data.call()["class"] == "light_frigate" and data.call().side == "player", "it can be another ship")
+	press_panel_button("Make a copy")
+	check(creator.level.data.ships.size() == 4 and creator.problem == "", "copies fit in: " + creator.problem)
+	press_panel_button("Remove")
+	check(creator.level.data.ships.size() == 3 and creator.kind == "", "and can go")
+	press_panel_button("Add a planet or moon")
+	choose("Moon")
+	check(creator.kind == "body" and creator.problem == "", "a moon finds a place: " + creator.problem)
+	check(creator.space.bodies.size() == 2, "and shows")
+	field("Size").value = 7.0
+	field("Gravity").value = 0.8
+	field("Reach of the boundary").value = 120.0
+	check(field("Usual sizes").get_item_text(field("Usual sizes").selected) == "Your own", "it has its own size")
+	pick(field("Usual sizes"), "Small moon")
+	check(creator.level.data.bodies[1].radius == 4.0 and field("Size").value == 4.0, "or a usual one")
+	check(saved_level() == JSON.parse_string(creator.level.text()), "every change is saved")
+	for i in 20:
+		creator.level.add_ship("enemy", "light_frigate", Vector2(100, 0))
+	creator.changed()
+	press_panel_button("Add an enemy")
+	check(not battle.hud.is_blocking() and "room for" in creator.panels._latest.text, "fleets have a limit")
+
+
+func test_creator_typing_stays_with_its_ship() -> void:
+	var creator := await start_level()
+	creator.choose("ship", 0)
+	field("Name").grab_focus()
+	type_text("Warm Welcome")
+	click(MOUSE_BUTTON_LEFT, creator.map.to_screen(ship_place(1)))
+	check(creator.level.data.ships[0].name == "Warm Welcome", "a new name applies on leaving the field")
+	check(creator.level.data.ships[1].name == "Second Notice" and field("Name").text == "Second Notice",
+			"and only to its own ship")
+	field("East").get_line_edit().grab_focus()
+	type_text("150")
+	click(MOUSE_BUTTON_LEFT, creator.map.to_screen(ship_place(0)))
+	check(ship_place(1).x == 150.0 and ship_place(0).x == -140.0, "so does a number: %s, %s"
+			% [ship_place(0), ship_place(1)])
+	field("Name").text = "Second Notice"
+	field("Name").text_submitted.emit("Second Notice")
+	check(creator.level.data.ships[0].name == "Warm Welcome" and field("Name").text == "Warm Welcome"
+			and "already called" in creator.panels._latest.text, "names stay unique")
+
+
+func test_creator_objectives() -> void:
+	var creator := await start_level()
+	var level := creator.level
+	creator.add_ship("enemy", "supply_station")
+	var station: String = level.data.ships[2].name
+	press_panel_button("Goal and texts")
+	var options := func(name: String) -> OptionButton: return battle.hud.window_content.find_children(
+			"*", "OptionButton", true, false).filter(func(entry: OptionButton) -> bool: return entry.accessibility_name == name)[0]
+	pick(options.call("Objective"), "Take one ship and hold it")
+	check(level.data.objective.target == station, "stations are taken first: " + str(level.data.objective))
+	check(level.data.goal == "Take %s and hold it." % station, "the goal follows: " + level.data.goal)
+	pick(options.call("Which ship"), "Second Notice")
+	check(level.data.objective.target == "Second Notice" and creator.problem == "", "another can be chosen")
+	battle.hud.close_window()
+	level.rename_ship(1, "Loose Change")
+	creator.changed()
+	check(level.data.objective.target == "Loose Change" and "Loose Change" in level.data.briefing
+			and creator.problem == "", "a new name changes everything about it")
+	level.set_text("goal", "Mind the step.")
+	level.remove_ship(1)
+	creator.changed()
+	check(level.data.objective.target == station and creator.problem == "", "a lost target is replaced")
+	check(level.data.goal == "Mind the step.", "texts that somebody wrote stay")
+	for type: String in Level.OBJECTIVES:
+		level.set_objective(type)
+		creator.changed()
+		check(creator.problem == "", "%s works: %s" % [type, creator.problem])
+		creator.panels.show_level_settings()
+	var briefing: TextEdit = battle.hud.window_content.find_children("*", "TextEdit", true, false)[0]
+	briefing.grab_focus()
+	type_text("Be polite.")
+	press_key(KEY_ENTER)
+	await process_frame
+	check(level.data.briefing == "Be polite.\n" and saved_level().briefing == "Be polite.\n",
+			"a briefing can have lines: " + level.data.briefing)
+	press_key(KEY_TAB)
+	await process_frame
+	check(not briefing.has_focus() and level.data.briefing == "Be polite.\n", "Tab leaves the briefing")
+	briefing.text = "a".repeat(3000)
+	briefing.text_changed.emit()
+	check(briefing.text.length() == Level.LONGEST_BRIEFING, "and it has a longest length")
+	briefing.text = "Too late."
+	creator.close()
+	await process_frame
+	check(creator.level == null, "a level that is closed takes no more changes")
+	creator = await start_level()
+	level = creator.level
+	creator.panels.show_level_settings()
+	pick(options.call("Objective"), "Protect one ship for a while")
+	for spin: SpinBox in battle.hud.window_content.find_children("*", "SpinBox", true, false):
+		spin.value = 5.0
+	check(level.data.objective.until_seconds == 300.0, "minutes are stored as seconds")
+
+
+func test_creator_undo() -> void:
+	var creator := await start_level()
+	var first := creator.level.text()
+	check(not creator.level.can_undo() and creator.panels._undo.disabled, "nothing to undo yet")
+	creator.choose("ship", 0)
+	for degrees in 5:
+		field("Facing, in degrees").value = degrees + 1.0
+	creator.level.finish_change()
+	field("Facing, in degrees").value = 90.0
+	creator.remove_chosen()
+	creator.add_ship("player", "light_frigate")
+	var last := creator.level.text()
+	for i in 4:
+		creator.undo()
+	check(creator.level.text() == first and not creator.level.can_undo(), "undo leads back to the start")
+	for i in 4:
+		creator.redo()
+	check(creator.level.text() == last and not creator.level.can_redo(), "redo leads forward again")
+	creator.undo()
+	check(saved_level() == JSON.parse_string(creator.level.text()), "the file follows")
+	creator.undo()
+	creator.level.set_side(0, "enemy")
+	check(not creator.level.can_redo(), "a new change ends the old future")
+
+
+func test_creator_explains_problems() -> void:
+	var creator := await start_level()
+	creator.choose("ship", 0)
+	creator.move_chosen(Vector2(900, 0))
+	check("outside the boundary" in creator.panels._status.text, "a lost ship: " + creator.panels._status.text)
+	press_panel_button("Play")
+	check(not creator.playing and "Not ready" in creator.panels._latest.text, "the level cannot be played")
+	press_panel_button("Trial battles")
+	check(not battle.hud.is_blocking(), "or tried")
+	creator.remove_chosen()
+	check("ship that can move" in creator.problem, "nobody to play: " + creator.problem)
+	creator.choose("body", 0)
+	creator.remove_chosen()
+	check("bodies" in creator.problem, "nothing to fight over: " + creator.problem)
+	creator.map.reset()
+	await settle()
+	creator.show_menu()
+	check("Not ready to play" in window_labels(), "the list says so too: " + window_labels())
+	press_overlay_button("Untitled")
+	check("Play" not in window_choices() and "Edit" in window_choices(), "it can only be edited")
+
+
+func test_creator_copies_challenges() -> void:
+	for entry: Array in battle.list_battles():
+		battle.creator.show_menu()
+		press_overlay_button("New level")
+		press_overlay_button("Copy of %s" % entry[1])
+		await settle()
+		var creator := battle.creator
+		check(creator.problem == "", "%s can be played: %s" % [entry[1], creator.problem])
+		battle.sim.start(battle.data_dir, entry[0], 5, "normal")
+		var original := battle.sim.get_ships()
+		check(battle.sim.start_level(battle.data_dir, creator.level.text(), 5, "normal") == "", "it starts")
+		check(battle.sim.get_ships() == original, "with every ship as it was in %s" % entry[1])
+
+
+func test_creator_list() -> void:
+	var creator := await start_level()
+	await start_level()
+	check(creator.list_files() == ["untitled", "untitled_2"], "files have names of their own: %s"
+			% str(creator.list_files()))
+	creator.level.set_text("title", "Über/..\\Level?")
+	creator.changed()
+	press_panel_button("Done")
+	press_overlay_button("Über/..\\Level?")
+	press_overlay_button("Make a copy")
+	check(creator.file == "ber_level_copy" and title() == "Über/..\\Level?, copy", "odd titles make plain files: "
+			+ creator.file)
+	press_overlay_button("Delete")
+	check(title().begins_with("Delete "), "deleting asks first")  # Going on would fill the real trash.
+	press_overlay_button("Back")
+	press_overlay_button("Play")
+	check(battle.setup.title == "Über/..\\Level?, copy", "levels can be played from the list")
+
+
+func test_creator_damaged_files() -> void:
+	var creator := battle.creator
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(creator.save_dir))
+	var bad := {nonsense = "hello", empty = "", list = "[]", wrong = '{"bodies": 3, "ships": {}}',
+			crowd = JSON.stringify({bodies = [], ships = range(5000)}),
+			odd = '{"title": 7, "bodies": [4, {"position": "x", "mu": null}], "ships": [null, {"class": "ark"}, '
+			+ '{"class": "heavy_cruiser", "position": [1], "velocity": {}, "name": {}}], "objective": [], "script": 5}'}
+	for name: String in bad:
+		FileAccess.open(creator._path(name), FileAccess.WRITE).store_string(bad[name])
+	battle.hud.show_menu()
+	creator.show_menu()
+	for name: String in ["nonsense", "empty", "list", "wrong", "crowd"]:
+		check("%s.json is not a level." % name in window_labels(), "%s is not a level" % name)
+	press_overlay_button("7.0")
+	press_overlay_button("Edit")
+	await settle()
+	check(creator.active and creator.problem != "", "half a level can be opened and mended: " + creator.problem)
+	press_key(KEY_E)
+	await settle()
+	creator.show_menu()
+
+
+func test_creator_trials() -> void:
+	var creator := await start_level()
+	creator.guide.trial_battles = 2
+	press_panel_button("Trial battles")
+	for i in 12:
+		await process_frame
+	check("fought it 2 times, with the enemy on Normal" in battle.hud._overlay_text.text, "trials give a result: "
+			+ battle.hud._overlay_text.text)
+	press_overlay_button("Close")
+	press_panel_button("Trial battles")
+	press_overlay_button("Close")
+	for i in 12:
+		await process_frame
+	check(not battle.hud.is_blocking(), "closing the window stops them")
+
+
+func test_creator_orbits() -> void:
+	var creator := await start_level()
+	creator.add_ship("player", "supply_station")
+	creator.move_chosen(Vector2(-45, 0))
+	creator.choose("body", 0)
+	creator.move_chosen(Vector2(10, 0))
+	var station: Dictionary = creator.level.data.ships[2]
+	var speed := Vector2(station.velocity[0], station.velocity[1])
+	check(absf(speed.length() - sqrt(3.0 / 55.0)) < 1e-4, "a moved planet changes the orbits around it")
+	press_panel_button("Play")
+	press_overlay_button("Begin")
+	battle.paused = true
+	var from: float = battle.ships[2].position.distance_to(Vector2(10, 0))
+	run_battle(200.0)
+	check(absf(battle.ships[2].position.distance_to(Vector2(10, 0)) - from) < 8.0, "the station stays up")
+
+
+func test_creator_text_fits() -> void:
+	var creator := await start_level()
+	creator.add_ship("player", "supply_station")
+	creator.level.set_objective("protect")
+	creator.changed()
+	for text_size: float in [0.8, 1.0, 1.5, 2.0]:
+		battle.settings.change(&"text_scale", text_size)
+		for item: Array in [["ship", 0], ["body", 0]]:
+			creator.choose(item[0], item[1])
+			creator.panels.announce("Something has happened.")
+			await settle()
+			check(find_clipped(creator.panels).is_empty(), "the panels fit at %d%%: %s" % [
+					roundi(100 * text_size), find_clipped(creator.panels)])
+			check(not creator.panels._left.get_global_rect().intersects(
+					creator.panels._message.get_global_rect()), "nothing covers the list")
+			for control in creator.panels.find_children("*", "Control", true, false):
+				if control is Button or control is LineEdit or control is OptionButton:
+					check(control.accessibility_name != "" or (control is Button and control.text != ""),
+							"%s has a name" % control.get_path())
+		for open: Callable in [creator.panels.show_level_settings, creator.panels.show_report,
+				creator.panels.show_help, creator.panels._show_add_ship.bind("enemy"),
+				creator.panels._show_add_body]:
+			open.call()
+			await settle()
+			check(find_clipped(battle.hud._overlay).is_empty(), "%s fits at %d%%: %s" % [title(),
+					roundi(100 * text_size), find_clipped(battle.hud._overlay)])
+		battle.hud.close_window()
+	creator.show_menu()
+	await settle()
+	check(find_clipped(battle.hud._overlay).is_empty(), "the list fits")
 	battle.settings.change(&"text_scale", 1.0)

@@ -38,6 +38,7 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 - **Campaign:** the story mode.
 - **Survival:** wave after wave of visitors against one station. Added at the designer's request on 2026-12-30.
 - **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. **[Proposed]**
+- **Level creator:** players make battles of their own and play them. Added at the designer's request on 2026-12-30.
 - **Settings:** the same settings as during a battle.
 
 **[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped.
@@ -64,6 +65,21 @@ The designer asked for a creative survival mode that comes in waves, on 2026-12-
 **The run saves itself** in every lull. Leaving a wave halfway goes back to the lull before it, and the same choice brings the same battle.
 
 Automatic players survive about 9 waves if they spend well and 6 if they never spend anything. See `tools/run_survival.cpp`.
+
+### Level creator [Proposed]
+
+The designer asked for a level creator on 2026-12-30. That is **[Decided]**, and everything below is a proposal that no person has tried yet.
+
+**A level is a battle in the same file format as a challenge.** A format of its own was the alternative. Sharing one means that every challenge can be copied and changed, that a good level can become a challenge by moving its file to `data/scenarios/`, and that both follow the same rules.
+
+- **What can be made:** up to 7 ships for the player and 12 for the enemy, up to 6 planets and moons, late arrivals, any of the objective types in section 3, and the texts. The limits are in `data/level_creator.json`.
+- **A new level starts from something that works:** an even fight, or a copy of a challenge.
+- **The simulation judges whether a level can be played,** with the same checks as for every battle. The creator shows its answer all the time, such as a ship that starts outside the boundary.
+- **Gravity is taken care of.** Ships are put in orbit unless the player wants something else, and moving a planet corrects the orbits around it.
+- **Trial battles** let automatic commanders fight the level ten times and tell its maker who won how often.
+- **Every change is saved at once,** and undo takes changes back.
+- **Sharing** means sending the file. There is no online exchange.
+- **No records are kept** for own levels, because their maker can change them at any time.
 
 ### Scope [Decided]
 
@@ -1179,6 +1195,8 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 
 ### Milestone 2: Campaign
 The star map, the first three factions and their opinions, independent worlds, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code. **Status:** the paper test is done, in `CAMPAIGN_PAPER.md`.
+
+**Also added [Decided]:** survival and the level creator, both described in section 1.
 
 The whole story in section 7 is playable, with plain text and placeholder art. **So far:** the campaign can be played from the main menu, from the first battle to the peace. Automatic players have balanced it, with the results in `CAMPAIGN_PAPER.md`. No person has played a whole campaign yet, so all balance stays provisional.
 

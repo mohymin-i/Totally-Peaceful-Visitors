@@ -4,7 +4,7 @@
 
 A single-player-first sci-fi war game about fleet battles among the failed descendants of a better age. Boarding actions are a smaller game inside those battles.
 
-**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, can be played from start to end. Only automatic players have balanced it so far.
+**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, can be played from start to end. There is also a survival mode and a level creator. Only automatic players have balanced all this so far.
 
 ## Build and test
 
@@ -103,9 +103,12 @@ The game opens on a menu:
 - **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. If there is no way left to win, it tells you, and you can start over, go back to an earlier day, or fight to the bitter end for a better reputation next time. Nobody has played it to the end by hand yet, so expect rough edges.
 - **Survival** is one station against wave after wave of visitors. Between waves you repair, trade and choose who comes in next. It saves itself in every lull.
 - **Challenges** are separate battles with no story, at any of five difficulties.
+- **Level creator** is for battles of your own. Start from an even fight or a copy of a challenge, place ships and planets on the map, choose the objective, and play it. Trial battles show whether it is fair. Every change is saved at once.
 - **Settings** covers text size, contrast, motion and controls.
 
-To add a challenge, add a file with an objective to `data/scenarios/`. Its `goal` is the line shown in the list, and `menu_order` its place there. An optional `standing` sets what the enemy and the other factions think of the player, which decides who surrenders, who shows mercy and whether crews mutiny. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
+Each level is a file, and **Open the folder** shows where they are. To share one, send the file. Levels and challenges have the same format.
+
+To add a challenge, add a file with an objective to `data/scenarios/`, for example one from the level creator. Its `goal` is the line shown in the list, and `menu_order` its place there. An optional `standing` sets what the enemy and the other factions think of the player, which decides who surrenders, who shows mercy and whether crews mutiny. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
 
 ## Accessibility
 

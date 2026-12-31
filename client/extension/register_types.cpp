@@ -3,6 +3,7 @@
 
 #include "client/extension/battle_sim.hpp"
 #include "client/extension/campaign_sim.hpp"
+#include "client/extension/level_tools.hpp"
 #include "client/extension/survival_sim.hpp"
 
 namespace {
@@ -12,6 +13,7 @@ void initialize(godot::ModuleInitializationLevel level) {
   // These come first, because battles refer to them.
   GDREGISTER_CLASS(client::CampaignSim);
   GDREGISTER_CLASS(client::SurvivalSim);
+  GDREGISTER_CLASS(client::LevelTools);
   GDREGISTER_CLASS(client::BattleSim);
 }
 

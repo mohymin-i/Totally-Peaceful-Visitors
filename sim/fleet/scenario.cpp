@@ -502,6 +502,30 @@ Scenario load_scenario(const std::filesystem::path& data_dir, const std::string&
                    [&](const Json& json) { return read_scenario(json, rules, classes); });
 }
 
+Scenario read_level(const std::filesystem::path& data_dir, const std::string& text) {
+  const Json json = Json::parse(text, nullptr, false);
+  require(json.is_object(), "this is not a level");
+  const Scenario level = [&] {
+    try {
+      return read_scenario(json, load_rules(data_dir), load_ship_classes(data_dir));
+    } catch (const Json::exception& error) {
+      throw std::runtime_error(std::string("something in the level is missing or damaged: ") +
+                               error.what());
+    }
+  }();
+  require(level.objective.has_value(), "the level has no objective");
+  require(std::ranges::any_of(level.ships,
+                              [](const ShipSetup& ship) {
+                                return ship.side == Side::kPlayer &&
+                                       ship.arrives_at_seconds <= 0.0 &&
+                                       ship.ship_class.max_acceleration > 0.0;
+                              }),
+          "you need a ship that can move and is there from the start");
+  require(std::ranges::find(level.ships, Side::kEnemy, &ShipSetup::side) != level.ships.end(),
+          "there is no enemy");
+  return level;
+}
+
 BattleTemplate load_battle_template(const std::filesystem::path& file,
                                     const std::filesystem::path& data_dir) {
   const Rules rules = load_rules(data_dir);

@@ -86,6 +86,17 @@ String BattleSim::start(const String& data_dir, const String& scenario, int64_t 
   return begin(data_dir, static_cast<std::uint64_t>(seed), difficulty);
 }
 
+String BattleSim::start_level(const String& data_dir, const String& level, int64_t seed,
+                              const String& difficulty) {
+  visiting_seconds_.reset();
+  try {
+    scenario_ = sim::read_level(data_dir.utf8().get_data(), level.utf8().get_data());
+  } catch (const std::exception& error) {
+    return String::utf8(error.what());
+  }
+  return begin(data_dir, static_cast<std::uint64_t>(seed), difficulty);
+}
+
 String BattleSim::start_campaign_battle(const String& data_dir,
                                         const godot::Ref<CampaignSim>& campaign,
                                         const String& difficulty) {
@@ -481,6 +492,8 @@ void BattleSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("recall_fighters", "ship"), &BattleSim::recall_fighters);
   ClassDB::bind_method(D_METHOD("start", "data_dir", "scenario", "seed", "difficulty"),
                        &BattleSim::start);
+  ClassDB::bind_method(D_METHOD("start_level", "data_dir", "level", "seed", "difficulty"),
+                       &BattleSim::start_level);
   ClassDB::bind_method(D_METHOD("start_campaign_battle", "data_dir", "campaign", "difficulty"),
                        &BattleSim::start_campaign_battle);
   ClassDB::bind_method(D_METHOD("conclude", "campaign"), &BattleSim::conclude);

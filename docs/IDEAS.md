@@ -39,6 +39,13 @@ From the accessibility audit of 2026-12-26 unless noted.
 - **Warn before abandoning a party.** Ordering a ship away while its party is aboard loses the party without a warning. (2026-12-28, from a review)
 - **Explain the score.** It starts at -50 because the objective is not met yet, which can look like losing. (2026-12-28, from screenshots)
 
+## Survival and level creator
+
+- **Survival at a place of your own.** Use the planets of an own level as the place for a run. (2026-12-30, from building the level creator)
+- **What the enemy thinks of the player, in own levels.** Files can set it with `standing`, and it decides who surrenders and shows mercy, but the creator has no fields for it. (2026-12-30, from building the level creator)
+- **Worn ships in own levels.** Ships always start whole. Starting with damage or a small crew would allow last stands and rescues. (2026-12-30, from building the level creator)
+- **A row of levels.** Several own levels in a fixed order, with damage kept in between. (2026-12-30, from building the level creator)
+
 ## Battles
 
 - **Ships that change sides fight for them.** A ship lost to a mutiny can go over to the enemy, but it only counts as seized. It could turn its guns on the player in the same battle. (2026-12-29, from building surrender)

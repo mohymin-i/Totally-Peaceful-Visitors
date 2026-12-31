@@ -15,8 +15,8 @@ FetchContent_Declare(
   SYSTEM)
 FetchContent_MakeAvailable(godot-cpp)
 
-add_library(tpv_extension SHARED battle_sim.cpp campaign_sim.cpp register_types.cpp
-  survival_sim.cpp)
+add_library(tpv_extension SHARED battle_sim.cpp campaign_sim.cpp level_tools.cpp
+  register_types.cpp survival_sim.cpp)
 target_link_libraries(tpv_extension PRIVATE campaign survival sim project_warnings godot-cpp)
 set_target_properties(tpv_extension PROPERTIES
   OUTPUT_NAME tpv

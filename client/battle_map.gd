@@ -2,23 +2,10 @@ class_name BattleMap
 extends MapView
 ## Draws the battle from above with placeholder shapes.
 
-const METAL := Color("2b3033")
 const TRACER_SECONDS := 0.5
 ## Opacity of lines that carry information. The interface tests check their contrast.
 const ARC_EDGE := 0.45
 const STEADY_FIRE := 0.5
-const MIN_SHIP_PIXELS := 30.0
-## Hull outline seen from above, as shares of ship length: a chisel bow and stepped sides.
-const HULL: Array[Vector2] = [
-	Vector2(0.50, 0.02), Vector2(0.42, 0.05), Vector2(0.24, 0.06), Vector2(0.21, 0.09),
-	Vector2(0.06, 0.09), Vector2(0.03, 0.12), Vector2(-0.16, 0.12), Vector2(-0.19, 0.10),
-	Vector2(-0.36, 0.10), Vector2(-0.39, 0.07), Vector2(-0.48, 0.07),
-]
-const STATION: Array[Vector2] = [
-	Vector2(0.50, 0.10), Vector2(0.22, 0.10), Vector2(0.22, 0.26), Vector2(0.10, 0.26),
-	Vector2(0.10, 0.46), Vector2(-0.10, 0.46), Vector2(-0.10, 0.26), Vector2(-0.22, 0.26),
-	Vector2(-0.22, 0.10), Vector2(-0.50, 0.10),
-]
 
 var _tracers: Array[Dictionary] = []
 
@@ -76,7 +63,7 @@ func _draw() -> void:
 	_draw_stars()
 	if battle.setup.is_empty():
 		return
-	_draw_bodies()
+	_draw_space(battle.setup.outline, battle.setup.bodies)
 	for ship in battle.selected:
 		_draw_gun_arcs(battle.ships[ship])
 		_draw_prediction(ship)
@@ -108,22 +95,6 @@ func _draw_paused() -> void:
 	_label(Vector2(get_viewport_rect().size.x / 2.0, battle.hud.map_top() + 32.0
 			* battle.settings.text_scale), "PAUSED", _color(&"warning"), 22)
 	_draw_labels()
-
-
-func _draw_bodies() -> void:
-	var outline: PackedVector2Array = battle.setup.outline
-	for i in range(0, outline.size(), 2):
-		draw_line(to_screen(outline[i]), to_screen(outline[(i + 1) % outline.size()]),
-				Color(_color(&"warning"), 0.55), 1.2, true)
-
-	for body: Dictionary in battle.setup.bodies:
-		var middle := to_screen(body.position)
-		var radius: float = float(body.radius) * _zoom
-		draw_circle(middle, radius, Color("3a4148"), true, -1.0, true)
-		draw_circle(middle + Vector2(-0.12, -0.12) * radius, radius * 0.85, Color("4a525a"),
-				true, -1.0, true)
-		draw_circle(middle, radius, _color(&"edge"), false, 1.5, true)
-		_dashed_circle(middle, float(body.safe_radius) * _zoom, Color(_color(&"dim"), 0.6), 36)
 
 
 func _draw_gun_arcs(ship: Dictionary) -> void:
@@ -238,7 +209,7 @@ func _draw_swarm(swarm: Dictionary) -> void:
 func _draw_ship(index: int) -> void:
 	var ship: Dictionary = battle.ships[index]
 	var middle := to_screen(ship.position)
-	var size := maxf(float(ship.length) * _zoom, MIN_SHIP_PIXELS * (0.75 + 0.08 * float(ship.length)))
+	var size := _ship_pixels(ship.length)
 	var working: bool = ship.status == "active"
 	var enemy: bool = ship.enemy
 	if ship.status == "seized":
@@ -247,36 +218,10 @@ func _draw_ship(index: int) -> void:
 	if not working:
 		color = color.lerp(METAL, 0.6)
 
-	var half: Array[Vector2] = HULL if ship.can_maneuver else STATION
-	var outline := PackedVector2Array(half)
-	for i in range(half.size() - 1, -1, -1):
-		outline.append(Vector2(half[i].x, -half[i].y))
-	var placement := Transform2D(-ship.heading, middle).scaled_local(Vector2(size, size))
-	if ship.can_maneuver:
-		for side: float in [-0.045, 0.0, 0.045]:
-			var nozzle := placement * PackedVector2Array([Vector2(-0.47, side - 0.017),
-					Vector2(-0.55, side - 0.02), Vector2(-0.55, side + 0.02), Vector2(-0.47, side + 0.017)])
-			draw_colored_polygon(nozzle, _color(&"warning") if working and ship.thrust > 0.1 else METAL)
-	var points := placement * outline
-	draw_colored_polygon(points, color)
-	points.append(points[0])
-	# From far away these lines would cover the whole hull, and with it the color of its side.
-	draw_polyline(points, METAL.darkened(0.4), clampf(size * 0.012, 0.4, 1.5), true)
-	if size > 60.0:
-		draw_line(placement * Vector2(-0.3, 0.0), placement * Vector2(0.3, 0.0), METAL, size * 0.03, true)
-
-	# Sides differ by marker shape as well as color: brackets for the player, a diamond for enemies.
+	_draw_hull(middle, size, ship.heading, color, ship.can_maneuver, working and ship.thrust > 0.1)
 	var reach := maxf(size * 0.62, 18.0)
 	if index in battle.selected or index == battle.focus:
-		if ship.enemy:
-			draw_polyline(PackedVector2Array([middle + Vector2(0, -reach), middle + Vector2(reach, 0),
-					middle + Vector2(0, reach), middle + Vector2(-reach, 0), middle + Vector2(0, -reach)]),
-					_color(&"warning"), 1.5, true)
-		else:
-			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				var at := middle + corner * reach * 0.8
-				draw_polyline(PackedVector2Array([at - Vector2(corner.x * 7, 0), at,
-						at - Vector2(0, corner.y * 7)]), _color(&"text"), 1.5, true)
+		_draw_marker(middle, reach, ship.enemy)
 
 	var below := middle + Vector2(0, reach + 6)
 	if working:
@@ -316,9 +261,3 @@ func _bar(middle: Vector2, share: float, color: Color) -> void:
 	draw_rect(Rect2(corner, Vector2(40, 3)).grow(1.0), _color(&"edge"))
 	draw_rect(Rect2(corner, Vector2(40, 3)), _color(&"track"))
 	draw_rect(Rect2(corner, Vector2(40.0 * clampf(share, 0.0, 1.0), 3)), color)
-
-
-func _dashed_circle(middle: Vector2, radius: float, color: Color, dashes: int) -> void:
-	for i in dashes:
-		var start := TAU * i / dashes
-		draw_arc(middle, radius, start, start + TAU / dashes * 0.55, 6, color, 1.2, true)
