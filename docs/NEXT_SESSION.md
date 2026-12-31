@@ -42,6 +42,14 @@ For the player, surrounding pays most when outgunned: in `stern_letter` the auto
 - Is anything missing that you wanted to build?
 - Do trial battles agree with how hard a level feels? Automatic commanders fight them, and people play differently.
 
+## 6. Do the warnings help, or do they nag?
+
+**Suggestion:** decide after two or three lost battles. The limits are in the `retreat` part of `data/rules.json`.
+
+- Do they come early enough to save the ship, and late enough that pulling back feels worth it? Simulated newcomers do best at 20% power.
+- Should a rested ship attack its last target again by itself, or wait for you as it does now?
+- After a defeat, does the explanation match what you saw happen?
+
 ## Still needs a person
 
 Milestone 1 also needs playtesting: is the battle fun enough to replay?

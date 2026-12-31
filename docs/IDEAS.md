@@ -13,7 +13,6 @@ A newcomer's plan is to select everyone and attack the target. In `supply_statio
 - **Attack again after resting.** A ship that has pulled back waits for a new order once it is rested. It could offer to go back to its last target. (2026-12-31, from building the order)
 - **Stances that count during an attack.** "Cautious" does nothing once a ship has an order, so a cautious ship told to attack fights until it is lost.
 - **One order to take a ship.** Today the player must stop attacking, close in, wait, and then send a party. "Board" could do all of it, and wait for the right moment.
-- **Attacking must not ruin the mission by accident.** The same click that disables a station destroys it the second time, which loses a battle about taking it. Right-clicking a disabled ship could close in on it, with "Finish off" as a separate button.
 - **Fewer buttons at once.** About 40 are visible with one ship selected, all equally prominent, and Crash and Surrender sit beside everyday orders. Show attack, move, pull back, board and leave, and put the rest behind "More".
 - **Ranges in words.** "Outside its reach", "Broadside" and "Close" instead of a slider from 5 to 110.
 - **Show whether guns can hit.** Mark a ship whose guns cannot reach or do not bear, and draw a line from each ship to its target.

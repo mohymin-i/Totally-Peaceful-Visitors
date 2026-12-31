@@ -47,6 +47,7 @@ const ACTIONS: Dictionary = {
 	engage = ["Engage the enemy shown", "key:%d" % KEY_C],
 	close_in = ["Close in to board", "key:%d" % KEY_V],
 	board = ["Send boarding party", "key:%d" % KEY_B],
+	finish_off = ["Finish off the disabled ship shown", "key:%d" % KEY_DELETE],
 	pull_back = ["Pull back to rest", "key:%d" % KEY_BACKSPACE],
 	launch = ["Launch fighters", "key:%d" % KEY_L],
 	recall = ["Recall fighters", "key:%d" % KEY_R],

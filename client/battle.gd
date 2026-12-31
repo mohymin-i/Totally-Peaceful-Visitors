@@ -344,8 +344,32 @@ func _has_focus() -> bool:
 	return focus >= 0
 
 
+## Attacks an enemy. Ships go alongside a disabled one instead, because attacking it once more would
+## destroy it, and a prize or a whole mission with it.
 func engage(target: int) -> void:
 	focus = target
+	if ships[target].status == "disabled":
+		if _has_selection():
+			hud.announce("%s is disabled. Coming alongside instead of firing. To destroy it, use "
+					% ships[target].name + "Finish off (%s)" % settings.input_name("finish_off"))
+			close_in()
+		return
+	_fire_on(target)
+
+
+## Destroys a disabled enemy. Nothing else the player can order does.
+func finish_off(target: int) -> void:
+	focus = target
+	_fire_on(target)
+
+
+## Whether destroying a ship would lose the objective.
+func is_needed_whole(target: int) -> bool:
+	return setup.objective.get("type", "") == "take" and setup.objective.target == target \
+			and state.objective_status != "met"
+
+
+func _fire_on(target: int) -> void:
 	order(func(ship: int) -> String:
 		var refusal: String = sim.set_target(ship, target)
 		return refusal if refusal != "" else sim.hold_range(ship, target, engage_range))
@@ -514,6 +538,9 @@ func _on_action(action: String, event: InputEvent) -> void:
 		"board":
 			if _has_focus() and _has_selection():
 				hud.send_party()
+		"finish_off":
+			if _has_focus() and _has_selection():
+				hud.ask_finish_off()
 		"pull_back":
 			pull_back()
 		"orbit":

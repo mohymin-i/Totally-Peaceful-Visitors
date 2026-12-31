@@ -261,6 +261,8 @@ Ships are expensive and can be acquired. Sinking them is common, but it is not t
 
 A ship is usually disabled before it is destroyed. A disabled ship can be finished off, boarded or left behind. **[Proposed]**
 
+Attacking a disabled ship brings the attackers alongside instead, and the player is told. Destroying it is a separate order, "Finish off", and the game asks first if the battle is about taking that ship. Before, attacking a station once too often destroyed it and lost the battle. **[Decided]** on 2026-12-31.
+
 A disabled ship is out for the rest of the battle. It drifts and cannot be repaired until afterward. **[Decided]**
 
 ### Ship condition

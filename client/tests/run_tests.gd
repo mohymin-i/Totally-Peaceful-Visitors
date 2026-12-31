@@ -38,7 +38,8 @@ func _initialize() -> void:
 
 	var tests: Array[Callable] = [test_briefing_and_pause, test_selection, test_drawn_course,
 			test_strokes_begin_at_the_ship, test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
-			test_ship_settings, test_boarding, test_crash_needs_confirmation, test_predictions,
+			test_ship_settings, test_boarding, test_attacks_spare_the_disabled,
+			test_finishing_off, test_crash_needs_confirmation, test_predictions,
 			test_leave_and_result, test_costly_result, test_pull_back, test_warnings, test_warnings_fit,
 			test_losses_are_explained, test_lost_battle_teaches, test_replay_repeats_exactly,
 			test_invalid_ships,
@@ -384,6 +385,64 @@ func test_boarding() -> void:
 	check(battle.ships[ENEMY_FRIGATE].status == "seized", "the ship is seized")
 
 
+## Played for real, because this is how newcomers used to lose the mission.
+func test_attacks_spare_the_disabled() -> void:
+	const TARGET := 2
+	begin_tutorial()
+	battle.select_all()
+	battle.engage(TARGET)
+	for i in 900:
+		if battle.ships[TARGET].status != "active":
+			break
+		run_battle(1)
+	check(battle.ships[TARGET].status == "disabled", "attacking disables the station")
+	click(MOUSE_BUTTON_RIGHT, on_screen(TARGET))
+	for ship: int in battle.selected:
+		check(battle.ships[ship].order == "range" and battle.ships[ship].target == -1,
+				"attacking it again only brings the ships closer")
+	check("Coming alongside instead of firing" in messages() and "Finish off (Delete)" in messages(),
+			"and says so")
+	run_battle(20)  # Not long enough to meet the objective, after which it need not be whole.
+	check(battle.ships[TARGET].status == "disabled", "the station is still whole")
+	press_key(KEY_DELETE)
+	check(battle.hud._finish_dialog.visible and battle.hud.is_blocking() and battle.paused,
+			"destroying what must be taken needs an answer")
+	check(battle.ships[TARGET].name in battle.hud._finish_dialog.dialog_text, "about the right ship")
+	check(battle.ships[battle.selected[0]].target == -1, "asking changes nothing")
+	battle.hud._finish_dialog.hide()
+	battle.hud._finish_dialog.confirmed.emit()
+	check(battle.ships[battle.selected[0]].target == TARGET, "confirming gives the order")
+	for i in 600:
+		if battle.ships[TARGET].status == "destroyed":
+			break
+		run_battle(1)
+	check(battle.ships[TARGET].status == "destroyed", "and then the station is destroyed")
+	check("taking it whole" in "".join(Aftermath.explain(battle)), "which the result explains")
+	battle.scenario = "supply_station"
+
+
+func test_finishing_off() -> void:
+	battle.select([CRUISER])
+	battle.focus = ENEMY_FRIGATE
+	battle.hud.refresh()
+	check(battle.hud._finish.disabled and not battle.hud._engage.disabled,
+			"a ship that fights can be engaged, but not finished off")
+	press_key(KEY_DELETE)
+	check("because it is not disabled" in messages() and battle.ships[CRUISER].order == "none",
+			"which the key explains")
+	battle.ships[ENEMY_FRIGATE].status = "disabled"
+	battle.hud.refresh()
+	check(not battle.hud._finish.disabled and battle.hud._engage.disabled, "a disabled one is the reverse")
+	press_button("Finish off")
+	check(not battle.hud._finish_dialog.visible and battle.ships[CRUISER].target == ENEMY_FRIGATE,
+			"the battle does not need this one whole, so nobody asks")
+	battle.selected.clear()
+	battle.ships[ENEMY_FRIGATE].status = "disabled"
+	battle.engage(ENEMY_FRIGATE)
+	check(messages().count("Coming alongside instead of firing") == 0
+			and "Select one of your ships first" in messages(), "without ships, nothing is claimed")
+
+
 func test_crash_needs_confirmation() -> void:
 	battle.select([CRUISER])
 	battle.hud._ask_crash()
@@ -483,8 +542,16 @@ func test_warnings() -> void:
 	panel.get_meta("button").pressed.emit()
 	battle.hud.refresh()
 	check(battle.ships[ship].order == "retreat", "the button pulls it back, whatever is selected")
-	check(not battle.hud._warned.any(func(warning: Dictionary) -> bool:
-		return warning.get("ship", -1) == ship), "which ends the warning")
+	check(panel not in shown_warnings(), "which ends the warning")
+	for other: int in battle._player_ships():
+		battle.ships[other].needs_rest = other != ship
+	battle.hud.refresh()
+	check(panel not in shown_warnings() and not shown_warnings().is_empty(),
+			"another ship's warning does not appear under the mouse")
+	await create_timer(Hud.EMPTY_MSEC / 1000.0 + 0.2).timeout
+	battle.hud.refresh()
+	battle.hud.refresh()
+	check(battle.hud._warned[0].is_empty(), "but the place is free again soon after")
 
 	# Made up, to see what happens to several at once.
 	start_battle()
@@ -1471,7 +1538,7 @@ func test_target_panel_fits() -> void:
 	battle.select([CRUISER])
 	battle.focus = ENEMY_FRIGATE
 	await settle()
-	check(battle.hud._right_scroll.get_global_rect().encloses(battle.hud._board.get_global_rect()),
+	check(battle.hud._right_scroll.get_global_rect().encloses(battle.hud._finish.get_global_rect()),
 			"every action on a target shows without scrolling")
 	check(not battle.hud._right_scroll.get_global_rect().intersects(
 			battle.hud._orders_scroll.get_global_rect()), "beside the orders")
