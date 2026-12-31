@@ -921,7 +921,8 @@ func _objective_text() -> String:
 	var target: String = battle.ships[objective.target].name if objective.target >= 0 else ""
 	match objective.type:
 		"destroy":
-			return "Destroy or seize %s" % target
+			# Attacking a disabled ship does not destroy it, so this names the order that does.
+			return "%s or seize %s" % ["Finish off" if battle.state.target_taken else "Destroy", target]
 		"protect":
 			return "Protect %s for %s" % [target,
 					_time(maxf(0.0, objective.until_seconds - battle.state.seconds))]

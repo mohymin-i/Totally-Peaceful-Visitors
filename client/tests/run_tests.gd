@@ -39,7 +39,7 @@ func _initialize() -> void:
 	var tests: Array[Callable] = [test_briefing_and_pause, test_selection, test_drawn_course,
 			test_strokes_begin_at_the_ship, test_course_near_boundary, test_drawing_is_cancelled, test_engage, test_fighters,
 			test_ship_settings, test_boarding, test_attacks_spare_the_disabled,
-			test_finishing_off, test_crash_needs_confirmation, test_predictions,
+			test_finishing_off, test_demolition, test_crash_needs_confirmation, test_predictions,
 			test_leave_and_result, test_costly_result, test_pull_back, test_warnings, test_warnings_fit,
 			test_losses_are_explained, test_lost_battle_teaches, test_replay_repeats_exactly,
 			test_invalid_ships,
@@ -441,6 +441,25 @@ func test_finishing_off() -> void:
 	battle.engage(ENEMY_FRIGATE)
 	check(messages().count("Coming alongside instead of firing") == 0
 			and "Select one of your ships first" in messages(), "without ships, nothing is claimed")
+
+
+## Here the target has to go, and disabling it is not enough.
+func test_demolition() -> void:
+	battle.choose_battle("demolition")
+	press_overlay_button("Begin")
+	battle.select_all()
+	var target: int = battle.setup.objective.target
+	battle.hud.refresh()
+	check("Destroy or seize" in battle.hud._objective.text, "the goal is shown")
+	battle.state.target_taken = true
+	battle.ships[target].status = "disabled"
+	battle.focus = target
+	battle.hud.refresh()
+	check("Finish off or seize" in battle.hud._objective.text, "and what is left to do")
+	press_key(KEY_DELETE)
+	check(not battle.hud._finish_dialog.visible and battle.ships[battle.selected[0]].target == target,
+			"nobody asks before doing what the battle is about")
+	battle.scenario = "supply_station"
 
 
 func test_crash_needs_confirmation() -> void:
