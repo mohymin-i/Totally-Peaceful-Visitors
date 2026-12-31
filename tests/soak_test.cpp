@@ -225,7 +225,13 @@ TEST_CASE("random orders never reach an impossible state") {
   int mutinies = 0;
   int quelled = 0;
   int scuttled = 0;
-  for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+  const auto has_seen_everything = [&] {
+    return seized > 0 && launched > 20 && surrendered > 0 && mutinies > 0 && quelled > 0 &&
+           scuttled > 0;
+  };
+  // Some of these are rare, and rounding differs between processors. So 20 battles are always
+  // checked, and more only until everything has happened at least once.
+  for (std::uint64_t seed = 1; seed <= 20 || (seed <= 80 && !has_seen_everything()); ++seed) {
     const double standing = std::array{0.0, 100.0, -100.0}[seed % 3];
     scenario.standing.opinion = standing;
     scenario.standing.reputation = standing;
