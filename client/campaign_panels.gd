@@ -74,26 +74,26 @@ func _build_top_bar() -> void:
 	row.add_theme_constant_override("h_separation", 12)
 	_top = hud.make_panel(row, _column)
 	_advance = hud.make_button("Advance", campaign.toggle_running)
-	hud.add_tip(_advance, "pause", "let days pass until something needs you, or stop.")
+	hud.add_tip(_advance, "pause", "pass time until something needs your attention, or stop.")
 	row.add_child(_advance)
 	row.add_child(hud.make_button("One day", func() -> void: campaign.advance_day(),
 			"Advance the date by one day."))
 	for entry: Array in [
-			["News", "messages", show_news, "read everything you have heard, with dates."],
-			["Report", "report", show_report, "read the whole situation in words."],
+			["News", "messages", show_news, "read all news so far, with dates."],
+			["Report", "report", show_report, "read a full report of the campaign."],
 			["Help", "help", show_help, "read how the campaign works."]]:
 		var button := hud.make_button(entry[0], entry[2])
 		hud.add_tip(button, entry[1], entry[3])
 		row.add_child(button)
-	row.add_child(hud.make_button("Systems", show_systems, "Choose a system from a list."))
-	row.add_child(hud.make_button("Powers", show_powers,
-			"Everyone in the arm: opinions, letters, prisoners and lost ships."))
+	row.add_child(hud.make_button("Systems", show_systems, "List every system."))
+	row.add_child(hud.make_button("Diplomacy", show_powers,
+			"Opinions, offers, prisoners and lost ships."))
 	_save = hud.make_button("Save or load", show_saves, "Only relaxed campaigns can be saved freely.")
 	row.add_child(_save)
 	row.add_child(hud.make_button("Settings", func() -> void: hud.show_settings(),
-			"Escape: text size, contrast, motion, controls and more."))
+			"Escape: display, accessibility and controls."))
 	_hide = hud.make_button("Hide panels", toggle)
-	hud.add_tip(_hide, "hide_panels", "show more of the map, or bring the panels back.")
+	hud.add_tip(_hide, "hide_panels", "show or hide the side panels.")
 	row.add_child(_hide)
 	_status = hud.add_label(row, 15)
 	_task = hud.add_label(row, 15)
@@ -185,11 +185,11 @@ func update() -> void:
 
 func _task_text() -> String:
 	if campaign.state.peace_offered:
-		return "Peace is on offer: see Powers"
+		return "Peace has been offered: see Diplomacy"
 	var key: Dictionary = campaign.state.key_battle
 	if campaign.state.hope == "last_stand":
-		return "Last stand: their squadron is hunting you"
-	return "" if key.is_empty() else "Next: %s, at %s" % [key.title, campaign.systems[key.at].name]
+		return "Last stand: an enemy squadron is hunting you"
+	return "" if key.is_empty() else "Next battle: %s, at %s" % [key.title, campaign.systems[key.at].name]
 
 
 ## Fills a column with entries, each a text as [size, text] or a button as
@@ -261,12 +261,12 @@ func announce(text: String) -> void:
 func _fleet_entries() -> Array:
 	var entries: Array = [[17, "Fleets"]]
 	if campaign.fleets.is_empty():
-		entries.append([14, "You have no ships left. A system you hold will fit out a new one in time."])
+		entries.append([14, "You have no ships. If you still hold a system, it will give you a militia frigate in time."])
 	elif not campaign.fleets.any(func(info: Dictionary) -> bool: return info.has_admiral):
 		entries.append([14, "%s has no flagship. Choose one under Ships and repairs." % _admiral()])
 	for info: Dictionary in campaign.fleets:
 		entries.append(["%s\n%s" % [campaign.fleet_name(info), campaign.fleet_place(info)],
-				"Choose this fleet.", campaign.select_fleet.bind(info.id), info.id == campaign.fleet])
+				"Select this fleet.", campaign.select_fleet.bind(info.id), info.id == campaign.fleet])
 	var chosen := campaign.fleet_info()
 	if chosen.is_empty():
 		return entries
@@ -307,12 +307,12 @@ func ask_send() -> void:
 	var name := campaign.fleet_name(info)
 	var at: int = info.at
 	var delay: int = campaign.sim.courier_days(at) if not info.has_admiral and at >= 0 else 0
-	var text := "The journey takes %s in good weather, and up to a quarter more in bad." \
+	var text := "Travel time is %s, and up to a quarter longer in bad weather." \
 			% NewsText.days(_journey(info))
 	if route.size() > 2:
 		text += " It passes %s." % ", ".join(route.slice(1, -1).map(
 				func(stop: int) -> String: return campaign.systems[stop].name))
-	text += " Once under way, a fleet can only turn at the next system."
+	text += " A fleet under way can only change course at the next system."
 	if delay > 0:
 		text += "\n\nA courier needs %s to reach the fleet first." % NewsText.days(delay)
 	campaign.running = false
@@ -337,7 +337,7 @@ func show_ships() -> void:
 		return
 	hud.show_window(campaign.fleet_name(info), "%s. %s" % [
 			NewsText.capitalized(campaign.fleet_place(info)),
-			"Ships have to be in port, and repairs need a system of yours or of an ally."],
+			"Ships must be in port. Repairs need a system held by you or an ally."],
 			[["Close", campaign.continue_queue]])
 	var again := func(refusal: String, done: String) -> void:
 		campaign.give(refusal, done, -1 if info.has_admiral else info.at)
@@ -363,7 +363,7 @@ func show_ships() -> void:
 			_action(row, "Make flagship", name, func() -> void:
 				again.call(campaign.sim.name_flagship(number), "%s is now the flagship" % name))
 		if info.ships.size() > 1:
-			_action(row, "Send off on its own", name, func() -> void:
+			_action(row, "Detach", name, func() -> void:
 				again.call(campaign.sim.transfer_ship(number, -1), "%s forms a fleet of its own" % name))
 		for other: Dictionary in campaign.fleets_at(info.at):
 			if other.id != info.id:
@@ -371,8 +371,8 @@ func show_ships() -> void:
 				_action(row, "Join %s" % campaign.fleet_name(other), name, func() -> void:
 					again.call(campaign.sim.transfer_ship(number, id), "%s has joined another fleet" % name))
 		_action(row, "Scrap...", name, func() -> void:
-			_ask("Scrap %s?" % name, "The ship is broken up for parts, for good. Its crew goes back to "
-					+ "Manpower.", "Scrap", func() -> void:
+			_ask("Scrap %s?" % name, "The ship is permanently broken up for Materiel, and its crew returns "
+					+ "to Manpower.", "Scrap", func() -> void:
 				campaign.give(campaign.sim.scrap_ship(number), "%s is being broken up" % name)))
 	hud.focus_window()
 
@@ -461,17 +461,17 @@ func _system_actions(index: int, system: Dictionary) -> Array:
 						NewsText.ship_class(price["class"]), price.materiel, price.manpower,
 						NewsText.days(price.days)], "Upkeep is %.1f Materiel a month." % price.upkeep,
 						ask_build.bind(index, price["class"])])
-		actions.append(["Give away...", "Hand this system to somebody else.", ask_cede.bind(index)])
+		actions.append(["Give away...", "Cede this system to another faction.", ask_cede.bind(index)])
 		return actions
-	actions.append(["Send aid...", "Materiel for its people, so that they like you more. Their ruler "
-			+ "will not.", ask_aid.bind(index)])
+	actions.append(["Send aid...", "Spend Materiel to raise popular support. Their ruler will "
+			+ "resent it.", ask_aid.bind(index)])
 	if campaign.parties[owner].kind == "faction":
-		actions.append(["Call a revolt: takes %d of 100" % roundi(campaign.state.revolt_support),
-				"Its ruler has a while to put it down. Ships of yours there can prevent that.",
+		actions.append(["Call a revolt: needs %d of 100" % roundi(campaign.state.revolt_support),
+				"Its ruler gets time to send a fleet. Station ships there to stop it.",
 				func() -> void: campaign.give(sim.call_revolt(index),
 						"The people of %s are asked to rise" % place, index)])
 	elif campaign.parties[owner].kind in ["independent", "pirates"]:
-		actions.append(["Write to %s..." % place, "Offer an alliance, a treaty, money or a vote.",
+		actions.append(["Write to %s..." % place, "Offer an alliance, treaty, purchase or referendum.",
 				show_party.bind(owner)])
 	return actions
 
@@ -508,20 +508,20 @@ func _attack(text: String, party: int, action: Callable) -> Array:
 		return [text, "You are already at war with them.", action]
 	var name := NewsText.party_name(campaign, party)
 	return [text + "...", "This starts a war.", func() -> void:
-		_ask("Start a war with %s?" % name, ("They are your ally, and everyone will hear of the betrayal."
-				if about.ally else "They are not at war with you. They will think much less of you, and "
-				+ "so will others."), text, action)]
+		_ask("Start a war with %s?" % name, ("They are your ally, and every faction will hear of the betrayal."
+				if about.ally else "Their opinion of you will drop sharply, and others will think less "
+				+ "of you too."), text, action)]
 
 
 func ask_build(system: int, ship_class: String) -> void:
 	campaign.running = false
-	hud.show_window("Build a %s" % NewsText.ship_class(ship_class), "What shall it be called?", [
+	hud.show_window("Build a %s" % NewsText.ship_class(ship_class), "Name your new ship.", [
 			["Build", func() -> void: pass], ["Back", func() -> void: pass]])
 	var name := hud.add_input("Name of the ship", "")
 	name.max_length = 40
 	hud.replace_button("Build", func() -> void:
 		if name.text.strip_edges() == "":
-			hud.set_window_text("It needs a name first.")
+			hud.set_window_text("Enter a name first.")
 			return
 		var refusal: String = campaign.sim.build_ship(system, ship_class, name.text.strip_edges())
 		if refusal != "":
@@ -550,13 +550,13 @@ func ask_aid(system: int) -> void:
 func ask_cede(system: int) -> void:
 	campaign.running = false
 	var about: Dictionary = campaign.systems[system]
-	hud.show_window("Give %s away" % about.name, "You get nothing in return but goodwill, if that. "
-			+ "Choose who gets it.", [["Back", func() -> void: pass]])
+	hud.show_window("Give %s away" % about.name, "You get nothing in return. "
+			+ "Choose who receives it.", [["Back", func() -> void: pass]])
 	for party: int in range(1, campaign.parties.size()):
 		if campaign.parties[party].kind == "faction":
 			var name := NewsText.party_name(campaign, party)
 			hud.add_choice(NewsText.capitalized(name), func() -> void:
-				_ask("Give %s to %s?" % [about.name, name], "Its people were not asked.", "Give it away",
+				_ask("Give %s to %s?" % [about.name, name], "Nobody has asked the people who live there.", "Give it away",
 						func() -> void:
 					campaign.give(campaign.sim.cede_system(system, party), "%s goes to %s" % [about.name, name],
 							system)))
@@ -565,7 +565,7 @@ func ask_cede(system: int) -> void:
 
 func show_systems() -> void:
 	campaign.running = false
-	hud.show_window("Systems", "Choose one to see it on the map.", [["Close", func() -> void: pass]])
+	hud.show_window("Systems", "Select a system to see it on the map.", [["Close", func() -> void: pass]])
 	var order := range(campaign.systems.size())
 	order.sort_custom(func(a: int, b: int) -> bool:
 		var owners := [campaign.systems[a].owner, campaign.systems[b].owner]
@@ -610,8 +610,8 @@ func show_powers() -> void:
 	var buttons: Array = [["Close", func() -> void: pass]]
 	if campaign.state.peace_offered:
 		buttons.push_front(["Read the peace treaty", show_peace])
-	hud.show_window("Powers", "Choose one to write to it or deal with it. Independent worlds are listed "
-			+ "after the factions and the bands.", buttons)
+	hud.show_window("Diplomacy", "Select who to deal with. Independent worlds are listed after the "
+			+ "factions and pirate bands.", buttons)
 	for index: int in range(1, campaign.parties.size()):
 		if campaign.systems.any(func(system: Dictionary) -> bool: return system.owner == index) \
 				or campaign.parties[index].kind in ["faction", "band"]:
@@ -626,7 +626,7 @@ func show_party(index: int) -> void:
 	var party: Dictionary = campaign.parties[index]
 	var state := campaign.state
 	var home: int = party.lair
-	hud.show_window(party.name, _party_summary(index), [["Powers", show_powers],
+	hud.show_window(party.name, _party_summary(index), [["Diplomacy", show_powers],
 			["Close", campaign.continue_queue]])
 	var deal := func(text: String, about: String, what: String, done: String) -> void:
 		hud.add_choice(text, func() -> void:
@@ -638,26 +638,26 @@ func show_party(index: int) -> void:
 				"They will think better of you.", "favor", "The supplies are on their way")
 	if party.kind in ["independent", "pirates"]:
 		if not party.ally:
-			deal.call("Offer an alliance", "They stay independent, and open their docks to you. Takes an "
+			deal.call("Offer an alliance", "They stay independent and open their docks to you. Needs an "
 					+ "opinion of %d." % roundi(state.alliance_opinion), "alliance", "The letter is on its way")
-		deal.call("Offer a treaty", ("They join you, for protection. Takes an opinion of %d, and %d points "
+		deal.call("Offer a treaty", ("They join you for protection. Needs an opinion of %d, and %d points "
 				+ "of your ships nearby. You have %d there.") % [roundi(state.treaty_opinion),
 				roundi(state.treaty_points), roundi(party.protection)], "treaty", "The letter is on its way")
-		deal.call("Buy it: %d Materiel" % ceili(party.price), "Takes an opinion of %d."
+		deal.call("Buy it: %d Materiel" % ceili(party.price), "Needs an opinion of %d."
 				% roundi(state.purchase_opinion), "purchase", "The offer is on its way")
-		deal.call("Ask for a referendum", ("Its people vote on joining you, and %d of 100 would now. Takes "
+		deal.call("Ask for a referendum", ("Its people vote on joining you, and %d of 100 would now. Needs "
 				+ "an opinion of %d.") % [roundi(campaign.systems[home].support), roundi(state.vote_opinion)],
 				"referendum", "The question is on its way")
 	if party.kind == "band" and party.lair < 0:
 		deal.call("Find their lair: 1 Intel", "You have %d." % floori(state.intel), "locate",
 				"Your informants have been busy")
 	if party.prisoners_held >= 1.0:
-		deal.call("Release their prisoners", "Everyone will think better of you.", "release",
+		deal.call("Release their prisoners", "Raises every opinion of you.", "release",
 				"The prisoners are released")
 		deal.call("Ransom their prisoners", "Offers them back for Materiel.", "ransom",
 				"The offer is on its way")
-		deal.call("Press their prisoners into the Holds", "Gives Manpower. Everyone will think less of "
-				+ "you, and they will be right.", "press", "The prisoners are taken below")
+		deal.call("Press their prisoners into the Holds", "Gives Manpower at once. Lowers every "
+				+ "opinion of you, and rightly.", "press", "The prisoners are taken below")
 	if party.prisoners_holding >= 1.0:
 		deal.call("Buy your people back: %d Materiel" % ceili(party.prisoners_price), "They may refuse.",
 				"buy_prisoners", "The offer is on its way")
@@ -674,9 +674,9 @@ func show_welcome() -> void:
 	hud.show_window("Kind Regards", ("You command the heavy cruiser Kind Regards, of the League of Free "
 			+ "Worlds, and one frigate. Your orders are to keep Rathe Stead quiet until its election has been "
 			+ "dealt with.\n\nGive orders, then choose Advance, or press %s. Days pass until something needs "
-			+ "you. %s explains the rest.") % [campaign.battle.settings.input_name("pause"),
+			+ "your attention. Press %s for help.") % [campaign.battle.settings.input_name("pause"),
 			campaign.battle.settings.input_name("help")],
-			[["Begin", campaign.continue_queue], ["How it works", show_help]])
+			[["Begin", campaign.continue_queue], ["How to play", show_help]])
 
 
 func show_event(event: Dictionary) -> void:
@@ -696,12 +696,12 @@ func show_event(event: Dictionary) -> void:
 			else:
 				text += "\n\nThey wait at %s. Go there and attack when you are ready." \
 						% campaign.systems[event.battle_at].name
-			hud.show_window(event.title, text, [["Show me", show_place], on])
+			hud.show_window(event.title, text, [["Show on map", show_place], on])
 		"key_battle_won":
-			hud.show_window("%s: won" % event.title, event.text, [on])
+			hud.show_window("Victory: %s" % event.title, event.text, [on])
 		"key_battle_lost":
-			hud.show_window("%s: lost" % event.title, event.text + "\n\nThis is a setback, not the end. "
-					+ "Repair, rebuild, and try again. They will be stronger.", [on])
+			hud.show_window("Defeat: %s" % event.title, event.text + "\n\nRepair your fleet and try again. "
+					+ "The enemy will be stronger next time.", [on])
 		"peace_offered":
 			show_peace()
 		"peace_signed":
@@ -709,7 +709,7 @@ func show_event(event: Dictionary) -> void:
 
 
 func show_peace() -> void:
-	hud.show_window("The peace", "%s\n\n%s" % [campaign.state.peace, "\n".join(campaign.state.terms.map(
+	hud.show_window("Peace treaty", "%s\n\n%s" % [campaign.state.peace, "\n".join(campaign.state.terms.map(
 			func(term: String) -> String: return "- " + term))], [
 			["Sign", func() -> void: campaign.give(campaign.sim.sign_peace(), "You have signed")],
 			["Not yet", campaign.continue_queue]])
@@ -719,8 +719,8 @@ func show_victory() -> void:
 	var counts: Dictionary = {}
 	for system: Dictionary in campaign.systems:
 		counts[system.owner] = counts.get(system.owner, 0) + 1
-	var lines: Array[String] = ["The arm is at peace on day %d. Nobody got everything they wanted, which "
-			% campaign.state.day + "is how you can tell. %s went to Rathe Stead for the election, and stood in "
+	var lines: Array[String] = ["On day %d the arm is at peace, and every side is complaining about the terms. "
+			% campaign.state.day + "%s went to Rathe Stead for the election, and stood in "
 			% _admiral() + "line like everyone else, with %s crew." % _pronoun(2), "",
 			"You hold %d systems." % counts.get(0, 0)]
 	for party: int in range(1, campaign.parties.size()):
@@ -733,25 +733,24 @@ func show_victory() -> void:
 ## The player cannot win anymore, and chooses how to go on.
 func show_hopeless() -> void:
 	var state := campaign.state
-	var text := ("Your captains have done the sums twice. With the ships and the Materiel you have, and "
-			+ "all you could earn in a year, there is no way left to win this war. Defeat is inevitable.\n\n"
-			+ "Fight to the bitter end: their squadron comes for you, and does not stop. Once your last "
-			+ "world has fallen, the next battle you lose against it is the end. But people will "
-			+ "remember, and you can begin your next campaign with a better reputation. Should you beat "
-			+ "it after all, the war goes on.")
+	var text := ("Your captains have checked the numbers twice. With your ships, your Materiel and a full "
+			+ "year of income, you cannot win this war. Defeat is inevitable.\n\n"
+			+ "Fight to the bitter end: an enemy squadron hunts you down. After your last world falls, "
+			+ "losing one more battle to it ends the campaign. Your next campaign can then start with a "
+			+ "better reputation. If you beat the squadron, the war continues.")
 	var buttons: Array = [["Fight to the bitter end", campaign.fight_on]]
 	if not campaign.list_points().is_empty():
-		text += "\n\nGo back: return to a day when things looked better. What came after never happened."
+		text += "\n\nGo back: load an earlier day. Everything after it is erased."
 		buttons.append(["Go back", show_points])
-	text += "\n\nStart over: begin again on the first day, as the same admiral."
+	text += "\n\nStart over: restart the campaign with the same admiral."
 	buttons.append(["Start over", func() -> void:
-		_ask("Start over?", "The campaign you are in ends here, on day %d." % state.day, "Start over",
+		_ask("Start over?", "You will lose this campaign, which is on day %d." % state.day, "Start over",
 				campaign.restart, show_hopeless)])
-	hud.show_window("No way to win", text, buttons)
+	hud.show_window("Defeat is inevitable", text, buttons)
 
 
 func show_points() -> void:
-	hud.show_window("Go back", "Each of these days was saved before a key battle, or at the start.",
+	hud.show_window("Go back", "The game saved these days at the start and before key battles.",
 			[["Back", show_hopeless]])
 	for point: Array in campaign.list_points():
 		hud.add_choice("Day %d" % point[1], campaign.go_back.bind(point[0]))
@@ -759,13 +758,13 @@ func show_points() -> void:
 
 
 func show_loss() -> void:
-	var text := ("The flagship is gone, and so is the last world that would have hidden it. Nobody knows "
-			+ "what became of %s. There is a reward for %s, and the colonies keep taking the posters "
-			+ "down.") % [_admiral(), _pronoun(1)]
+	var text := ("You have lost your flagship and your last system. Nobody knows what became of "
+			+ "%s. The League has posted a reward for %s, and the colonies keep tearing down the "
+			+ "posters.") % [_admiral(), _pronoun(1)]
 	if campaign.state.fought_on:
-		text += ("\n\nThey also tell the story of the last stand, and it gets better every time. Your next "
-				+ "campaign can begin with that reputation.")
-	hud.show_window("The end of the Free Fleet", text,
+		text += ("\n\nThe story of your last stand has spread, and grown. Your next campaign can start "
+				+ "with a better reputation.")
+	hud.show_window("Campaign lost", text,
 			[["Main menu", hud.show_menu], ["New campaign", func() -> void:
 				hud.show_menu()
 				show_creation()]])
@@ -788,7 +787,7 @@ func show_battle(waiting: Dictionary) -> void:
 			waiting.briefing, names.call(waiting.own_ships), names.call(waiting.enemy_ships)]
 	var buttons: Array = [["Take command", campaign.command_battle]]
 	if waiting.is_key:
-		text += "\n\nToo much depends on this one to leave it to anybody else."
+		text += "\n\nThis is a key battle, so you have to command it yourself."
 	else:
 		buttons.append(["Leave it to your captains", campaign.delegate_battle])
 	buttons.append(["Main menu", hud.show_menu])
@@ -802,7 +801,7 @@ func show_news() -> void:
 	var lines: Array = campaign.sim.get_log().map(
 			func(event: Dictionary) -> String: return NewsText.line(campaign, event))
 	lines.reverse()
-	hud.show_window("News", "\n".join(lines) if not lines.is_empty() else "Nothing has reached you yet.",
+	hud.show_window("News", "\n".join(lines) if not lines.is_empty() else "No news yet.",
 			[["Close", func() -> void: pass]])
 
 
@@ -833,24 +832,23 @@ func show_report() -> void:
 func show_help() -> void:
 	campaign.running = false
 	var key := campaign.battle.settings.input_name
-	hud.show_window("Help: the campaign", ("%s lets days pass until something needs you, and stops "
-			+ "them again. Give your orders in between, for as long as you like.\n\n"
+	hud.show_window("Help: the campaign", ("%s advances time until something needs your attention, or "
+			+ "stops it again. You can give orders at any point.\n\n"
 			+ "%s chooses a system on the map, and %s sends the chosen fleet there. %s and %s step through "
 			+ "the systems, the number keys choose a fleet, and %s sends it. Tab moves through the panels. %s, "
 			+ "%s, %s and %s move the pointer, and %s chooses what is under it. %s and %s zoom.\n\n"
-			+ "Nothing travels faster than a ship, and that includes news. The map shows each system as you "
-			+ "last heard of it, with the age in days behind its name. Orders for distant fleets "
-			+ "travel by courier. You give them from the flagship, and between systems you hear nothing at "
-			+ "all.\n\n"
+			+ "News and orders travel by ship. The map shows each system as you last heard of it, with the "
+			+ "age of the news in days behind its name. Couriers carry your orders from the flagship to "
+			+ "distant fleets, and you get no news while the flagship is between systems.\n\n"
 			+ "On the map, a disc is yours. A square is the League, a hexagon the Purples and a triangle the "
 			+ "Concern. Independent worlds are rings, and pirates a cross. An arrowhead on the right is a "
 			+ "fleet of yours, and one on the left somebody else's. Four corners mark the next battle of the "
 			+ "story.\n\n"
 			+ "Materiel pays for upkeep, repairs, ships and aid. Manpower crews them. Intel finds pirate "
 			+ "lairs, and comes from boarding.\n\n"
-			+ "Systems join you by revolt, treaty, conquest, purchase or vote. Powers is where you write letters, "
-			+ "answer envoys and settle what happens to prisoners. Losing a battle is rarely the "
-			+ "end. You are only beaten once the flagship and your last system are both gone.") % [
+			+ "Systems join you by revolt, treaty, conquest, purchase or vote. Use Diplomacy to make offers, "
+			+ "answer envoys and deal with prisoners. You lose the campaign only when the flagship and "
+			+ "your last system are both gone.") % [
 			key.call("pause"), key.call("map_select"), key.call("map_order"), key.call("previous_target"),
 			key.call("next_target"), key.call("set_course"), key.call("pointer_up"), key.call("pointer_down"),
 			key.call("pointer_left"), key.call("pointer_right"), key.call("pointer_select"),
@@ -876,13 +874,13 @@ func show_menu() -> void:
 
 ## Who the admiral is, and how the campaign is saved.
 func show_creation() -> void:
-	var warning := "\n\nThis replaces the campaign you can continue now, once you begin." \
+	var warning := "\n\nStarting a new campaign overwrites your current one." \
 			if campaign.has_autosave() else ""
 	if campaign.has_legend():
-		warning += "\n\nPeople still talk about your last stand. If you let them, everyone thinks better " \
-				+ "of you from the first day."
-	hud.show_window("Who commands the Kind Regards?", "The news will mention you, so it needs to know what "
-			+ "to call you." + warning, [["Begin", func() -> void: pass],
+		warning += "\n\nPeople still talk about your last stand. You can use that reputation to start with " \
+				+ "better opinions."
+	hud.show_window("Who commands the Kind Regards?", "Name your admiral. The League needs something to "
+			+ "print on the wanted posters." + warning, [["Begin", func() -> void: pass],
 			["Back", show_menu if campaign.has_autosave() or not campaign.list_saves().is_empty()
 				else hud.show_menu]])
 	var name := hud.add_input("Name", "Quill")
@@ -900,20 +898,20 @@ func show_creation() -> void:
 	show_words.call(0)
 	pronouns.item_selected.connect(show_words)
 	var levels := campaign.battle.difficulties
-	var level := hud.add_options("Difficulty of battles", levels.map(
+	var level := hud.add_options("Battle difficulty", levels.map(
 			func(entry: Dictionary) -> String: return entry.name))
 	level.select(maxi(0, levels.find(campaign.battle.difficulty)))
-	var saving := hud.add_options("Saving", ["One continuous save", "Relaxed: save and load freely"])
+	var saving := hud.add_options("Saving", ["Standard: one continuous autosave", "Relaxed: save and load freely"])
 	var legend: OptionButton = null
 	if campaign.has_legend():
 		legend = hud.add_options("Reputation", ["Remember my last stand",
-				"Start without it, and keep it for later"])
+				"Save it for a later campaign"])
 	hud.replace_button("Begin", func() -> void:
 		var chosen: Array = words.map(func(field: LineEdit) -> String: return field.text.strip_edges()) \
 				if pronouns.selected == CampaignView.PRONOUNS.size() \
 				else CampaignView.PRONOUNS[pronouns.selected]
 		if name.text.strip_edges() == "" or "" in chosen:
-			hud.set_window_text("Please fill in every field first.")
+			hud.set_window_text("Fill in every field first.")
 			return
 		campaign.battle.settings.change(&"difficulty", levels[level.selected].id)
 		hud.close_window()
@@ -937,7 +935,7 @@ func show_saves() -> void:
 	buttons.append(["Close", campaign.continue_queue] if campaign.active else ["Back", show_menu])
 	var saves := campaign.list_saves()
 	hud.show_window("Save or load" if campaign.active else "Load",
-			"There are no saves yet." if saves.is_empty() else "Loading leaves the campaign you are in."
+			"No saved games." if saves.is_empty() else "Loading leaves the campaign you are in."
 			if campaign.active else "", buttons)
 	for file: String in saves:
 		var parts := file.get_basename().split("_")

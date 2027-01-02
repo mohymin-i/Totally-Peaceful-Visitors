@@ -17,7 +17,7 @@ const PREDICTION_INTERVAL := 0.25
 ## Shorter right-drags count as a click.
 const DRAG_PIXELS := 12.0
 const WAYPOINT_PIXELS := 40.0
-const PICK_PIXELS := 22.0
+const PICK_PIXELS := 30.0
 
 var settings := Settings.new()
 var sim: BattleSim
@@ -41,8 +41,8 @@ var paths: Array = []
 ## The course being drawn, in simulation units.
 var drawn_path := PackedVector2Array()
 
-## What the select button does on the map, so that one button is enough to play: "select", "order",
-## "waypoint" or "face".
+## What the select button does on the map, so that one button is enough to play: "select", "move",
+## "attack", "waypoint" or "face". All but waypoints go back to "select" after one order.
 var click_mode := "select"
 
 ## Lessons for the player, or null outside the tutorial.
@@ -155,7 +155,7 @@ func _read_scenario(file: String) -> Dictionary:
 	return data if data is Dictionary else {}
 
 
-## Every challenge, as [file name, title, goal], in the order the files ask for. Battles without an
+## Every challenge, as [file name, title, goal, order, group], in the order the files ask for. Battles without an
 ## objective are only for tests.
 func list_battles() -> Array:
 	var result: Array = []
@@ -165,7 +165,7 @@ func list_battles() -> Array:
 		var data := _read_scenario(file.get_basename())
 		if data.has("objective") and not data.has("tutorial"):
 			result.append([file.get_basename(), data.get("title", file.get_basename()), data.get("goal", ""),
-					data.get("menu_order", INF)])
+					data.get("menu_order", INF), data.get("group", "Other")])
 	result.sort_custom(func(a: Array, b: Array) -> bool:
 		return a[3] < b[3] if a[3] != b[3] else a[1] < b[1])
 	return result
@@ -200,7 +200,7 @@ func _process(delta: float) -> void:
 		_finish()
 	elif not paused and not state.finished:
 		var objective_before: String = state.objective_status
-		var events := sim.advance(delta * speed)
+		var events := sim.advance(delta * speed * setup.pace)
 		_refresh()
 		for event: Dictionary in events:
 			map.show_event(event)
@@ -212,6 +212,8 @@ func _process(delta: float) -> void:
 			hud.log_objective()
 			if settings.pause_on_events:
 				paused = true
+			if state.can_end:
+				hud.show_decided()
 		if state.finished:
 			_finish()
 	if tutorial != null:
@@ -225,6 +227,8 @@ func _process(delta: float) -> void:
 
 func _finish() -> void:
 	_is_over = true
+	if tutorial != null and state.objective_status == "met":
+		settings.change(&"tutorial_done", true)
 	if tutorial == null and not campaign.fighting:
 		settings.record_score(scenario, difficulty.id, state.score)
 	hud.show_result()
@@ -251,6 +255,22 @@ static func reach(ship: Dictionary) -> float:
 	return longest
 
 
+## The short name of a ship, as on the map: its number, with a ◆ for enemies.
+func tag(index: int) -> String:
+	var number := 0
+	for i in index + 1:
+		if ships[i].enemy == ships[index].enemy:
+			number += 1
+	return ("◆%d" if ships[index].enemy else "%d") % number
+
+
+## The tags of every selected ship, such as "1, 3".
+func selected_tags() -> String:
+	var numbers := selected.duplicate()
+	numbers.sort()
+	return ", ".join(numbers.map(tag))
+
+
 func _player_ships() -> Array[int]:
 	var result: Array[int] = []
 	for i in ships.size():
@@ -264,7 +284,8 @@ func select(new_selection: Array[int], add := false) -> void:
 	if new_selection.size() == 1 and ships[new_selection[0]].status != "active":
 		# Keeps the selection, or the next order would silently go to nobody.
 		var ship: Dictionary = ships[new_selection[0]]
-		hud.announce("%s cannot take orders: %s" % [ship.name, ship.status.replace("_", " ")])
+		hud.announce("%s (%s) cannot take orders: %s" % [ship.name, tag(new_selection[0]),
+				ship.status.replace("_", " ")])
 		return
 	if not add:
 		selected.clear()
@@ -283,7 +304,7 @@ func order(give: Callable) -> void:
 	for ship in selected:
 		var refusal: String = give.call(ship)
 		if refusal != "":
-			hud.log_line("%s: %s" % [ships[ship].name, refusal])
+			hud.log_line("%s (%s): %s" % [ships[ship].name, tag(ship), refusal])
 	_refresh()
 	update_predictions()
 
@@ -311,9 +332,20 @@ func engage(target: int) -> void:
 
 
 func leave() -> void:
+	if state.can_end:
+		end_battle()
+		return
 	order(func(ship: int) -> String:
 		sim.recall_fighters(ship)  # Refused if none are out, which is fine here.
 		return sim.leave(ship))
+
+
+## Ends a battle that is decided. _process() then shows the result.
+func end_battle() -> void:
+	var refusal: String = sim.end_battle()
+	if refusal != "":
+		hud.announce(refusal)
+	_refresh()
 
 
 func launch(target: int) -> void:
@@ -382,7 +414,7 @@ func ship_at(screen: Vector2) -> int:
 	for i in ships.size():
 		if ships[i].status in ["destroyed", "departed", "not_arrived"]:
 			continue
-		var distance := map.to_screen(ships[i].position).distance_to(screen)
+		var distance := map.distance_to_ship(screen, ships[i])
 		if distance < best_distance:
 			best = i
 			best_distance = distance
@@ -414,10 +446,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Does what the player bound to an input. Every action works from any key or mouse button.
 func _on_action(action: String, event: InputEvent) -> void:
-	if action == "map_order" or (action == "map_select" and click_mode == "order"):
+	if action == "map_order" or (action == "map_select" and click_mode in ["move", "attack"]):
 		var hit := ship_at(pointer(event))
 		if event.is_pressed() and action == "map_select" and hit >= 0 and not ships[hit].enemy:
 			_select_at(pointer(event), event.shift_pressed or settings.click_adds)
+		elif event.is_pressed() and click_mode == "attack" and hit < 0:
+			hud.announce("Nothing to attack there. Choose a ship marked ◆")
 		elif event.is_pressed():
 			_begin_order(pointer(event))
 		elif _drawing:
@@ -547,9 +581,66 @@ func set_click_mode(mode: String) -> void:
 	_cancel_drawing()
 
 
+## For buttons: asks for a click on the map, or takes the question back.
+func ask_for_click(mode: String) -> void:
+	set_click_mode("select" if click_mode == mode or not _has_selection() else mode)
+
+
+## Attacks the enemy in the target panel, or asks for one.
+func attack() -> void:
+	if focus >= 0 and _has_selection():
+		engage(focus)
+	else:
+		ask_for_click("attack")
+
+
+## Takes whatever step towards boarding is possible now: sends a party, or moves closer.
+func board() -> void:
+	if not _has_focus() or not _has_selection():
+		return
+	if selected.any(func(ship: int) -> bool: return sim.check_boarding(ship, focus) == ""):
+		hud.send_party()
+	else:
+		close_in()
+
+
+## What a click at a screen position would do, as lines of text. Empty if nothing.
+func click_hint(screen: Vector2) -> Array[String]:
+	var hit := ship_at(screen)
+	var select_click := settings.press_name("map_select")
+	var order_click := select_click if click_mode in ["move", "attack"] \
+			else settings.press_name("map_order")
+	var lines: Array[String] = []
+	if hit >= 0:
+		lines.append("%s  %s, %s" % [tag(hit), ships[hit].name, NewsText.ship_class(ships[hit]["class"])])
+		if not ships[hit].enemy:
+			lines.append("Selected" if hit in selected else "%s: select" % select_click)
+			return lines
+	if selected.is_empty():
+		if hit >= 0:
+			lines.append("Select one of your ships to attack it")
+		return lines
+	var who := selected_tags()
+	if click_mode == "waypoint":
+		lines.append("%s: add a waypoint for %s" % [select_click, who])
+	elif click_mode == "face":
+		lines.append("%s: turn %s this way" % [select_click, who])
+	elif hit >= 0:
+		lines.append("%s: %s with %s" % [order_click,
+				"attack" if ships[hit].status == "active" else "finish it off", who])
+	elif click_mode == "attack":
+		lines.append("Choose a ship marked ◆")
+	elif not sim.is_inside(map.to_world(screen)):
+		lines.append("%s: withdraw %s from the battle" % [order_click, who])
+	else:
+		lines.append("%s: move %s here" % [order_click, who])
+	return lines
+
+
 func follow_waypoints() -> void:
 	if not drawn_path.is_empty() and not selected.is_empty():
 		_give_course(drawn_path.duplicate(), null)
+		set_click_mode("select")
 
 
 func select_all() -> void:
@@ -561,10 +652,10 @@ func _cancel_drawing() -> void:
 	drawn_path = PackedVector2Array()
 
 
-## Stops a course being drawn. Returns whether there was one.
+## Stops a course being drawn, or a button waiting for a click. Returns whether there was one.
 func cancel_course() -> bool:
-	var had_course := not drawn_path.is_empty()
-	_cancel_drawing()
+	var had_course := not drawn_path.is_empty() or click_mode != "select"
+	set_click_mode("select")
 	return had_course
 
 
@@ -574,6 +665,7 @@ func _begin_order(screen: Vector2) -> void:
 	var hit := ship_at(screen)
 	if hit >= 0 and ships[hit].enemy:
 		engage(hit)
+		set_click_mode("select")
 		return
 	_drawing = true
 	_draw_start = screen
@@ -598,6 +690,7 @@ func _finish_path(screen: Vector2) -> void:
 		if path.size() > 1:
 			heading = (path[-1] - path[-2]).angle()
 	_give_course(path, heading)
+	set_click_mode("select")
 
 
 func _give_course(path: PackedVector2Array, heading: Variant) -> void:
@@ -629,6 +722,7 @@ func close_in() -> void:
 
 
 func face_pointer(screen: Vector2) -> void:
+	set_click_mode("select")
 	var goal := map.to_world(screen)
 	order(func(ship: int) -> String:
 		return sim.set_facing(ship, (goal - ships[ship].position).angle()))

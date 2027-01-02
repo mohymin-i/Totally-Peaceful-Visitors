@@ -1,0 +1,25 @@
+{
+  "title": "Parting Words",
+  "goal": "Damage a much larger fleet and escape.",
+  "group": "Missions",
+  "menu_order": 29,
+  "briefing": "Your three ships face five, two of them cruisers. Destroy 8% of their points, then withdraw before they wear you down.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [-70, 0], "mu": 2, "radius": 10, "jump_radius": 165 },
+    { "position": [70, 0], "mu": 2, "radius": 10, "jump_radius": 165 }
+  ],
+  "objective": { "type": "wound", "share": 0.08, "withdraw": true },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser", "position": [-180, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate", "position": [-180, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate", "position": [-180, -40], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Rightful Owner", "side": "enemy", "class": "heavy_cruiser", "position": [190, 10], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate", "position": [190, 40], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Final Notice", "side": "enemy", "class": "heavy_cruiser", "position": [190, -20], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Late Fee", "side": "enemy", "class": "light_frigate", "position": [190, 70], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Penalty Clause", "side": "enemy", "class": "light_frigate", "position": [190, -50], "velocity": [-0.3, 0], "heading_degrees": 180 }
+  ],
+  "script": []
+}

@@ -65,6 +65,7 @@ CommanderRules read_commander(const Json& json) {
 Rules read_rules(const Json& json) {
   Rules rules;
   rules.tick_seconds = 1.0 / positive(json, "ticks_per_second");
+  rules.pace = positive(json, "pace");
 
   const Json& flight = json.at("flight");
   rules.flight.response_seconds = positive(flight, "response_seconds");
@@ -344,6 +345,7 @@ Objective read_objective(const Json& json, const std::vector<ShipSetup>& ships) 
     objective.hold_seconds = positive(json, "hold_seconds");
     objective.hold_radius = positive(json, "hold_radius");
   }
+  objective.must_withdraw = json.value("withdraw", false);
   return objective;
 }
 

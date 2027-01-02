@@ -94,6 +94,17 @@ void Campaign::lead_fleet(PartyId power, FleetId id) {
   const auto damaged = [&](const CampaignShip& ship) {
     return !fit(ship) || ship.condition.hull < content_.powers.repair_below * ship_class(ship).hull;
   };
+  // A few wrecks, such as prizes, are no reason to leave an undefended system alone. Once it is
+  // taken, they can be repaired there.
+  double whole = 0.0;
+  double worn = 0.0;
+  for (const CampaignShip& ship : ships) {
+    (damaged(ship) ? worn : whole) += full_points(ship_class(ship), content_.battle_rules.points);
+  }
+  if (whole > worn && hostile(power, owner) && desire(power, at, owner) > 0.0 &&
+      execute(power, ConquerSystem{id}) == Result::kAccepted) {
+    return;
+  }
   if (std::ranges::any_of(ships, damaged)) {
     if (owner == power) {
       for (const CampaignShip& ship : ships) {
@@ -102,9 +113,7 @@ void Campaign::lead_fleet(PartyId power, FleetId id) {
     } else if (const auto home = nearest_home(power, at)) {
       execute(power, MoveFleet{id, *home});
     }
-    return;
   }
-  if (hostile(power, owner) && desire(power, at, owner) > 0.0) execute(power, ConquerSystem{id});
 }
 
 void Campaign::plan_war(PartyId power) {

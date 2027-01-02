@@ -1,0 +1,21 @@
+{
+  "title": "Lost Property",
+  "goal": "Take a station with one guard, and hold it.",
+  "group": "Basic training",
+  "menu_order": 3,
+  "briefing": "One frigate guards this depot. Deal with it first, then disable or seize the depot. Keep a ship nearby for 45 seconds to claim it.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 }
+  ],
+  "objective": { "type": "take", "target": "Left Luggage", "hold_seconds": 45, "hold_radius": 60 },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser", "position": [-150, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate", "position": [-150, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate", "position": [-150, -40], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Left Luggage", "side": "enemy", "class": "supply_station", "position": [45, 0], "velocity": [0.0, 0.2582], "heading_degrees": 90 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate", "position": [65, 20], "velocity": [-0.0618, 0.2007], "heading_degrees": 100 }
+  ],
+  "script": []
+}

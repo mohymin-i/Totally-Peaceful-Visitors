@@ -84,7 +84,7 @@ class Battle {
   // Advances the battle by one fixed timestep.
   void step();
 
-  // True once no player ship is left in action.
+  // True once no player ship is left in action, or the player has ended a decided battle.
   bool finished() const;
 
   // From -100 (total defeat) to 100 (total victory), as if the battle ended now.
@@ -97,6 +97,11 @@ class Battle {
   // For objectives that must be taken: whether the target is out of action, how long it has been
   // held, and whether an enemy nearby is stopping the clock.
   bool target_taken() const;
+  // Whether the objective is met or lost and nobody has to withdraw first.
+  bool can_end() const {
+    return objective_ && !objective_->must_withdraw &&
+           objective_status() != ObjectiveStatus::kPending;
+  }
   double held_seconds() const { return held_seconds_; }
   bool hold_contested() const;
 
@@ -169,6 +174,7 @@ class Battle {
   CommandResult apply(const Surrender& command);
   CommandResult apply(const QuellMutiny& command);
   CommandResult apply(const SetQuarter& command);
+  CommandResult apply(const EndBattle& command);
   CommandResult check_ship(ShipId ship) const;
   CommandResult check_maneuver(ShipId ship) const;
 
@@ -235,6 +241,7 @@ class Battle {
   double held_seconds_ = 0.0;
   // Set once a target was held or protected for long enough.
   bool secured_ = false;
+  bool ended_ = false;
   Random random_;
   std::uint64_t boarding_seed_;
   std::uint64_t parties_sent_ = 0;

@@ -10,7 +10,7 @@ const WAYS: Dictionary = {
 	revolt = "%s rose up and joined %s", treaty = "%s joined %s by treaty",
 	conquest = "%s was taken by force, and now belongs to %s",
 	purchase = "%s was sold to %s", referendum = "%s voted to join %s",
-	surrender = "%s gave up the fight and went over to %s",
+	surrender = "%s surrendered to %s",
 }
 const OFFERS: Dictionary = {
 	ransom = "ransom", prisoners = "price for the prisoners", ship = "price for the ship",
@@ -61,15 +61,15 @@ static func sentence(campaign: CampaignView, event: Dictionary) -> String:
 			return ("You have lost a whole fleet at %s" % at) if own \
 					else "%s lost a whole fleet at %s" % [who, at]
 		"order_failed":
-			return "An order could not be carried out at %s: %s" % [at, detail]
+			return "An order failed at %s: %s" % [at, detail]
 		"ship_repaired":
 			return "%s has left the dock at %s" % [detail, at]
 		"ship_built":
-			return "%s is finished and waits at %s" % [detail, at]
+			return "%s has been completed at %s" % [detail, at]
 		"militia_raised":
-			return "%s has fitted out a ship for you, %s" % [at, detail]
+			return "%s has given you a militia ship, %s" % [at, detail]
 		"crews_unpaid":
-			return "There is no Materiel left to pay your crews, and their morale is falling"
+			return "You are out of Materiel. Crews are going unpaid and morale is falling"
 		"system_changed":
 			if event.other == 0 and detail == "":
 				return "You handed %s over to %s" % [at, who]
@@ -96,7 +96,7 @@ static func sentence(campaign: CampaignView, event: Dictionary) -> String:
 		"offer_accepted":
 			return "%s agreed: %s" % [other, OFFERS.get(detail, "your offer")]
 		"offer_refused":
-			return "%s said no: %s" % [other, OFFERS.get(detail, "your offer")]
+			return "%s refused: %s" % [other, OFFERS.get(detail, "your offer")]
 		"revolt_began":
 			return "The people of %s have risen against %s" % [at, other]
 		"revolt_crushed":
@@ -114,19 +114,19 @@ static func sentence(campaign: CampaignView, event: Dictionary) -> String:
 		"favor_done":
 			return "%s thanks you for your help" % who
 		"band_destroyed":
-			return "That was the end of %s, at %s" % [other, at]
+			return "%s were wiped out at %s" % [other, at]
 		"act_began", "key_battle_near":
 			return event.title
 		"hopeless":
-			return "Your captains no longer see a way to win"
+			return "Your captains see no way to win"
 		"key_battle_won":
-			return "%s: won. %s" % [event.title, event.text.trim_suffix(".")]
+			return "Victory: %s. %s" % [event.title, event.text.trim_suffix(".")]
 		"key_battle_lost":
-			return "%s: lost. %s" % [event.title, event.text.trim_suffix(".")]
+			return "Defeat: %s. %s" % [event.title, event.text.trim_suffix(".")]
 		"peace_offered":
-			return "%s would like to talk about peace" % other
+			return "%s has asked for peace talks" % other
 		"peace_signed":
-			return "The peace is signed"
+			return "The peace treaty is signed"
 	return "Something happened at %s" % at
 
 

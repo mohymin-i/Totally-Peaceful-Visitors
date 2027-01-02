@@ -1,8 +1,9 @@
 {
   "title": "A Sternly Worded Letter",
-  "goal": "Hurt a stronger fleet, then get out.",
-  "menu_order": 5,
-  "briefing": "A stronger enemy squadron needs discouraging. Cost it 20% of its points, then get out. You are not expected to beat it.",
+  "goal": "Damage a stronger fleet and escape.",
+  "group": "Missions",
+  "menu_order": 24,
+  "briefing": "This enemy squadron is too strong to beat. Destroy 20% of its points, then withdraw.",
   "duration_seconds": 1800,
   "start_scatter": 4,
   "bodies": [
@@ -10,7 +11,7 @@
     { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
     { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
   ],
-  "objective": { "type": "wound", "share": 0.2 },
+  "objective": { "type": "wound", "share": 0.2, "withdraw": true },
   "ships": [
     { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
       "position": [-190, -10], "velocity": [0.3, 0], "heading_degrees": 0 },

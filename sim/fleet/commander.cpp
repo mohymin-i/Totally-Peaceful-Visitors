@@ -112,6 +112,7 @@ void Commander::update(Battle& battle) {
   const auto interval = std::max<std::int64_t>(
       1, std::llround(rules_for(battle).decision_seconds / battle.rules().tick_seconds));
   if (battle.tick() % interval != 0) return;
+  if (side_ == Side::kPlayer && battle.submit(EndBattle{}) == CommandResult::kAccepted) return;
   withdrawing_.resize(battle.ships().size(), false);
   for (std::size_t i = 0; i < battle.ships().size(); ++i) {
     const Ship& ship = battle.ships()[i];
@@ -170,6 +171,8 @@ void Commander::command_ship(Battle& battle, ShipId id) {
       !ship.air_lost && (ship.hull_fraction() < rules.leave_hull ||
                          (raiding && battle.seconds() > rules.leave_seconds));
   const bool too_late = battle.seconds() > rules.give_up_seconds;
+  // Only a party that is still aboard keeps such a battle going.
+  if (side_ == Side::kPlayer && battle.can_end()) return;
   if (mission_over(battle) || (may_give_up && (too_late || (worn_out && !nearly_done)))) {
     leave(battle, id);
     return;

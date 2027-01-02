@@ -1,0 +1,29 @@
+{
+  "title": "Hostile Takeover",
+  "goal": "Take a heavily guarded station and hold it.",
+  "group": "Missions",
+  "menu_order": 27,
+  "briefing": "A full squadron guards this depot, and you have five ships to take it with. Disable or seize the depot and hold it for a minute with no enemies close. You are keeping this one, so nobody has to withdraw. An enemy frigate arrives in 14 minutes.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 4, "radius": 18, "jump_radius": 190 },
+    { "position": [0, 120], "mu": 0.5, "radius": 6, "jump_radius": 90 },
+    { "position": [0, -120], "mu": 0.5, "radius": 6, "jump_radius": 90 }
+  ],
+  "objective": { "type": "take", "target": "Going Concern", "hold_seconds": 60, "hold_radius": 60 },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser", "position": [-170, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate", "position": [-170, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate", "position": [-170, -40], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Open Invitation", "side": "player", "class": "light_frigate", "position": [-170, 50], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Second Opinion", "side": "player", "class": "heavy_cruiser", "position": [-170, -70], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Going Concern", "side": "enemy", "class": "supply_station", "position": [55, 0], "velocity": [0.0, 0.2335], "heading_degrees": 90 },
+    { "name": "Rightful Owner", "side": "enemy", "class": "heavy_cruiser", "position": [75, 20], "velocity": [-0.0585, 0.2193], "heading_degrees": 100 },
+    { "name": "Final Notice", "side": "enemy", "class": "heavy_cruiser", "position": [75, -20], "velocity": [0.0585, 0.2193], "heading_degrees": 80 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate", "position": [50, 50], "velocity": [-0.1682, 0.1682], "heading_degrees": 135 },
+    { "name": "Late Fee", "side": "enemy", "class": "light_frigate", "position": [50, -50], "velocity": [0.1682, 0.1682], "heading_degrees": 45 },
+    { "name": "Penalty Clause", "side": "enemy", "class": "light_frigate", "position": [170, 40], "velocity": [-0.3, 0], "heading_degrees": 180, "arrives_at_seconds": 840 }
+  ],
+  "script": []
+}

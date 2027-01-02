@@ -126,8 +126,9 @@ func _draw_stars() -> void:
 
 ## `alert` goes on a second line. It is part of the label, or in a crowd it could end up under the
 ## name of another ship.
-func _label(at: Vector2, text: String, color: Color, size: int, alert := "") -> void:
-	_labels.append({at = at, text = text, color = color, alert = alert,
+## With `ends_here`, `at` is the right end of the text instead of its middle.
+func _label(at: Vector2, text: String, color: Color, size: int, alert := "", ends_here := false) -> void:
+	_labels.append({at = at, text = text, color = color, alert = alert, ends_here = ends_here,
 			size = roundi(maxi(14, size) * battle.settings.text_scale)})
 
 
@@ -140,7 +141,8 @@ func _draw_labels() -> void:
 		if label.alert != "":
 			var second := font.get_string_size(label.alert, HORIZONTAL_ALIGNMENT_LEFT, -1, label.size)
 			area = Vector2(maxf(area.x, second.x), area.y + second.y)
-		wanted.append(beside(Rect2(label.at - Vector2(area.x / 2.0, font.get_ascent(label.size)), area),
+		var before := area.x if label.ends_here else area.x / 2.0
+		wanted.append(beside(Rect2(label.at - Vector2(before, font.get_ascent(label.size)), area),
 				_panels_over()))
 	var placed := separate(wanted)
 	for i in _labels.size():

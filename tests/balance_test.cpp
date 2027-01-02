@@ -85,7 +85,8 @@ TEST_CASE("a careful player can finish the campaign") {
 
 TEST_CASE("a player can recover from losing the flagship") {
   int recovered = 0;
-  for (const std::uint64_t seed : {1, 2, 3}) {
+  // About two in three recover, so a few seeds could all be unlucky.
+  for (const std::uint64_t seed : {1, 2, 3, 4, 5, 6}) {
     campaign::Campaign game(full_content(), sim::Random(seed));
     REQUIRE(play_until(game, 3 * kYear, [&] { return battles_won(game) == 2; }));
     auto state = game.state();

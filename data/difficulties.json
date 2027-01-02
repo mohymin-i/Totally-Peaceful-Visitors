@@ -2,7 +2,7 @@
   {
     "id": "easy",
     "name": "Easy",
-    "description": "They think slowly, crowd in too close, rarely use fighters and almost never rest tired ships.",
+    "description": "Enemies react slowly, fight too close, rarely launch fighters and almost never pull back worn ships.",
     "commander": {
       "decision_seconds": 8,
       "engage_range_share": 0.35,
@@ -14,7 +14,7 @@
   {
     "id": "relaxed",
     "name": "Relaxed",
-    "description": "They fight a little too close and wait too long before resting tired ships.",
+    "description": "Enemies fight a little too close and pull worn ships back late.",
     "commander": {
       "decision_seconds": 4,
       "engage_range_share": 0.4,
@@ -25,13 +25,13 @@
   {
     "id": "normal",
     "name": "Normal",
-    "description": "They keep a sensible distance, rest tired ships and hold some fighters back.",
+    "description": "Enemies keep their distance, pull worn ships back in time and hold some fighters in reserve.",
     "commander": {}
   },
   {
     "id": "hard",
     "name": "Hard",
-    "description": "They fight from farther out, put more power into their guns and send more fighters.",
+    "description": "Enemies fight at longer range, put more power into their guns and launch more fighters.",
     "commander": {
       "engage_range_share": 0.65,
       "strike_share": 0.6,
@@ -41,7 +41,7 @@
   {
     "id": "almost_impossible",
     "name": "Almost impossible",
-    "description": "They shoot from as far as their railguns reach, send every fighter, retreat bow first and do not give up.",
+    "description": "Enemies fire from maximum range, launch every fighter and retreat with their bows toward you and never give up.",
     "commander": {
       "engage_range_share": 0.95,
       "siege_range_share": 0.95,

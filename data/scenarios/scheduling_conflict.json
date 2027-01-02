@@ -1,8 +1,9 @@
 {
   "title": "Scheduling Conflict",
   "goal": "Put every enemy ship out of action.",
-  "menu_order": 4,
-  "briefing": "Two squadrons have booked the same planet. Put every enemy ship out of action.",
+  "group": "Skirmishes",
+  "menu_order": 11,
+  "briefing": "Two squadrons have booked the same planet, and the other one will not move. Put every enemy ship out of action.",
   "duration_seconds": 1800,
   "start_scatter": 4,
   "bodies": [

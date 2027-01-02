@@ -392,7 +392,7 @@ TEST_CASE("damage carries over exactly from a battle to the campaign and back") 
   game.conclude_battle(mine, theirs, result);
   int checked = 0;
   for (const auto& ship : result.ships) {
-    if (!has_ship(game, ship.name) || ship.status != ShipStatus::kDeparted || ship.air_lost) {
+    if (!has_ship(game, ship.name) || ship.status != ShipStatus::kActive || ship.air_lost) {
       continue;
     }
     const auto& kept = *game.find_ship(ship_named(game, ship.name));

@@ -1,0 +1,25 @@
+{
+  "title": "Safe Conduct",
+  "goal": "Keep one small ship working for 12 minutes.",
+  "group": "Missions",
+  "menu_order": 25,
+  "briefing": "A diplomat is aboard the frigate Mild Concern, and the enemy knows it. Keep that ship working for 12 minutes. You can hold it back while the others fight.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 },
+    { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
+    { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
+  ],
+  "objective": { "type": "protect", "target": "Mild Concern", "until_seconds": 720 },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser", "position": [-60, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate", "position": [-60, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate", "position": [-60, -40], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Rightful Owner", "side": "enemy", "class": "heavy_cruiser", "position": [150, 10], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate", "position": [150, 40], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Late Fee", "side": "enemy", "class": "light_frigate", "position": [150, -20], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Penalty Clause", "side": "enemy", "class": "light_frigate", "position": [150, 70], "velocity": [-0.3, 0], "heading_degrees": 180 }
+  ],
+  "script": []
+}

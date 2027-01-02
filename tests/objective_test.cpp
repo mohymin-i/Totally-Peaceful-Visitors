@@ -171,6 +171,28 @@ TEST_CASE("defeating the enemy needs every ship, wounding it only a share of its
   }
 }
 
+TEST_CASE("a decided battle can be ended, unless the fleet has to withdraw") {
+  sim::Scenario scenario = quiet_scenario(ObjectiveKind::kDestroy);
+  arm(scenario, 0, 50.0);
+  scenario.objective->must_withdraw = GENERATE(false, true);
+  sim::Battle battle(scenario, sim::Random(1));
+  CHECK(battle.submit(sim::EndBattle{}) == sim::CommandResult::kNotDecided);
+  fire_until(battle, kCruiser, kStation, ShipStatus::kDestroyed);
+  REQUIRE(battle.objective_status() == ObjectiveStatus::kMet);
+  CHECK_FALSE(battle.finished());  // The player may stay for prizes.
+  const double score = battle.score();
+  if (scenario.objective->must_withdraw) {
+    CHECK(battle.submit(sim::EndBattle{}) == sim::CommandResult::kMustWithdraw);
+    CHECK_FALSE(battle.finished());
+  } else {
+    const auto before = battle.state_hash();
+    CHECK(battle.submit(sim::EndBattle{}) == sim::CommandResult::kAccepted);
+    CHECK(battle.finished());
+    CHECK(battle.score() == score);
+    CHECK(battle.state_hash() != before);
+  }
+}
+
 TEST_CASE("every quality of a ship adds points") {
   const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
   const sim::ShipClass base = scenario.ships[0].ship_class;

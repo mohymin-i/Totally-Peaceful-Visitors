@@ -2,7 +2,7 @@
   "days_per_month": 30,
   "travel": { "worst_weather": 1.25 },
   "economy": {
-    "minimum_materiel": 18,
+    "minimum_materiel": 20,
     "minimum_manpower": 1,
     "administration": 0.25,
     "settling_days": 180,

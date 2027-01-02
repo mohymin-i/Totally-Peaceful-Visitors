@@ -1,0 +1,19 @@
+{
+  "title": "Opening Remarks",
+  "goal": "Beat one small ship with two.",
+  "group": "Basic training",
+  "menu_order": 1,
+  "briefing": "A lone enemy frigate has strayed from its squadron. You have a cruiser and a frigate. Put it out of action. This is a good place to practice moving and attacking.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 }
+  ],
+  "objective": { "type": "defeat" },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser", "position": [-130, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate", "position": [-130, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate", "position": [130, 10], "velocity": [-0.3, 0], "heading_degrees": 180 }
+  ],
+  "script": []
+}

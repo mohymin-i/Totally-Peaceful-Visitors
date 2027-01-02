@@ -329,7 +329,7 @@ func delegate_battle() -> void:
 	sim.fight()
 	refresh()
 	autosave()
-	panels.announce("Your captains command at %s, and the news needs %s." % [systems[at].name,
+	panels.announce("Your captains are fighting at %s. The result will take %s to reach you." % [systems[at].name,
 			NewsText.days(maxi(1, sim.courier_days(at)))])
 	_next_window()
 

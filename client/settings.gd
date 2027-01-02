@@ -28,12 +28,15 @@ const COLORS: Dictionary = {
 
 ## Every action: what players see, and its default input.
 const ACTIONS: Dictionary = {
+	map_select = ["Select on the map", "mouse:%d" % MOUSE_BUTTON_LEFT],
+	map_order = ["Move or attack on the map", "mouse:%d" % MOUSE_BUTTON_RIGHT],
+	map_pan = ["Drag the view", "mouse:%d" % MOUSE_BUTTON_MIDDLE],
 	pause = ["Pause or resume, or advance the date", "key:%d" % KEY_SPACE],
 	slower = ["Slower", "key:%d" % KEY_MINUS],
 	faster = ["Faster", "key:%d" % KEY_EQUAL],
-	report = ["Written report", "key:%d" % KEY_T],
+	report = ["Report", "key:%d" % KEY_T],
 	help = ["Help and briefing", "key:%d" % KEY_F1],
-	messages = ["Old messages and news", "key:%d" % KEY_J],
+	messages = ["Battle log or news", "key:%d" % KEY_J],
 	hide_panels = ["Hide or show panels", "key:%d" % KEY_H],
 	ship_1 = ["Select ship or fleet 1", "key:%d" % KEY_1],
 	ship_2 = ["Select ship or fleet 2", "key:%d" % KEY_2],
@@ -44,7 +47,7 @@ const ACTIONS: Dictionary = {
 	fleet = ["Select every ship", "key:%d" % KEY_QUOTELEFT],
 	next_target = ["Next enemy or system", "key:%d" % KEY_E],
 	previous_target = ["Previous enemy or system", "key:%d" % KEY_Q],
-	engage = ["Engage the enemy shown", "key:%d" % KEY_C],
+	engage = ["Attack the enemy shown", "key:%d" % KEY_C],
 	close_in = ["Close in to board", "key:%d" % KEY_V],
 	board = ["Send boarding party", "key:%d" % KEY_B],
 	launch = ["Launch fighters", "key:%d" % KEY_L],
@@ -56,9 +59,9 @@ const ACTIONS: Dictionary = {
 	surrender = ["Surrender", "key:%d" % KEY_Z],
 	orbit = ["Hold orbit", "key:%d" % KEY_O],
 	face = ["Face the pointer", "key:%d" % KEY_F],
-	free_guns = ["Let the crew aim the ship", "key:%d" % KEY_G],
-	clear = ["Clear orders", "key:%d" % KEY_X],
-	leave = ["Leave battle", "key:%d" % KEY_K],
+	free_guns = ["Let the crew turn the ship", "key:%d" % KEY_G],
+	clear = ["Cancel orders", "key:%d" % KEY_X],
+	leave = ["Withdraw", "key:%d" % KEY_K],
 	set_course = ["Set course to the pointer, or send a fleet", "key:%d" % KEY_M],
 	add_waypoint = ["Add a waypoint at the pointer", "key:%d" % KEY_N],
 	pointer_select = ["Select at the pointer", "key:%d" % KEY_ENTER],
@@ -73,10 +76,12 @@ const ACTIONS: Dictionary = {
 	zoom_in = ["Zoom in", "key:%d" % KEY_PAGEUP],
 	zoom_out = ["Zoom out", "key:%d" % KEY_PAGEDOWN],
 	reset_view = ["Show the whole battle", "key:%d" % KEY_HOME],
-	map_select = ["Select on the map", "mouse:%d" % MOUSE_BUTTON_LEFT],
-	map_order = ["Order on the map, or drag a course", "mouse:%d" % MOUSE_BUTTON_RIGHT],
-	map_pan = ["Drag the view", "mouse:%d" % MOUSE_BUTTON_MIDDLE],
 }
+
+## Headings for the list of controls, by the first action below each.
+const GROUPS: Dictionary = {map_select = "Mouse", pause = "Time", report = "Windows",
+		ship_1 = "Choosing ships and enemies", engage = "Orders",
+		pointer_select = "Pointing without a mouse", pan_up = "Moving the view"}
 
 ## Keys that Godot names in words. Players look for what is printed on them.
 const KEY_SYMBOLS: Dictionary = {KEY_QUOTELEFT: "` (left of 1)", KEY_MINUS: "- (minus)",
@@ -93,6 +98,12 @@ var reduce_flashing := false
 ## Clicking ships adds them to the selection, so Shift never has to be held.
 var click_adds := false
 var pause_on_events := false
+## Says at the pointer what a click would do.
+var pointer_hints := true
+## Whether the rarer orders and the buttons that move the view are on screen.
+var more_orders := false
+var more_view := false
+var tutorial_done := false
 ## How well the enemy plays, from data/difficulties.json. Applies from the next battle.
 var difficulty := DEFAULT_DIFFICULTY
 var bindings: Dictionary = {}
@@ -193,13 +204,22 @@ func input_name(action: String) -> String:
 	return KEY_SYMBOLS.get(key, OS.get_keycode_string(key))
 
 
+## The same as an instruction, such as "Left-click" or "Press M".
+func press_name(action: String) -> String:
+	var clicks: Dictionary = {"mouse:%d" % MOUSE_BUTTON_LEFT: "Left-click",
+			"mouse:%d" % MOUSE_BUTTON_RIGHT: "Right-click",
+			"mouse:%d" % MOUSE_BUTTON_MIDDLE: "Middle-click"}
+	return clicks.get(bindings[action], "Press " + input_name(action))
+
+
 # --- Storage ---
 
 func save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("file", "version", 1)
 	for setting: String in ["text_scale", "high_contrast", "reduce_motion", "reduce_flashing",
-			"click_adds", "pause_on_events", "difficulty"]:
+			"click_adds", "pause_on_events", "pointer_hints", "more_orders", "more_view",
+			"tutorial_done", "difficulty"]:
 		file.set_value("settings", setting, get(setting))
 	for action: String in bindings:
 		file.set_value("bindings", action, bindings[action])
@@ -222,7 +242,7 @@ func load_saved() -> void:
 		high_contrast = DisplayServer.accessibility_should_increase_contrast() == 1
 		return
 	for setting: String in ["high_contrast", "reduce_motion", "reduce_flashing", "click_adds",
-			"pause_on_events"]:
+			"pause_on_events", "pointer_hints", "more_orders", "more_view", "tutorial_done"]:
 		var value: Variant = file.get_value("settings", setting, get(setting))
 		if value is bool:
 			set(setting, value)

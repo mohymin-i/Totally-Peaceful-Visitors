@@ -61,11 +61,28 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 |---|---|---|---|---|---|
 | `supply_station` | 100 | 94 | 88 | 57 | 0 |
 | `demolition` | 97 | 83 | 31 | 27 | 0 |
-| `house_guests` | 93 | 90 | 94 | 55 | 12 |
-| `scheduling_conflict` | 99 | 100 | 87 | 59 | 5 |
+| `house_guests` | 93 | 90 | 94 | 56 | 12 |
+| `scheduling_conflict` | 99 | 100 | 88 | 59 | 4 |
 | `stern_letter` | 77 | 71 | 40 | 14 | 8 |
 
-People will do better or worse than the AI, so treat these as a comparison between levels.
+The other challenges, as percentages from 50 battles at each level:
+
+| Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
+|---|---|---|---|---|---|
+| `opening_remarks` | 100 | 100 | 100 | 100 | 100 |
+| `parking_violation` | 100 | 100 | 100 | 100 | 100 |
+| `lost_property` | 100 | 100 | 100 | 100 | 100 |
+| `light_touch` | 100 | 100 | 88 | 76 | 14 |
+| `small_print` | 96 | 96 | 78 | 16 | 6 |
+| `double_booking` | 72 | 84 | 56 | 28 | 0 |
+| `grand_opening` | 94 | 94 | 56 | 10 | 0 |
+| `safe_conduct` | 100 | 98 | 94 | 84 | 10 |
+| `open_house` | 96 | 88 | 84 | 66 | 6 |
+| `hostile_takeover` | 96 | 74 | 50 | 28 | 6 |
+| `debt_collection` | 70 | 64 | 26 | 10 | 0 |
+| `parting_words` | 94 | 90 | 38 | 12 | 20 |
+
+These numbers only compare the levels with each other. People will do better or worse than the AI.
 
 Play whole campaigns with an automatic admiral, by strategy, first seed, number of campaigns and years:
 
@@ -90,12 +107,12 @@ The first import can crash on exit because of [a Godot bug](https://github.com/g
 
 The game opens on a menu:
 
-- **Tutorial** teaches the game in 16 short lessons, in a real battle against a practice station. Lessons wait for the player and can be skipped.
-- **Campaign** is the story, played on a star map between battles. Give orders, then let days pass until something needs you. It saves itself, or in relaxed mode whenever you like. If there is no way left to win, it tells you, and you can start over, go back to an earlier day, or fight to the bitter end for a better reputation next time. Nobody has played it to the end by hand yet, so expect rough edges.
-- **Challenges** are separate battles with no story, at any of five difficulties.
+- **Tutorial** introduces the game, then teaches moving, fighting and boarding in 14 short steps, in a real battle against a practice station. Lessons wait for the player and can be skipped.
+- **Campaign** is the story, played on a star map between battles. Give orders, then advance time until something needs your attention. It saves automatically, and relaxed mode also allows manual saves. If you can no longer win, the game tells you. You can then start over, go back to an earlier day, or fight to the bitter end for a better reputation next time. Nobody has played it to the end by hand yet.
+- **Challenges** are 17 separate battles with no story, at any of five difficulties. Start with Basic training.
 - **Settings** covers text size, contrast, motion and controls.
 
-To add a challenge, add a file with an objective to `data/scenarios/`. Its `goal` is the line shown in the list, and `menu_order` its place there. An optional `standing` sets what the enemy and the other factions think of the player, which decides who surrenders, who shows mercy and whether crews mutiny. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
+To add a challenge, add a file with an objective to `data/scenarios/`. Its `goal` is the line shown in the list, `group` the heading above it, and `menu_order` its place there. Add `"withdraw": true` to the objective if the fleet has to cross the boundary to finish. Otherwise the player can end the battle as soon as it is decided. An optional `standing` sets what the enemy and the other factions think of the player, which decides who surrenders, who shows mercy and whether crews mutiny. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
 
 ## Accessibility
 
@@ -108,7 +125,7 @@ Open the settings from the menu, or press Escape during a battle. They are saved
 
 `F1` shows the briefing and controls again during a battle, and `J` every message so far.
 
-The whole game can be played by keyboard alone, or with a single mouse button through the Map panel, at speeds down to a quarter, and paused at any time. `T` opens a written report of the battle or the campaign. On the star map, every ruler has a shape as well as a color. Your ships are orange and the enemy's are blue, which stay distinct with common kinds of color blindness, and enemies also carry a ◆.
+The whole game can be played by keyboard alone, or with a single mouse button through the Move and Attack buttons. You can pause at any time or slow it to a quarter speed. `T` opens a written report of the battle or the campaign. On the star map, every ruler has a shape as well as a color. Your ships are orange and the enemy's are blue, which stay distinct with common kinds of color blindness. Enemies also carry a ◆.
 
 **Known gaps:** controls have names for screen readers, but no one has tried the game with one yet, and the maps themselves are only described by the report and the list of systems. There is no controller support. No disabled players have tested the game yet.
 
@@ -127,4 +144,4 @@ The whole game can be played by keyboard alone, or with a single mouse button th
 | `tests/` | Automated tests |
 | `CLAUDE.md` | Working rules for Claude Code |
 
-Concept images show direction, not final art. When an image and the design document disagree, follow the document.
+Concept images are not final art. When an image and the design document disagree, follow the document.

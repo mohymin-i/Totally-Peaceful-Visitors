@@ -1,6 +1,6 @@
 {
   "title": "An Unplanned Meeting",
-  "briefing": "Two fleets have found each other. Put every enemy ship out of action, or get your own away.",
+  "briefing": "Put every enemy ship out of action, or withdraw with your own.",
   "duration_seconds": 1800,
   "start_scatter": 4,
   "bodies": [

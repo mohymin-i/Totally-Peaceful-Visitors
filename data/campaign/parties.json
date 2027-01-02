@@ -24,12 +24,12 @@
   ],
   "bands": [
     { "id": "good_cheer", "name": "The Company of Good Cheer", "lair": "mizzly_worth",
-      "about": "Robbers with a drinking song. It has eleven verses, and they sing all of them." },
+      "about": "Robbers who sing while they work. Their drinking song has eleven verses." },
     { "id": "loyal_remainder", "name": "The Loyal Remainder", "lair": "lief_cot",
-      "about": "League officers who deserted with their ships, and still salute each other." },
+      "about": "League officers who deserted with their ships and kept their ranks." },
     { "id": "godrics_creditors", "name": "Godric's Creditors", "lair": "ferruginous_delf",
       "patron": "esurient_den",
-      "about": "They lend their ships to Hungry Godric, and collect from everyone else." }
+      "about": "They lent Hungry Godric his first ships and have been collecting ever since." }
   ],
   "independents": {
     "support": 30,

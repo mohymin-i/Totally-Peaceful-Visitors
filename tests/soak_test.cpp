@@ -467,3 +467,44 @@ TEST_CASE("difficulties are in order in scheduling_conflict") {
   check_difficulties("scheduling_conflict");
 }
 TEST_CASE("difficulties are in order in stern_letter") { check_difficulties("stern_letter"); }
+
+namespace {
+
+// The automatic player must win some battles at Normal, and nearly all of the first steps.
+void check_winnable(const char* scenario_name, int least, int most) {
+  const sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, scenario_name);
+  constexpr int kBattles = 60;
+  int victories = 0;
+  double longest = 0.0;
+  for (std::uint64_t seed = 1; seed <= kBattles; ++seed) {
+    sim::ScenarioRunner runner(scenario, sim::Random(seed));
+    while (!runner.finished()) runner.step();
+    victories += runner.battle().score() > 0.0 ? 1 : 0;
+    longest = std::max(longest, runner.battle().seconds());
+  }
+  CAPTURE(scenario_name, victories, longest);
+  CHECK(victories >= least);
+  CHECK(victories <= most);
+  CHECK(longest <= 1500.0);
+}
+
+}  // namespace
+
+TEST_CASE("the first steps are easy") {
+  for (const char* name : {"opening_remarks", "parking_violation", "lost_property"}) {
+    check_winnable(name, 57, 60);
+  }
+}
+TEST_CASE("skirmishes can be won and lost") {
+  for (const char* name : {"small_print", "light_touch", "double_booking", "grand_opening"}) {
+    check_winnable(name, 6, 57);
+  }
+}
+TEST_CASE("missions can be won and lost") {
+  for (const char* name : {"debt_collection", "safe_conduct", "open_house"}) {
+    check_winnable(name, 6, 58);
+  }
+}
+TEST_CASE("large missions can be won and lost") {
+  for (const char* name : {"hostile_takeover", "parting_words"}) check_winnable(name, 6, 57);
+}

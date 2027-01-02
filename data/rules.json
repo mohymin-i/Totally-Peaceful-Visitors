@@ -1,5 +1,6 @@
 {
   "ticks_per_second": 20,
+  "pace": 1.5,
   "flight": {
     "response_seconds": 8,
     "braking_share": 0.5,

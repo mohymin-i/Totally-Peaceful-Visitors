@@ -15,7 +15,7 @@ Measured with the computer playing both sides at Normal, 30 battles each:
 | `house_guests` | 25 of 30, with 70% | 22 of 60, with 61% |
 | `stern_letter`, usually lost | 4 of 30, with 51% | 10 of 60, with 66% |
 
-**What this means:** ships either come home nearly whole or are disabled. Wear alone would hardly matter between battles. The real cost is the disabled ships, so it matters most who holds the field afterward and can recover them.
+**What this means:** ships either come home nearly whole or are disabled. Wear alone would hardly matter between battles. The main cost is disabled ships, so much depends on who holds the field afterward and can recover them.
 
 ## Rules used
 
@@ -23,7 +23,7 @@ Measured with the computer playing both sides at Normal, 30 battles each:
 |---|---|
 | Start | 100 Materiel, 20 Manpower, one system |
 | Income of an ordinary system, per month | 12 Materiel and 0.5 Manpower, from 6 months after it joins |
-| Lowest income, per month | 15 Materiel and 1 Manpower, before upkeep. Now 18 Materiel |
+| Lowest income, per month | 15 Materiel and 1 Manpower, before upkeep. Now 20 Materiel |
 | Administration, per month | n × (n - 1) / 4 Materiel for n systems |
 | Upkeep, per month | Heavy cruiser 6, light frigate 2.5 |
 | Value | Heavy cruiser 365, light frigate 146, from the points rules |
@@ -52,7 +52,7 @@ Percentages show the condition of each ship, where 0% is disabled. Months count 
 
 - **Recovery works.** The flagship is lost in month 8 and back in month 23.
 - **A victory can be a loss.** Repairs after battle 5 cost 365 Materiel. With 103 in store, the rest takes more than 13 months to earn. After the counterstroke, the rest would take over 22 months.
-- **The counterstroke is what makes it hurt.** Without an enemy who answers, the player could simply wait. This has to be part of the campaign AI.
+- **The campaign AI has to strike back.** Otherwise, the player could wait out any loss.
 
 ## Fifteen battles in a row
 
@@ -85,9 +85,9 @@ After ruinous wins, Manpower is what runs out while Materiel piles up. Prisoners
 
 The years are the median. Every other campaign was still undecided after 30 years.
 
-- **Most of what looked like bad balance was a bad player.** An earlier automatic player rarely got past the second act. It overspent, forgot to scrap ships it could not pay for, and never went back for a lost shipyard.
+- **Much of the apparent imbalance came from a weak automatic player.** An earlier version rarely got past the second act. It overspent, forgot to scrap ships it could not pay for, and never went back for a lost shipyard.
 - **Recovery works.** 27 of the 60 campaigns that lost a flagship were `careful`, `bold` or `loner`, and 13 of those won another key battle afterward.
-- **Losing was possible, but rare.** Most players who did badly ended up stuck, not beaten. The next section deals with them.
+- **Losing was possible, but rare.** Most players who did badly got stuck without being beaten. See "Hopeless campaigns".
 
 | Fault found | Change |
 |---|---|
@@ -96,6 +96,19 @@ The years are the median. Every other campaign was still undecided after 30 year
 | An order that reached a fleet after its capture crashed the game | Such an order now fails |
 
 **Still open:** the second act remains the hardest, Manpower stops mattering later on, and a campaign takes 12 to 20 years on the map.
+
+## After battles could end without a withdrawal
+
+Measured again over 40 campaigns each, with seeds 1 to 40, once most battles could be ended on the spot. Winners now keep disabled ships that used to drift off or crash during the flight home, and captains no longer sail home with a damaged prize before taking an undefended system. Enemies gained more from this than the player, so the minimum income rose from 18 to 20 Materiel.
+
+| Strategy | Peace, before | Peace, at 18 | Peace, at 20 | Lost, before | Lost, at 18 | Lost, at 20 |
+|---|---:|---:|---:|---:|---:|---:|
+| `careful` | 36 | 26 | 33 | 1 | 4 | 2 |
+| `bold` | 28 | 28 | 40 | 2 | 9 | 0 |
+| `loner` | | | 24 | | | 3 |
+| `reckless` | | | 0 | | | 40 |
+
+Seeds 1 to 40 were also used to choose the new income, so new campaigns may turn out slightly different.
 
 ## Hopeless campaigns
 

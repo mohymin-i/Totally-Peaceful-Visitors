@@ -1,0 +1,26 @@
+{
+  "title": "The Small Print",
+  "goal": "Beat four small ships.",
+  "group": "Skirmishes",
+  "menu_order": 13,
+  "briefing": "Four enemy frigates, each weaker than your cruiser but faster. Put them all out of action. Keep your ships together, or they will surround you one at a time.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 },
+    { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
+    { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
+  ],
+  "objective": { "type": "defeat" },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser", "position": [-190, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate", "position": [-190, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Prior Arrangement", "side": "player", "class": "light_frigate", "position": [-190, -40], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Open Invitation", "side": "player", "class": "light_frigate", "position": [-190, 50], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate", "position": [190, 10], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Late Fee", "side": "enemy", "class": "light_frigate", "position": [190, 40], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Penalty Clause", "side": "enemy", "class": "light_frigate", "position": [190, -20], "velocity": [-0.3, 0], "heading_degrees": 180 },
+    { "name": "Small Print", "side": "enemy", "class": "light_frigate", "position": [190, 70], "velocity": [-0.3, 0], "heading_degrees": 180 }
+  ],
+  "script": []
+}

@@ -52,7 +52,7 @@ const char* describe(Result result) {
     case Result::kUnknownParty:
       return "no such party";
     case Result::kInvalidValue:
-      return "that value makes no sense";
+      return "that value is not valid";
     case Result::kAlreadyThere:
       return "it is already there";
     case Result::kInTransit:
@@ -86,7 +86,7 @@ const char* describe(Result result) {
     case Result::kNoTarget:
       return "that fleet is not there";
     case Result::kNobodyToFight:
-      return "none of its ships can fight, so take the system instead";
+      return "none of its ships can fight. Take the system instead";
     case Result::kDefended:
       return "a fleet still defends the system";
     case Result::kYourOwnSystem:

@@ -7,18 +7,9 @@ const TRACER_SECONDS := 0.5
 ## Opacity of lines that carry information. The interface tests check their contrast.
 const ARC_EDGE := 0.45
 const STEADY_FIRE := 0.5
-const MIN_SHIP_PIXELS := 30.0
-## Hull outline seen from above, as shares of ship length: a chisel bow and stepped sides.
-const HULL: Array[Vector2] = [
-	Vector2(0.50, 0.02), Vector2(0.42, 0.05), Vector2(0.24, 0.06), Vector2(0.21, 0.09),
-	Vector2(0.06, 0.09), Vector2(0.03, 0.12), Vector2(-0.16, 0.12), Vector2(-0.19, 0.10),
-	Vector2(-0.36, 0.10), Vector2(-0.39, 0.07), Vector2(-0.48, 0.07),
-]
-const STATION: Array[Vector2] = [
-	Vector2(0.50, 0.10), Vector2(0.22, 0.10), Vector2(0.22, 0.26), Vector2(0.10, 0.26),
-	Vector2(0.10, 0.46), Vector2(-0.10, 0.46), Vector2(-0.10, 0.26), Vector2(-0.22, 0.26),
-	Vector2(-0.22, 0.10), Vector2(-0.50, 0.10),
-]
+## Pixels for each unit of ship length when the map shows more than that. One scale for every ship, so
+## that a cruiser always looks four times as long as a frigate.
+const MIN_SHIP_SCALE := 10.0
 
 var _tracers: Array[Dictionary] = []
 
@@ -58,7 +49,7 @@ func _process(delta: float) -> void:
 	if not battle.paused:
 		for tracer in _tracers:
 			# Steady lines must outlast a reload, and reloads follow the speed of the battle.
-			tracer.age += delta * (battle.speed if battle.settings.reduce_flashing else 1.0)
+			tracer.age += delta * (battle.speed * battle.setup.get("pace", 1.0) if battle.settings.reduce_flashing else 1.0)
 		_tracers = _tracers.filter(
 				func(tracer: Dictionary) -> bool: return tracer.age < _tracer_seconds(tracer))
 
@@ -77,9 +68,13 @@ func _draw() -> void:
 	if battle.setup.is_empty():
 		return
 	_draw_bodies()
+	# With several ships selected, their arcs would only hide each other.
+	if battle.selected.size() == 1:
+		_draw_gun_arcs(battle.ships[battle.selected[0]])
 	for ship in battle.selected:
-		_draw_gun_arcs(battle.ships[ship])
 		_draw_prediction(ship)
+	for i: int in battle.ships.size():
+		_draw_order(i)
 	_draw_drawn_path()
 	_draw_enemy_reach()
 	_draw_hold_area()  # On top, because its color matters more.
@@ -87,20 +82,69 @@ func _draw() -> void:
 		_draw_tracer(tracer)
 	for party: Dictionary in battle.state.parties:
 		_draw_party(party)
-	for i: int in battle.ships.size():
-		if battle.ships[i].status not in ["not_arrived", "departed", "destroyed"]:
-			_draw_ship(i)
+	var in_view := _ships_by_size()
+	for i: int in in_view:
+		_draw_hull(battle.ships[i])
+	for i: int in in_view:
+		_draw_marks(i)
 	for swarm: Dictionary in battle.state.swarms:
 		_draw_swarm(swarm)
-	# On the left, above where the fleet arrives and below the bars. Last, so it makes way for the names
+	# On the lower left, clear of where the fleet arrives. Last, so it makes way for the names
 	# of ships.
 	var outline: PackedVector2Array = battle.setup.outline
-	_label(to_screen(outline[outline.size() * 4 / 9]) + Vector2(0, -14), "OUTER BOUNDARY",
+	_label(to_screen(outline[outline.size() * 5 / 8]) + Vector2(0, 14), "OUTER BOUNDARY",
 			Color(_color(&"warning"), 0.75), 12)
 	_draw_labels()
 	if battle.paused and not battle.hud.is_blocking():
 		_draw_paused()
 	_draw_pointer()
+	_draw_hint()
+
+
+## Says at the pointer which ship is there and what a click would do.
+func _draw_hint() -> void:
+	if not battle.settings.pointer_hints or battle.hud.is_blocking() or battle._drawing:
+		return
+	# Over a panel, a click never reaches the map.
+	if not _pointer_shown and get_viewport().gui_get_hovered_control() != null:
+		return
+	var lines := battle.click_hint(pointer())
+	if lines.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	var size := roundi(14 * battle.settings.text_scale)
+	var height := font.get_height(size)
+	var area := Vector2(0, height * lines.size()) + Vector2(16, 10)
+	for line in lines:
+		area.x = maxf(area.x, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 16)
+	var at := pointer() + Vector2(22, 22)
+	var view := get_viewport_rect().size
+	if at.x + area.x > view.x:
+		at.x = pointer().x - 22 - area.x
+	if at.y + area.y > view.y:
+		at.y = pointer().y - 22 - area.y
+	draw_rect(Rect2(at, area), _color(&"panel"))
+	draw_rect(Rect2(at, area), _color(&"edge"), false, 1.0)
+	for i in lines.size():
+		draw_string(font, at + Vector2(8, 5 + font.get_ascent(size) + i * height), lines[i],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, size, _color(&"text"))
+
+
+## Where one of the player's ships is going, or whom it attacks.
+func _draw_order(index: int) -> void:
+	var ship: Dictionary = battle.ships[index]
+	if ship.enemy or ship.status != "active":
+		return
+	var from := to_screen(ship.position)
+	if ship.order == "range" and ship.target >= 0:
+		draw_dashed_line(from, to_screen(battle.ships[ship.target].position),
+				Color(_color(&"warning"), 0.6), 1.5, 9.0, true, true)
+	elif ship.has("destination"):
+		var to := to_screen(ship.destination)
+		var color := _color(&"player")
+		draw_dashed_line(from, to, Color(color, 0.7), 1.5, 9.0, true, true)
+		for corner: Vector2 in [Vector2(7, 7), Vector2(7, -7)]:
+			draw_line(to - corner, to + corner, color, 2.5, true)
 
 
 ## A still battle and a quiet one look the same, so this says which it is.
@@ -235,57 +279,117 @@ func _draw_swarm(swarm: Dictionary) -> void:
 			roundi(swarm.fighters), " returning" if swarm.returning else ""], color, 11)
 
 
-func _draw_ship(index: int) -> void:
-	var ship: Dictionary = battle.ships[index]
-	var middle := to_screen(ship.position)
-	var size := maxf(float(ship.length) * _zoom, MIN_SHIP_PIXELS * (0.75 + 0.08 * float(ship.length)))
+## Length of a ship on screen, in pixels.
+func ship_size(ship: Dictionary) -> float:
+	return float(ship.length) * maxf(_zoom, MIN_SHIP_SCALE)
+
+
+func _placement(ship: Dictionary) -> Transform2D:
+	var size := ship_size(ship)
+	return Transform2D(-ship.heading, to_screen(ship.position)).scaled_local(Vector2(size, size))
+
+
+## How far a screen position is from the hull of a ship, in pixels.
+func distance_to_ship(screen: Vector2, ship: Dictionary) -> float:
+	var placement := _placement(ship)
+	var nearest := Geometry2D.get_closest_point_to_segment(screen, placement * Vector2(0.45, 0),
+			placement * Vector2(-0.45, 0)) if ship.can_maneuver else placement.origin
+	# The center breaks ties between ships that overlap.
+	return screen.distance_to(nearest) + 0.1 * screen.distance_to(placement.origin)
+
+
+## Ships in view from the longest to the shortest, so that small ones are never hidden.
+func _ships_by_size() -> Array:
+	var order := range(battle.ships.size()).filter(func(i: int) -> bool:
+		return battle.ships[i].status not in ["not_arrived", "departed", "destroyed"])
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var lengths := [battle.ships[a].length, battle.ships[b].length]
+		return lengths[0] > lengths[1] if lengths[0] != lengths[1] else a < b)
+	return order
+
+
+func _draw_hull(ship: Dictionary) -> void:
+	var size := ship_size(ship)
 	var working: bool = ship.status == "active"
+	var color := _ship_color(ship)
+	var design := ShipArt.design_of(ship)
+	var placement := _placement(ship)
+	for side: float in design.engines:
+		draw_colored_polygon(placement * PackedVector2Array([Vector2(-0.47, side - 0.012),
+				Vector2(-0.54, side - 0.016), Vector2(-0.54, side + 0.016), Vector2(-0.47, side + 0.012)]),
+				_color(&"warning") if working and ship.thrust > 0.1 else METAL.lightened(0.15))
+	var hull := placement * ShipArt.outline(design)
+	var edge := hull.duplicate()
+	edge.append(edge[0])
+	# A bright rim lifts the hull off the dark background.
+	draw_polyline(edge, color.lightened(0.45), clampf(size * 0.05, 1.5, 3.0), true)
+	draw_colored_polygon(hull, color)
+	# From far away these lines would cover the whole hull, and with it the color of its side.
+	if size < 60.0:
+		return
+	draw_polyline(edge, METAL.darkened(0.4), clampf(size * 0.012, 0.4, 1.5), true)
+	var stripe := ShipArt.stripe_of(ship)
+	var width := minf(ShipArt.half_width_at(design, stripe), ShipArt.half_width_at(design, stripe - 0.03))
+	_draw_block(placement, Rect2(stripe - 0.03, -width, 0.03, 2.0 * width), color.lightened(0.3))
+	for deck: Rect2 in design.decks:
+		_draw_block(placement, deck, color.lightened(0.14))
+		if deck.position.y > 0.0:
+			_draw_block(placement, Rect2(deck.position.x, -deck.end.y, deck.size.x, deck.size.y),
+					color.lightened(0.14))
+	for turret: Vector2 in design.turrets:
+		draw_line(placement * turret, placement * (turret + Vector2(0.055, 0)), METAL, size * 0.012, true)
+		_draw_block(placement, Rect2(turret - Vector2(0.016, 0.016), Vector2(0.032, 0.032)),
+				color.darkened(0.35))
+
+
+func _draw_block(placement: Transform2D, area: Rect2, color: Color) -> void:
+	draw_colored_polygon(placement * PackedVector2Array([area.position,
+			Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)]), color)
+
+
+func _ship_color(ship: Dictionary) -> Color:
 	var enemy: bool = ship.enemy
 	if ship.status == "seized":
 		enemy = not enemy
 	var color := _color(&"enemy") if enemy else _color(&"player")
-	if not working:
-		color = color.lerp(METAL, 0.6)
+	return color if ship.status == "active" else color.lerp(METAL, 0.6)
 
-	var half: Array[Vector2] = HULL if ship.can_maneuver else STATION
-	var outline := PackedVector2Array(half)
-	for i in range(half.size() - 1, -1, -1):
-		outline.append(Vector2(half[i].x, -half[i].y))
-	var placement := Transform2D(-ship.heading, middle).scaled_local(Vector2(size, size))
-	if ship.can_maneuver:
-		for side: float in [-0.045, 0.0, 0.045]:
-			var nozzle := placement * PackedVector2Array([Vector2(-0.47, side - 0.017),
-					Vector2(-0.55, side - 0.02), Vector2(-0.55, side + 0.02), Vector2(-0.47, side + 0.017)])
-			draw_colored_polygon(nozzle, _color(&"warning") if working and ship.thrust > 0.1 else METAL)
-	var points := placement * outline
-	draw_colored_polygon(points, color)
-	points.append(points[0])
-	# From far away these lines would cover the whole hull, and with it the color of its side.
-	draw_polyline(points, METAL.darkened(0.4), clampf(size * 0.012, 0.4, 1.5), true)
-	if size > 60.0:
-		draw_line(placement * Vector2(-0.3, 0.0), placement * Vector2(0.3, 0.0), METAL, size * 0.03, true)
+
+## What surrounds a hull: its number, its bars, and frames for selected ships.
+func _draw_marks(index: int) -> void:
+	var ship: Dictionary = battle.ships[index]
+	var placement := _placement(ship)
+	var middle := placement.origin
+	var size := ship_size(ship)
+	if battle.tutorial != null and battle.tutorial.points_at(ship.name):
+		draw_circle(middle, size * 0.55 + 14.0, _color(&"warning"), false, 4.0, true)
 
 	# Sides differ by marker shape as well as color: brackets for the player, a diamond for enemies.
-	var reach := maxf(size * 0.62, 18.0)
+	var wide := ShipArt.half_width(ShipArt.design_of(ship)) * size + 7.0
+	var long := size * 0.5 + 9.0
+	var turned := Transform2D(-ship.heading, middle)
 	if index in battle.selected or index == battle.focus:
 		if ship.enemy:
-			draw_polyline(PackedVector2Array([middle + Vector2(0, -reach), middle + Vector2(reach, 0),
-					middle + Vector2(0, reach), middle + Vector2(-reach, 0), middle + Vector2(0, -reach)]),
+			var tip := 2.0 * wide
+			draw_polyline(turned * PackedVector2Array([Vector2(long + 12, 0), Vector2(0, tip),
+					Vector2(-long - 12, 0), Vector2(0, -tip), Vector2(long + 12, 0)]),
 					_color(&"warning"), 1.5, true)
 		else:
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				var at := middle + corner * reach * 0.8
-				draw_polyline(PackedVector2Array([at - Vector2(corner.x * 7, 0), at,
+				var at := corner * Vector2(long, wide)
+				draw_polyline(turned * PackedVector2Array([at - Vector2(corner.x * 7, 0), at,
 						at - Vector2(0, corner.y * 7)]), _color(&"text"), 1.5, true)
 
-	var below := middle + Vector2(0, reach + 6)
-	if working:
-		_bar(below, ship.hull, color)
-		_bar(below + Vector2(0, 6), ship.power, _color(&"text"))
-		_label(below + Vector2(0, 23), ("◆ " if ship.enemy else "") + ship.name, _color(&"text"), 12,
-				_alert(ship))
+	# Beside the ship, because fleets fly abreast. Below it, a number would end up on the next ship.
+	var aside := absf(cos(ship.heading)) * long + absf(sin(ship.heading)) * wide
+	var side := middle - Vector2(aside + 8, 0)
+	if ship.status == "active":
+		_bar(side + Vector2(-20, -8), ship.hull, _ship_color(ship))
+		_bar(side + Vector2(-20, -2), ship.power, _color(&"text"))
+		_label(side + Vector2(-46, 2), battle.tag(index), _color(&"text"), 20, _alert(ship), true)
 	else:
-		_label(below + Vector2(0, 8), "%s: %s" % [ship.name, ship.status.to_upper()], _color(&"dim"), 12)
+		_label(side + Vector2(0, 5), "%s %s" % [battle.tag(index), ship.status.to_upper()],
+				_color(&"dim"), 15, "", true)
 
 
 ## The most urgent problem of a working ship, or "". Only one, because the map gets crowded.

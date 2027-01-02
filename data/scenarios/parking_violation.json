@@ -1,0 +1,20 @@
+{
+  "title": "Parking Violation",
+  "goal": "Destroy an unguarded station.",
+  "group": "Basic training",
+  "menu_order": 2,
+  "briefing": "An enemy depot sits undefended for the next 10 minutes. Destroy or seize it before a frigate arrives. The depot shoots at anything close, so pull worn ships out of its range to recover.",
+  "duration_seconds": 1800,
+  "start_scatter": 4,
+  "bodies": [
+    { "position": [0, 0], "mu": 3, "radius": 12, "jump_radius": 200 }
+  ],
+  "objective": { "type": "destroy", "target": "Overstayed Welcome" },
+  "ships": [
+    { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser", "position": [-130, -10], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Mild Concern", "side": "player", "class": "light_frigate", "position": [-130, 20], "velocity": [0.3, 0], "heading_degrees": 0 },
+    { "name": "Overstayed Welcome", "side": "enemy", "class": "supply_station", "position": [50, 0], "velocity": [0.0, 0.2449], "heading_degrees": 90 },
+    { "name": "Second Notice", "side": "enemy", "class": "light_frigate", "position": [190, 10], "velocity": [-0.3, 0], "heading_degrees": 180, "arrives_at_seconds": 600 }
+  ],
+  "script": []
+}

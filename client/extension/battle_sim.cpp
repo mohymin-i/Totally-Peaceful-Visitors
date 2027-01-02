@@ -184,6 +184,7 @@ Dictionary BattleSim::get_setup() const {
     objective["hold_radius"] = battle.objective()->hold_radius;
   }
   setup["objective"] = objective;
+  setup["pace"] = rules.pace;
   setup["boarding_range"] = rules.boarding.range;
   setup["boarding_leash"] = rules.boarding.leash;
   setup["broadside_arc"] = rules.gunnery.broadside_arc;
@@ -199,6 +200,7 @@ Dictionary BattleSim::get_state() const {
   Dictionary state;
   state["seconds"] = battle.seconds();
   state["finished"] = battle.finished();
+  state["can_end"] = battle.can_end();
   state["score"] = battle.score();
   constexpr std::array kStatuses{"pending", "met", "failed"};
   state["objective_status"] = kStatuses[static_cast<std::size_t>(battle.objective_status())];
@@ -296,6 +298,7 @@ Array BattleSim::get_ships() const {
     entry["planned_facing"] = course != nullptr && course->final_heading.has_value();
     entry["leaving"] =
         course != nullptr && sim::boundary_share(battle.bodies(), course->waypoints.back()) > 1.0;
+    if (course != nullptr) entry["destination"] = to_godot(course->waypoints.back());
     entry["boarding_craft"] = ship.boarding_craft;
     entry["fighters"] = ship.fighters;
     entry["max_fighters"] = ship.ship_class.fighters;
@@ -378,6 +381,8 @@ String BattleSim::leave(int64_t ship) {
   const sim::Vec2 exit = battle.nearest_exit(battle.ship(to_ship(ship)).motion.position);
   return submit(sim::SetCourse{to_ship(ship), {exit}, std::nullopt});
 }
+
+String BattleSim::end_battle() { return submit(sim::EndBattle{}); }
 
 String BattleSim::clear_order(int64_t ship) { return submit(sim::ClearOrder{to_ship(ship)}); }
 
@@ -463,6 +468,7 @@ void BattleSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("hold_range", "ship", "target", "range"), &BattleSim::hold_range);
   ClassDB::bind_method(D_METHOD("hold_orbit", "ship"), &BattleSim::hold_orbit);
   ClassDB::bind_method(D_METHOD("leave", "ship"), &BattleSim::leave);
+  ClassDB::bind_method(D_METHOD("end_battle"), &BattleSim::end_battle);
   ClassDB::bind_method(D_METHOD("clear_order", "ship"), &BattleSim::clear_order);
   ClassDB::bind_method(D_METHOD("crash_into_planet", "ship"), &BattleSim::crash_into_planet);
   ClassDB::bind_method(D_METHOD("set_facing", "ship", "heading"), &BattleSim::set_facing);

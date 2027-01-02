@@ -85,6 +85,28 @@ CommandResult Battle::check_maneuver(ShipId ship) const {
   return ships_[ship.index].under_control() ? result : CommandResult::kEnginesFailed;
 }
 
+CommandResult Battle::apply(const EndBattle&) {
+  if (!objective_ || objective_status() == ObjectiveStatus::kPending) {
+    return CommandResult::kNotDecided;
+  }
+  if (objective_->must_withdraw) return CommandResult::kMustWithdraw;
+  const bool party_aboard = std::ranges::any_of(parties_, [this](const BoardingParty& party) {
+    return ships_[party.from.index].side == Side::kPlayer;
+  });
+  if (party_aboard) return CommandResult::kPartyAboard;
+  // Crews now have all the time they need for the repairs they can make without a dock. Otherwise it
+  // would pay to wait for them before ending the battle.
+  for (Ship& ship : ships_) {
+    if (ship.side != Side::kPlayer || !ship.active() || ship.air_lost) continue;
+    for (const Gauge gauge : kMachinery) {
+      const double total = ship.ship_class.gauges[gauge];
+      restore(ship, gauge, total, rules_.condition.repair_limit);
+    }
+  }
+  ended_ = true;
+  return CommandResult::kAccepted;
+}
+
 CommandResult Battle::apply(const SetCourse& command) {
   const CommandResult result = check_maneuver(command.ship);
   if (result != CommandResult::kAccepted) return result;
@@ -631,7 +653,7 @@ void Battle::update_boarding() {
 // --- Results ---
 
 bool Battle::finished() const {
-  return std::ranges::none_of(ships_, [](const Ship& ship) {
+  return ended_ || std::ranges::none_of(ships_, [](const Ship& ship) {
     return ship.side == Side::kPlayer && ship.active() && ship.can_maneuver();
   });
 }
@@ -745,6 +767,7 @@ std::uint64_t Battle::state_hash() const {
   add_number(standing_.opinion);
   add_number(held_seconds_);
   add(secured_ ? 1 : 0);
+  add(ended_ ? 1 : 0);
   add(Random(random_).next());
   for (const Ship& ship : ships_) {
     add_vec2(ship.motion.position);

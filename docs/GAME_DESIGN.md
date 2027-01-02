@@ -36,10 +36,12 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 
 - **Tutorial:** teaches the player how to play.
 - **Campaign:** the story mode, added in a later milestone. Until then it is shown but cannot be chosen.
-- **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. **[Proposed]**
+- **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. They come in three groups: basic training, which is easy on purpose, skirmishes and missions. **[Proposed]**
 - **Settings:** the same settings as during a battle.
 
-**[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped.
+**[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped. They come in three parts: moving, fighting and boarding. Each marks the button or ship it is about. Fighters, repairs and other details are left to the help.
+
+**[Decided]** The tutorial opens with a short text that introduces the game.
 
 ### Scope [Decided]
 
@@ -69,6 +71,8 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 ### Humor
 
 - A little silliness is mixed in, starting with the title. **[Decided]**
+- Interface text follows common game conventions, such as Objective, Withdraw and Retry, with slight twists to fit this setting. **[Decided]**
+- Put plain information first and the joke second. A joke must never hide what the player has to do. **[Proposed]**
 - Keep it dry. Jokes come from people treating terrible things as normal, such as a polite greeting before a boarding. Never joke about the people suffering in the Holds. **[Proposed]**
 
 ### History [Decided]
@@ -76,7 +80,7 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 - In its golden age, humanity spread across the stars and built great empires and states.
 - The greatest was a republic centered on Earth. How free its citizens were varied from planet to planet.
 - It never ruled the whole galaxy. It fought independent human powers even at its height.
-- War was always present. The golden age was richer and more advanced, not peaceful.
+- War was always present, even in the golden age, which was richer and more advanced.
 - Over time the empires fell apart, technology stopped progressing, and society became feudal and disunited, loosely like the fall of the Roman Empire.
 
 ### Technology [Decided]
@@ -114,6 +118,8 @@ Because of this, every alert and event must be readable visually. **[Proposed]**
 
 - Ships are blocky and pointed, including golden-age ships. They are not rounded.
 - No ship has a plain triangular outline. Shapes are always more complex.
+- The largest relic ships are four times as long as the smallest ships, at every zoom.
+- Each class comes in several hull designs of one family. They differ in shape, and are never the same hull at another size.
 - Hulls are long and narrow, with chisel-shaped bows and stepped, blocky sides.
 - Newer ships are smaller, weaker and cruder.
 - Chipped paint is everywhere.
@@ -123,6 +129,7 @@ Because of this, every alert and event must be readable visually. **[Proposed]**
 **[Proposed]**
 
 - **Relic ships:** large, with crisp edges, tight panel lines and layered detail. Old paint is chipped down to earlier liveries.
+- **Hull designs:** five for heavy cruisers, six for light frigates and three for stations, in `client/ship_art.gd`. A ship's name decides which it has, so it keeps its looks from battle to battle. Designs have no effect on a fight.
 - **Newer ships:** the same design language simplified, with fewer facets, thicker plates, visible seams and flat, muted paint.
 - **Wear:** chips, scratches, stains, soot and faded markings. Avoid scrap armor, random attachments and mismatched parts.
 - **Ownership:** new rulers repaint old ships. Older insignia show through where the paint has chipped.
@@ -150,10 +157,19 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 
 **[Decided]**
 
-- The player commands three to six ships.
-- A battle lasts about 15 to 20 minutes, not counting time spent paused.
+- The player commands three to six ships. The tutorial and the easiest challenges use two.
+- A battle lasts about 15 to 20 minutes on its own clock, not counting time spent paused.
+- The normal speed runs that clock at 1.5 times real time, so most battles take 10 to 14 minutes to play. The value is `pace` in `data/rules.json`. **[Proposed]**, after the designer found the old speed too slow **[Decided]**.
 - The player sets course, range, facing and power. Crews aim and fire.
-- Winning means completing the objective and getting out, not destroying everyone.
+- Winning means completing the objective, not destroying everyone. Only some battles also require getting out.
+
+**Ending a battle**
+
+- Not every battle ends with a withdrawal across the boundary. **[Decided]**
+- Raids need one: `supply_station`, `demolition`, `stern_letter`, `debt_collection`, `parting_words` and the tutorial, which teaches it. Any other battle, and every campaign battle, can be ended on the spot once its objective is met or lost. **[Proposed]**
+- The player is asked, and may stay to board disabled ships. Ending has to wait for boarding parties. **[Proposed]**
+- Crews finish the repairs they can make without a dock when such a battle ends, so waiting for them first gains nothing. **[Proposed]**
+- Any ship can still withdraw at any time.
 
 **Battle pacing [Proposed]**
 
@@ -166,6 +182,14 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 
 - Something must force a conclusion, such as enemy reinforcements, a failing hull or a closing jump point.
 - Fleet crises should build over 20 to 30 seconds, so a player who is jumped in has time to respond.
+
+**Showing ships and orders**
+
+- Ships on the map carry numbers instead of names, and are drawn large enough to see at any zoom. **[Decided]**
+- The player's ships count 1, 2, 3, and enemies ◆1, ◆2, ◆3. Cards, messages and the goal use the same numbers. Full names appear in panels, in messages and at the pointer. **[Proposed]**
+- Move, Attack, Board and Withdraw are always in sight. Everything else waits under More orders, because crews manage without it. **[Proposed]**
+- The map says at the pointer what a click would do. Dashed lines show where each ship is going and whom it attacks. **[Proposed]**
+- Rules may change where that makes the game better or easier to play. Record each change here. **[Decided]**
 
 **Positioning and rotation must matter.** Winning should take both, rather than just more firepower. **[Decided]**
 
@@ -441,7 +465,7 @@ Railguns are classed as powered because they accelerate rounds electrically, alt
 
 - A boarding action lasts about three to five minutes.
 - Boarding should never be required to win an ordinary battle, but it should be the only way to capture ships and gain intel.
-- A player who never jumps in should still get reasonable results. Jumping in improves the odds and is fun, not a duty.
+- A player who never jumps in should still get reasonable results. Jumping in improves the odds but stays optional.
 - The attacking ship must stay close while its party is aboard, so boarding always costs something in the fleet battle.
 
 ### Player control
@@ -612,7 +636,7 @@ Unit concepts are **[Decided]**. Roles are **[Proposed]**.
 - The order cannot be reversed, and the player loses control of the squad.
 - At random intervals, the squad does one of the following: nothing, starts a fire, jams a door, cuts some power, or misaligns a gun. Each effect is minor and temporary.
 - Every action carries a chance of discovery, which rises over time. Discovery ends the effect.
-- The total damage should be clearly less than taking a major objective. This is a use for a squad that is cut off, not a replacement for boarding.
+- The total damage should be clearly less than taking a major objective. It gives a squad that is cut off something to do, and should never replace boarding.
 - Hidden squads do not count toward the limit on active boarding parties, but each ship can hold only two at once.
 - If the player captures the ship, surviving hidden squads rejoin the fleet.
 - Line squads are best at it. Super soldiers and battle robots cannot blend in.
@@ -784,7 +808,7 @@ There is no fuel cost. **[Decided]** The toll is paid as follows **[Proposed]**:
 2. **Subsystem damage** at medium multipliers
 3. **Crew and squad casualties** at high multipliers
 
-Show the exact toll before the player confirms. Desperate jumps should be a choice, not a surprise.
+Show the exact toll before the player confirms. A player should always know the price of a desperate jump.
 
 ### Jump sequence [Proposed]
 
@@ -822,7 +846,7 @@ Drives need time to charge, and a charging ship is visible to everyone. Charging
 
 ### Travel time [Decided]
 
-Travel should feel like 17th-century ocean sailing: slow, committed and hard to reverse. Crossing half the galaxy in days is not possible.
+Travel should feel like 17th-century ocean sailing. It is slow and hard to reverse. Crossing half the galaxy in days is not possible.
 
 | Journey | Starting value [Proposed] |
 |---|---|
@@ -830,7 +854,7 @@ Travel should feel like 17th-century ocean sailing: slow, committed and hard to 
 | Across a region | 3 to 8 months |
 | Across known space | More than a year |
 
-The player mostly experiences this through the economy. **[Decided]** Present travel as a date advance with occasional events, not a journey to sit through. **[Proposed]**
+The player mostly experiences this through the economy. **[Decided]** Present travel as a date advance with occasional events. **[Proposed]**
 
 ### Information delay (story mode only)
 
@@ -896,7 +920,7 @@ Consequences: intel loses value over time, a raid can succeed because no warning
 
 - Worlds that govern themselves are common. Each has its own ruler and its own opinion of the player.
 - Pirates rule at least two of the twelve independent systems.
-- Other pirates are thieves, not heroes. They are rival bands, military defectors and bands tied to independent worlds, and the player fights them for control.
+- Other pirates are thieves. They are rival bands, military defectors and bands tied to independent worlds, and the player fights them for control.
 - Neither independents nor pirates count among the seven factions.
 
 **[Proposed]**
@@ -982,9 +1006,9 @@ Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
 *Built.*
 
 - **Headquarters** of each faction plan once a month, by what they have heard. They defend their systems, retake lost ones and pursue a few war aims. Their orders travel by courier.
-- **Captains** decide by what they see: attack what they can beat, repair, or take an undefended system that their faction wants.
+- **Captains** decide by what they see: attack what they can beat, take an undefended system that their faction wants, or repair. Damaged prizes do not stop them from taking a system.
 - The Greens want three Purple systems, and the Purples two Green ones. The Yellows only defend what is theirs. All three attack pirate bands they meet.
-- Damage to ships can be seen, and that news travels too. This is how an enemy learns that a costly victory has left the player weak.
+- Damage to ships can be seen, and that news travels too. An enemy can therefore learn that a costly victory has left the player weak.
 - A faction at war with the player also takes systems of the player that it has no claim to, if they look weak enough. Ships that can still sail escape, but ships in dock are lost with the system.
 - A faction needs nine months before it tries to retake a system, or strikes at the player after an act begins.
 - Factions build ships up to a limit set by their income or by the player's known strength. Materiel they cannot store leaves the arm.
@@ -994,7 +1018,7 @@ Long-term objectives are **[Decided]**. Methods are **[Proposed]**.
 - Larger fleets cost more to maintain.
 - Enemies respond to the player's strength once news of it reaches them.
 - Enemies strike back after a costly victory, while the player's ships are still in repair. Without this, waiting would undo any loss.
-- A minimum income of 18 Materiel a month makes recovery from defeat possible. It is a little more than three ships cost, so that a player with one system does not stand still.
+- A minimum income of 20 Materiel a month makes recovery from defeat possible. It is a little more than three ships cost, so that a player with one system does not stand still.
 - A ship can be broken up for a fifth of its value, so that upkeep never becomes a trap.
 
 ### Making losses worth accepting [Proposed]

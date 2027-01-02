@@ -342,6 +342,8 @@ struct Difficulty {
 
 struct Rules {
   double tick_seconds = 0.0;
+  // Seconds of battle per real second at 1x. Only the client uses it.
+  double pace = 1.0;
   FlightRules flight;
   GunneryRules gunnery;
   ConditionRules condition;

@@ -117,12 +117,16 @@ struct SetQuarter {
   bool give = true;
 };
 
+// Ends a battle that is decided and does not need a withdrawal. The player's ships stay where they
+// are, and keep what they have won.
+struct EndBattle {};
+
 // Every action by the player, the AI or a script is one of these. Add new kinds to the variant;
 // the compiler then points out each place that must handle them.
 using Command =
     std::variant<SetCourse, HoldRange, HoldOrbit, ClearOrder, CrashIntoPlanet, SetFacing, SetTarget,
                  SetShieldShare, SetStance, SendBoardingParty, LaunchFighters, RecallFighters,
-                 SetRepairs, ArmCrew, Surrender, QuellMutiny, SetQuarter>;
+                 SetRepairs, ArmCrew, Surrender, QuellMutiny, SetQuarter, EndBattle>;
 
 enum class CommandResult {
   kAccepted,
@@ -143,6 +147,9 @@ enum class CommandResult {
   kTargetDefended,
   kNoFighters,
   kFightersRearming,
+  kNotDecided,
+  kMustWithdraw,
+  kPartyAboard,
 };
 
 const char* describe(CommandResult result);

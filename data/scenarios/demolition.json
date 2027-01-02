@@ -1,8 +1,9 @@
 {
   "title": "Notice of Demolition",
   "goal": "Destroy a supply station.",
-  "menu_order": 2,
-  "briefing": "An enemy depot has outlived its welcome. Destroy or seize it. Disabling it is not enough. It counts even if nobody comes home, though going home is encouraged. Enemy reinforcements arrive after 15 minutes.",
+  "group": "Missions",
+  "menu_order": 22,
+  "briefing": "Destroy or seize the enemy depot. Disabling it does not count. The mission succeeds even if you lose every ship, but try to bring some back. Enemy reinforcements arrive in 15 minutes.",
   "duration_seconds": 1800,
   "start_scatter": 4,
   "bodies": [
@@ -10,7 +11,7 @@
     { "position": [150, 135], "mu": 0.5, "radius": 5, "jump_radius": 95 },
     { "position": [40, -215], "mu": 0.3, "radius": 4, "jump_radius": 75 }
   ],
-  "objective": { "type": "destroy", "target": "Interim Depot Four" },
+  "objective": { "type": "destroy", "target": "Interim Depot Four", "withdraw": true },
   "ships": [
     { "name": "Kind Regards", "side": "player", "class": "heavy_cruiser",
       "position": [-190, -10], "velocity": [0.3, 0], "heading_degrees": 0 },

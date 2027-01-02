@@ -23,6 +23,9 @@ struct Objective {
   double share = 0.0;          // For kWound.
   double hold_seconds = 0.0;   // For kTake.
   double hold_radius = 0.0;    // For kTake.
+  // Whether the fleet has to get away afterward. Otherwise the player may end the battle as soon as
+  // the objective is decided.
+  bool must_withdraw = false;
 };
 
 enum class ObjectiveStatus { kPending, kMet, kFailed };

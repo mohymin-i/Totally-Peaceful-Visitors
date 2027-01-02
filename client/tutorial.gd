@@ -5,7 +5,7 @@ extends RefCounted
 
 ## What can complete a lesson. Scenario files refer to these names.
 const CHECKS: Array[String] = ["view", "paused", "running", "selected", "course", "facing", "fleet",
-		"fast", "worn", "resting", "fighters", "taken", "alongside", "party", "met", "left"]
+		"fast", "attacking", "worn", "resting", "fighters", "taken", "alongside", "party", "met", "left"]
 const WORN_POWER := 0.85
 
 var battle: BattleView
@@ -51,7 +51,15 @@ func update() -> void:
 
 
 func title() -> String:
-	return "Lesson %d of %d: %s" % [index + 1, lessons.size(), lessons[index].title]
+	var part: String = lessons[index].part
+	var steps := lessons.filter(func(lesson: Dictionary) -> bool: return lesson.part == part)
+	return "%s, step %d of %d: %s" % [part, steps.find(lessons[index]) + 1, steps.size(),
+			lessons[index].title]
+
+
+## Whether the current lesson is about a ship, so that the map can mark it.
+func points_at(ship: String) -> bool:
+	return not is_over() and ship in lessons[index].get("show", [])
 
 
 ## The text of the lesson, with the player's own keys.
@@ -59,6 +67,7 @@ func text() -> String:
 	var values: Dictionary = {rest_delay = roundi(battle.setup.rest_delay_seconds)}
 	for action: String in Settings.ACTIONS:
 		values[action] = battle.settings.input_name(action)
+		values["press_" + action] = battle.settings.press_name(action)
 	return lessons[index].text.format(values)
 
 
@@ -92,6 +101,9 @@ func _is_done(lesson: Dictionary) -> bool:
 			return battle.selected.size() == own.size()
 		"fast":
 			return battle.speed >= 2.0
+		"attacking":
+			return own.any(func(ship: Dictionary) -> bool: return ship.target == target) \
+					or battle.state.target_taken
 		"worn":
 			return own.any(func(ship: Dictionary) -> bool:
 				return ship.under_fire and ship.power < WORN_POWER) or battle.state.target_taken

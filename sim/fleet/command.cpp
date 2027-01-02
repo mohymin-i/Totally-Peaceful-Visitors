@@ -11,7 +11,7 @@ const char* describe(CommandResult result) {
     case CommandResult::kShipNotInAction:
       return "Ship is out of action";
     case CommandResult::kCannotManeuver:
-      return "This cannot maneuver";
+      return "It cannot maneuver";
     case CommandResult::kEnginesFailed:
       return "Its engines have failed";
     case CommandResult::kDefendersComplete:
@@ -23,7 +23,7 @@ const char* describe(CommandResult result) {
     case CommandResult::kHasSurrendered:
       return "It has surrendered. Refuse quarter first to fire on it";
     case CommandResult::kInvalidValue:
-      return "Order makes no sense";
+      return "Invalid order";
     case CommandResult::kInvalidTarget:
       return "Not a valid target";
     case CommandResult::kNoBoardingCraft:
@@ -40,6 +40,12 @@ const char* describe(CommandResult result) {
       return "No fighters to send";
     case CommandResult::kFightersRearming:
       return "Fighters are rearming";
+    case CommandResult::kNotDecided:
+      return "The battle is not decided yet";
+    case CommandResult::kMustWithdraw:
+      return "Your ships have to withdraw across the boundary";
+    case CommandResult::kPartyAboard:
+      return "A boarding party is still aboard an enemy ship";
   }
   return "";
 }
