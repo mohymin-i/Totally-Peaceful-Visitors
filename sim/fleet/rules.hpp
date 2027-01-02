@@ -73,6 +73,8 @@ struct FlightRules {
   // Ships under control stay above this many body radii.
   double safe_altitude = 0.0;
   double arrival_distance = 0.0;
+  // How far a ship may stray from a sharp corner of its course. More means faster and wider turns.
+  double corner_room = 0.0;
   // Non-leaving ships stay within this share of the boundary radius.
   double boundary_margin = 0.0;
 };
@@ -223,6 +225,16 @@ struct StanceRules {
   double return_power = 0.0;
 };
 
+// For ships that are told to pull back, whatever their stance.
+struct RetreatRules {
+  // Below this share of its power, a ship under fire should pull back.
+  double warning_power = 0.0;
+  // How far it keeps from its enemies, as a share of their reach.
+  double safe_reach_share = 0.0;
+  // The order ends at this share of power.
+  double rested_power = 0.0;
+};
+
 struct BoardingRules {
   double range = 0.0;
   double leash = 0.0;
@@ -351,6 +363,7 @@ struct Rules {
   SurrenderRules surrender;
   PowerRules power;
   StanceRules stance;
+  RetreatRules retreat;
   BoardingRules boarding;
   FighterRules fighters;
   ScoreRules score;

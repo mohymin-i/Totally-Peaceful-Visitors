@@ -17,6 +17,8 @@ const PREDICTION_INTERVAL := 0.25
 ## Shorter right-drags count as a click.
 const DRAG_PIXELS := 12.0
 const WAYPOINT_PIXELS := 40.0
+## A stroke that begins this close to a ship begins at the ship, in map units.
+const BESIDE_SHIP := 40.0
 const PICK_PIXELS := 30.0
 
 var settings := Settings.new()
@@ -63,12 +65,16 @@ var data_dir := ProjectSettings.globalize_path("res://").path_join("../data").si
 @onready var map: BattleMap = $Map
 @onready var hud: Hud = $Layer/Hud
 var campaign: CampaignView
+var survival: SurvivalView
+var creator: LevelCreator
 
 
-## Runs before the map and the panels start, and they need both of these.
+## Runs before the map and the panels start, and they need all of these.
 func _enter_tree() -> void:
 	settings.load_saved()
 	campaign = $Campaign
+	survival = $Survival
+	creator = $Creator
 	$Map.battle = self
 	$Layer/Hud.battle = self
 
@@ -89,15 +95,15 @@ func close_battle() -> void:
 	tutorial = null
 	set_click_mode("select")
 	difficulties = BattleSim.new().list_difficulties(data_dir)
-	difficulty = _find_difficulty()
+	difficulty = _find_difficulty(settings.difficulty)
 
 
 func start_tutorial() -> void:
 	choose_battle(TUTORIAL)
 
 
-func _find_difficulty() -> Dictionary:
-	for wanted: String in [settings.difficulty, Settings.DEFAULT_DIFFICULTY]:
+func _find_difficulty(id: String) -> Dictionary:
+	for wanted: String in [id, Settings.DEFAULT_DIFFICULTY]:
 		for entry: Dictionary in difficulties:
 			if entry.id == wanted:
 				return entry
@@ -117,11 +123,23 @@ func new_battle(battle_seed: int) -> void:
 	_seed = battle_seed
 	sim = BattleSim.new()
 	difficulties = sim.list_difficulties(data_dir)
-	difficulty = _find_difficulty()
-	if scenario == TUTORIAL and not campaign.fighting and not difficulties.is_empty():
+	# A run of survival in waves keeps the level it began with.
+	difficulty = _find_difficulty(survival.state.get("difficulty", settings.difficulty)
+			if survival.fighting else settings.difficulty)
+	if scenario == TUTORIAL and is_separate() and not difficulties.is_empty():
 		difficulty = difficulties[0]  # Lessons should not depend on the player's usual level.
-	var error := sim.start_campaign_battle(data_dir, campaign.sim, difficulty.get("id", "")) \
-			if campaign.fighting else sim.start(data_dir, scenario, battle_seed, difficulty.get("id", ""))
+	var level: String = difficulty.get("id", "")
+	var error := ""
+	if campaign.fighting:
+		error = sim.start_campaign_battle(data_dir, campaign.sim, level)
+	elif survival.endless:
+		error = sim.start_endless(data_dir, survival.place, battle_seed, level)
+	elif survival.fighting:
+		error = sim.start_survival_battle(data_dir, survival.sim, level)
+	elif creator.playing:
+		error = sim.start_level(data_dir, creator.level.text(), battle_seed, level)
+	else:
+		error = sim.start(data_dir, scenario, battle_seed, level)
 	if error != "":
 		printerr(error)
 		close_battle()
@@ -138,11 +156,17 @@ func new_battle(battle_seed: int) -> void:
 	_refresh()
 	select([_player_ships()[0]])
 	map.reset()
-	var lessons: Array = [] if campaign.fighting else _read_scenario(scenario).get("tutorial", [])
+	var lessons: Array = _read_scenario(scenario).get("tutorial", []) if is_separate() else []
 	tutorial = null if lessons.is_empty() else Tutorial.new(self, lessons)
 	if tutorial != null:
 		tutorial.begin()
 	hud.show_briefing()
+
+
+## Whether this battle comes from the files of the game, and not from a campaign, a run of survival or
+## the level creator.
+func is_separate() -> bool:
+	return not campaign.fighting and not survival.fighting and not creator.playing
 
 
 func replay() -> void:
@@ -208,8 +232,15 @@ func _process(delta: float) -> void:
 			if settings.pause_on_events and (event.kind in PAUSE_EVENTS
 					or (event.kind in OWN_PAUSE_EVENTS and not ships[event.ship].enemy)):
 				paused = true
-		if state.objective_status != objective_before and not state.finished:
+		var news: bool = survival.just_cleared() if survival.fighting \
+				else state.objective_status != objective_before and not state.finished
+		var coming := survival.announcement()
+		if coming != "":
+			hud.log_news(coming)
+			news = true
+		elif news:
 			hud.log_objective()
+		if news:
 			if settings.pause_on_events:
 				paused = true
 			if state.can_end:
@@ -225,11 +256,21 @@ func _process(delta: float) -> void:
 	hud.refresh()
 
 
+## Ends a wave whose visitors are all beaten, although there would be time to go on.
+func end_visit() -> void:
+	if survival.is_cleared():
+		paused = true
+		_finish()
+
+
 func _finish() -> void:
 	_is_over = true
+	if survival.fighting:
+		survival.finish_battle()
+		return
 	if tutorial != null and state.objective_status == "met":
 		settings.change(&"tutorial_done", true)
-	if tutorial == null and not campaign.fighting:
+	if tutorial == null and is_separate():
 		settings.record_score(scenario, difficulty.id, state.score)
 	hud.show_result()
 
@@ -255,13 +296,24 @@ static func reach(ship: Dictionary) -> float:
 	return longest
 
 
-## The short name of a ship, as on the map: its number, with a ◆ for enemies.
+## The short name of a ship, as on the map: its number, with a ◆ for enemies. The player's ships are
+## numbered like their cards and their keys.
 func tag(index: int) -> String:
+	if not ships[index].enemy:
+		return str(own_ships().find(index) + 1)
 	var number := 0
 	for i in index + 1:
 		if ships[i].enemy == ships[index].enemy:
 			number += 1
-	return ("◆%d" if ships[index].enemy else "%d") % number
+	return "◆%d" % number
+
+
+## The player's ships in the order of their numbers. Stations come last, so that the first numbers
+## belong to ships that can be sent somewhere.
+func own_ships() -> Array:
+	var own := range(ships.size()).filter(func(i: int) -> bool: return not ships[i].enemy)
+	return own.filter(func(i: int) -> bool: return ships[i].can_maneuver) \
+			+ own.filter(func(i: int) -> bool: return not ships[i].can_maneuver)
 
 
 ## The tags of every selected ship, such as "1, 3".
@@ -324,11 +376,49 @@ func _has_focus() -> bool:
 	return focus >= 0
 
 
+## Attacks an enemy. Ships go alongside a disabled one instead, because attacking it once more would
+## destroy it, and a prize or a whole mission with it.
 func engage(target: int) -> void:
 	focus = target
+	if ships[target].status == "disabled":
+		if _has_selection():
+			hud.announce("%s is disabled. Coming alongside instead of firing. To destroy it, use "
+					% ships[target].name + "Finish off (%s)" % settings.input_name("finish_off"))
+			close_in()
+		return
+	_fire_on(target)
+
+
+## Destroys a disabled enemy. Nothing else the player can order does.
+func finish_off(target: int) -> void:
+	focus = target
+	_fire_on(target)
+
+
+## Whether destroying a ship would lose the objective.
+func is_needed_whole(target: int) -> bool:
+	return setup.objective.get("type", "") == "take" and setup.objective.target == target \
+			and state.objective_status != "met"
+
+
+func _fire_on(target: int) -> void:
 	order(func(ship: int) -> String:
 		var refusal: String = sim.set_target(ship, target)
 		return refusal if refusal != "" else sim.hold_range(ship, target, engage_range))
+
+
+## Sends every selected ship out of reach of the enemy until it has its power back.
+func pull_back() -> void:
+	order(func(ship: int) -> String: return sim.pull_back(ship))
+
+
+## The same for one ship, whatever is selected.
+func pull_back_ship(ship: int) -> void:
+	var refusal: String = sim.pull_back(ship)
+	if refusal != "":
+		hud.log_line("%s: %s" % [ships[ship].name, refusal])
+	_refresh()
+	update_predictions()
 
 
 func leave() -> void:
@@ -423,7 +513,7 @@ func ship_at(screen: Vector2) -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if setup.is_empty():
-		return  # The star map or a menu is open. See CampaignView.
+		return  # Another map or a menu is open. See CampaignView and LevelCreator.
 	if hud.is_blocking():
 		if _drawing:  # Waypoints stay, so that help can be read halfway through placing them.
 			_cancel_drawing()
@@ -493,6 +583,11 @@ func _on_action(action: String, event: InputEvent) -> void:
 		"board":
 			if _has_focus() and _has_selection():
 				hud.send_party()
+		"finish_off":
+			if _has_focus() and _has_selection():
+				hud.ask_finish_off()
+		"pull_back":
+			pull_back()
 		"orbit":
 			order_orbit()
 		"face":
@@ -586,12 +681,17 @@ func ask_for_click(mode: String) -> void:
 	set_click_mode("select" if click_mode == mode or not _has_selection() else mode)
 
 
-## Attacks the enemy in the target panel, or asks for one.
+## Attacks the enemy in the target panel, or asks for one. Never one that is disabled, because only
+## Finish off destroys those.
 func attack() -> void:
-	if focus >= 0 and _has_selection():
+	if can_attack_focus() and _has_selection():
 		engage(focus)
 	else:
 		ask_for_click("attack")
+
+
+func can_attack_focus() -> bool:
+	return focus >= 0 and ships[focus].status != "disabled"
 
 
 ## Takes whatever step towards boarding is possible now: sends a party, or moves closer.
@@ -627,7 +727,7 @@ func click_hint(screen: Vector2) -> Array[String]:
 		lines.append("%s: turn %s this way" % [select_click, who])
 	elif hit >= 0:
 		lines.append("%s: %s with %s" % [order_click,
-				"attack" if ships[hit].status == "active" else "finish it off", who])
+				"come alongside" if ships[hit].status == "disabled" else "attack", who])
 	elif click_mode == "attack":
 		lines.append("Choose a ship marked ◆")
 	elif not sim.is_inside(map.to_world(screen)):
@@ -682,18 +782,37 @@ func _finish_path(screen: Vector2) -> void:
 	var end := map.to_world(screen)
 	var path := PackedVector2Array([end])
 	var heading: Variant = null
-	if _draw_start.distance_to(screen) > DRAG_PIXELS:
+	var is_stroke := _draw_start.distance_to(screen) > DRAG_PIXELS
+	if is_stroke:
 		path = drawn_path.duplicate()
-		if path[-1].distance_to(end) > 0.5:
+		# Takes the place of a point just before it. A hand that slips while letting go would otherwise
+		# turn the ship around.
+		if path.size() > 1 and map.to_screen(path[-1]).distance_to(screen) < WAYPOINT_PIXELS / 2.0:
+			path[-1] = end
+		else:
 			path.append(end)
 		# The end of the stroke sets the final facing.
-		if path.size() > 1:
-			heading = (path[-1] - path[-2]).angle()
-	_give_course(path, heading)
+		heading = (path[-1] - path[-2]).angle()
+	_give_course(path, heading, is_stroke)
 	set_click_mode("select")
 
 
-func _give_course(path: PackedVector2Array, heading: Variant) -> void:
+## The part of a stroke that is still ahead of a ship. A stroke that begins beside a ship means "from
+## here on", so nobody should fly back to its first point.
+static func ahead_of(ship: Vector2, stroke: PackedVector2Array) -> PackedVector2Array:
+	if ship.distance_to(stroke[0]) > BESIDE_SHIP:
+		return stroke
+	var first := 0
+	while first + 1 < stroke.size() \
+			and ship.distance_to(stroke[first + 1]) <= ship.distance_to(stroke[first]):
+		first += 1
+	if first + 1 < stroke.size() \
+			and ship.distance_to(stroke[first]) <= stroke[first].distance_to(stroke[first + 1]):
+		first += 1
+	return stroke.slice(first)
+
+
+func _give_course(path: PackedVector2Array, heading: Variant, is_stroke := false) -> void:
 	_cancel_drawing()
 	# Keep ships in formation instead of stacking them on one point.
 	var center := Vector2.ZERO
@@ -706,6 +825,8 @@ func _give_course(path: PackedVector2Array, heading: Variant) -> void:
 			# Spacing must not push a ship over the boundary when the drawn path stays inside.
 			var spread := not sim.is_inside(point) or sim.is_inside(point + offset)
 			own_path.append(point + offset if spread else point)
+		if is_stroke:
+			own_path = ahead_of(ships[ship].position, own_path)
 		return sim.set_course(ship, own_path, heading))
 
 

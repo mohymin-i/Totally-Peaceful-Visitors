@@ -30,6 +30,9 @@ class Commander {
   Commander(Side side, Plan plan, std::optional<CommanderRules> rules = std::nullopt)
       : side_(side), plan_(plan), rules_(rules) {}
 
+  // Gives one ship a plan of its own.
+  void assign(ShipId id, Plan plan);
+
   // Call once per tick. Gives new orders every few seconds.
   void update(Battle& battle);
 
@@ -38,7 +41,8 @@ class Commander {
   void command_fighters(Battle& battle, ShipId id) const;
   // Resting pays off while another ship with working shields holds the line.
   bool can_rest(const Battle& battle, ShipId id) const;
-  bool mission_over(const Battle& battle) const;
+  bool mission_over(const Battle& battle, Plan plan) const;
+  Plan plan_for(ShipId id) const;
   void leave(Battle& battle, ShipId id) const;
   void withdraw(Battle& battle, ShipId id) const;
   const CommanderRules& rules_for(const Battle& battle) const {
@@ -48,6 +52,8 @@ class Commander {
   Side side_;
   Plan plan_;
   std::optional<CommanderRules> rules_;
+  // Per ship, where it differs from the plan for the side.
+  std::vector<std::optional<Plan>> own_plans_;
   // Per ship: whether it is pulling back to regain power.
   std::vector<bool> withdrawing_;
 };

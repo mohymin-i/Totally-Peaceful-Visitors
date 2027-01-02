@@ -7,6 +7,7 @@
     "gravity_compensation": 0.5,
     "safe_altitude": 1.3,
     "arrival_distance": 3,
+    "corner_room": 6,
     "boundary_margin": 0.95
   },
   "gunnery": {
@@ -102,6 +103,11 @@
     "aggressive_range_share": 0.4,
     "withdraw_power": 0.3,
     "return_power": 0.8
+  },
+  "retreat": {
+    "warning_power": 0.2,
+    "safe_reach_share": 1.05,
+    "rested_power": 0.8
   },
   "boarding": {
     "range": 10,

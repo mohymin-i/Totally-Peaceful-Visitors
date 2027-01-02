@@ -151,6 +151,11 @@ struct Courier {
   Command command;
   SystemId to;
   int arrives_day = 0;
+  // Where and when it set out, which decides when it passes the systems in between.
+  SystemId sent_from = {};
+  int sent_day = 0;
+  // Whether an enemy has caught it. The sender only notices once no answer comes.
+  bool caught = false;
 };
 
 enum class EventKind {
@@ -188,6 +193,10 @@ enum class EventKind {
   kPeaceSigned,
   // The player has been too weak to go on for a long time. See HopelessRules.
   kHopeless,
+  // An order never arrived. This happens where and when it should have.
+  kOrderLost,
+  // Only for whoever caught it. The detail is where a fleet was to go, if that was the order.
+  kCourierCaught,
 };
 
 struct Event {

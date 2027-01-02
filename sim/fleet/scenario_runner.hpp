@@ -27,6 +27,10 @@ class ScenarioRunner {
   // if a scripted command is rejected, because that means the script itself is wrong.
   void step();
 
+  // Announces an enemy ship that the scenario did not know about, and what it is to do. Needs a
+  // scenario with an objective, because others have no enemy commander.
+  void send_enemy(const ShipSetup& setup, Plan plan);
+
   Battle& battle() { return battle_; }
   const Battle& battle() const { return battle_; }
 

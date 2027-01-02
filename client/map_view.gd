@@ -5,6 +5,10 @@ extends Node2D
 
 const POINTER_SPEED := 420.0
 const PAN_SPEED := 600.0
+const METAL := Color("2b3033")
+## Pixels for each unit of ship length when the map shows more than that. One scale for every ship, so
+## that a cruiser always looks four times as long as a frigate.
+const MIN_SHIP_SCALE := 10.0
 
 var battle: BattleView
 var _pointer := Vector2.ZERO
@@ -198,3 +202,97 @@ static func beside(area: Rect2, panels: Array[Rect2]) -> Rect2:
 			continue
 		area.position.x = panel.end.x if middle >= panel.end.x else panel.position.x - area.size.x
 	return area
+
+
+# --- Space and ships ---
+
+## The boundary and every body, each as {position, radius, safe_radius}.
+func _draw_space(outline: PackedVector2Array, bodies: Array) -> void:
+	for i in range(0, outline.size(), 2):
+		draw_line(to_screen(outline[i]), to_screen(outline[(i + 1) % outline.size()]),
+				Color(_color(&"warning"), 0.55), 1.2, true)
+
+	for body: Dictionary in bodies:
+		var middle := to_screen(body.position)
+		var radius: float = float(body.radius) * _zoom
+		draw_circle(middle, radius, Color("3a4148"), true, -1.0, true)
+		draw_circle(middle + Vector2(-0.12, -0.12) * radius, radius * 0.85, Color("4a525a"),
+				true, -1.0, true)
+		draw_circle(middle, radius, _color(&"edge"), false, 1.5, true)
+		_dashed_circle(middle, float(body.safe_radius) * _zoom, Color(_color(&"dim"), 0.6), 36)
+
+
+## Length of a ship on screen, in pixels.
+func _ship_pixels(length: float) -> float:
+	return length * maxf(_zoom, MIN_SHIP_SCALE)
+
+
+## Places a design, which is one unit long, on the screen.
+func _hull_placement(middle: Vector2, heading: float, length: float) -> Transform2D:
+	var size := _ship_pixels(length)
+	return Transform2D(-heading, middle).scaled_local(Vector2(size, size))
+
+
+## How far a screen position is from a hull, in pixels.
+func _hull_distance(screen: Vector2, placement: Transform2D, can_maneuver: bool) -> float:
+	var nearest := Geometry2D.get_closest_point_to_segment(screen, placement * Vector2(0.45, 0),
+			placement * Vector2(-0.45, 0)) if can_maneuver else placement.origin
+	# The center breaks ties between ships that overlap.
+	return screen.distance_to(nearest) + 0.1 * screen.distance_to(placement.origin)
+
+
+## `ship` needs a name and a class, which decide how it looks. See ShipArt.
+func _draw_hull(ship: Dictionary, placement: Transform2D, color: Color, is_burning := false) -> void:
+	var size := placement.get_scale().x
+	var design := ShipArt.design_of(ship)
+	for side: float in design.engines:
+		draw_colored_polygon(placement * PackedVector2Array([Vector2(-0.47, side - 0.012),
+				Vector2(-0.54, side - 0.016), Vector2(-0.54, side + 0.016), Vector2(-0.47, side + 0.012)]),
+				_color(&"warning") if is_burning else METAL.lightened(0.15))
+	var hull := placement * ShipArt.outline(design)
+	var edge := hull.duplicate()
+	edge.append(edge[0])
+	# A bright rim lifts the hull off the dark background.
+	draw_polyline(edge, color.lightened(0.45), clampf(size * 0.05, 1.5, 3.0), true)
+	draw_colored_polygon(hull, color)
+	# From far away these lines would cover the whole hull, and with it the color of its side.
+	if size < 60.0:
+		return
+	draw_polyline(edge, METAL.darkened(0.4), clampf(size * 0.012, 0.4, 1.5), true)
+	var stripe := ShipArt.stripe_of(ship)
+	var width := minf(ShipArt.half_width_at(design, stripe), ShipArt.half_width_at(design, stripe - 0.03))
+	_draw_block(placement, Rect2(stripe - 0.03, -width, 0.03, 2.0 * width), color.lightened(0.3))
+	for deck: Rect2 in design.decks:
+		_draw_block(placement, deck, color.lightened(0.14))
+		if deck.position.y > 0.0:
+			_draw_block(placement, Rect2(deck.position.x, -deck.end.y, deck.size.x, deck.size.y),
+					color.lightened(0.14))
+	for turret: Vector2 in design.turrets:
+		draw_line(placement * turret, placement * (turret + Vector2(0.055, 0)), METAL, size * 0.012, true)
+		_draw_block(placement, Rect2(turret - Vector2(0.016, 0.016), Vector2(0.032, 0.032)),
+				color.darkened(0.35))
+
+
+func _draw_block(placement: Transform2D, area: Rect2, color: Color) -> void:
+	draw_colored_polygon(placement * PackedVector2Array([area.position,
+			Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)]), color)
+
+
+## Marks what is chosen. Sides differ by shape as well as color: brackets for the player, a diamond
+## for enemies.
+func _draw_marker(middle: Vector2, reach: float, is_enemy: bool) -> void:
+	if is_enemy:
+		draw_polyline(PackedVector2Array([middle + Vector2(0, -reach), middle + Vector2(reach, 0),
+				middle + Vector2(0, reach), middle + Vector2(-reach, 0), middle + Vector2(0, -reach)]),
+				_color(&"warning"), 1.5, true)
+		return
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var at := middle + corner * reach * 0.8
+		draw_polyline(PackedVector2Array([at - Vector2(corner.x * 7, 0), at,
+				at - Vector2(0, corner.y * 7)]), _color(&"text"), 1.5, true)
+
+
+func _dashed_circle(middle: Vector2, radius: float, color: Color, dashes: int) -> void:
+	for i in dashes:
+		var start := TAU * i / dashes
+		draw_arc(middle, radius, start, start + TAU / dashes * 0.55, 6, color, 1.2, true)

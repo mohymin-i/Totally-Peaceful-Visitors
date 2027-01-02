@@ -73,6 +73,7 @@ Rules read_rules(const Json& json) {
   rules.flight.gravity_compensation = share(flight, "gravity_compensation");
   rules.flight.safe_altitude = positive(flight, "safe_altitude");
   rules.flight.arrival_distance = positive(flight, "arrival_distance");
+  rules.flight.corner_room = positive(flight, "corner_room");
   rules.flight.boundary_margin = share(flight, "boundary_margin");
   require(rules.flight.safe_altitude > 1.0, "safe_altitude must be above 1");
 
@@ -167,6 +168,11 @@ Rules read_rules(const Json& json) {
   rules.stance.aggressive_range_share = share(stance, "aggressive_range_share");
   rules.stance.withdraw_power = share(stance, "withdraw_power");
   rules.stance.return_power = share(stance, "return_power");
+
+  const Json& retreat = json.at("retreat");
+  rules.retreat.warning_power = share(retreat, "warning_power");
+  rules.retreat.safe_reach_share = positive(retreat, "safe_reach_share");
+  rules.retreat.rested_power = share(retreat, "rested_power");
 
   const Json& boarding = json.at("boarding");
   rules.boarding.range = positive(boarding, "range");
@@ -375,13 +381,6 @@ void check_start(const ShipSetup& setup, const Scenario& scenario) {
   }
 }
 
-void add_ship(Scenario& scenario, const ShipSetup& setup) {
-  require(std::ranges::find(scenario.ships, setup.name, &ShipSetup::name) == scenario.ships.end(),
-          "duplicate ship name: " + setup.name);
-  check_start(setup, scenario);
-  scenario.ships.push_back(setup);
-}
-
 Scenario read_scenario(const Json& json, const Rules& rules,
                        const std::vector<ShipClass>& classes) {
   const auto to_ticks = [&](double seconds) { return std::llround(seconds / rules.tick_seconds); };
@@ -479,6 +478,13 @@ std::vector<Difficulty> read_difficulties(const Json& json, const Json& base) {
 
 }  // namespace
 
+void add_ship(Scenario& scenario, const ShipSetup& setup) {
+  require(std::ranges::find(scenario.ships, setup.name, &ShipSetup::name) == scenario.ships.end(),
+          "duplicate ship name: " + setup.name);
+  check_start(setup, scenario);
+  scenario.ships.push_back(setup);
+}
+
 std::vector<Difficulty> load_difficulties(const std::filesystem::path& data_dir) {
   const Json base = read_file(data_dir / "rules.json",
                               [](const Json& json) { return Json(json.at("commander")); });
@@ -502,6 +508,30 @@ Scenario load_scenario(const std::filesystem::path& data_dir, const std::string&
   const auto classes = load_ship_classes(data_dir);
   return read_file(data_dir / "scenarios" / (name + ".json"),
                    [&](const Json& json) { return read_scenario(json, rules, classes); });
+}
+
+Scenario read_level(const std::filesystem::path& data_dir, const std::string& text) {
+  const Json json = Json::parse(text, nullptr, false);
+  require(json.is_object(), "this is not a level");
+  const Scenario level = [&] {
+    try {
+      return read_scenario(json, load_rules(data_dir), load_ship_classes(data_dir));
+    } catch (const Json::exception& error) {
+      throw std::runtime_error(std::string("something in the level is missing or damaged: ") +
+                               error.what());
+    }
+  }();
+  require(level.objective.has_value(), "the level has no objective");
+  require(std::ranges::any_of(level.ships,
+                              [](const ShipSetup& ship) {
+                                return ship.side == Side::kPlayer &&
+                                       ship.arrives_at_seconds <= 0.0 &&
+                                       ship.ship_class.max_acceleration > 0.0;
+                              }),
+          "you need a ship that can move and is there from the start");
+  require(std::ranges::find(level.ships, Side::kEnemy, &ShipSetup::side) != level.ships.end(),
+          "there is no enemy");
+  return level;
 }
 
 BattleTemplate load_battle_template(const std::filesystem::path& file,

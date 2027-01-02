@@ -48,6 +48,11 @@ struct CrashIntoPlanet {
   ShipId ship;
 };
 
+// Fly out of reach of every enemy and rest there. The order ends once the ship has its power back.
+struct PullBack {
+  ShipId ship;
+};
+
 // Without a heading, the crew turns the ship to bring its guns to bear.
 struct SetFacing {
   ShipId ship;
@@ -126,7 +131,8 @@ struct EndBattle {};
 using Command =
     std::variant<SetCourse, HoldRange, HoldOrbit, ClearOrder, CrashIntoPlanet, SetFacing, SetTarget,
                  SetShieldShare, SetStance, SendBoardingParty, LaunchFighters, RecallFighters,
-                 SetRepairs, ArmCrew, Surrender, QuellMutiny, SetQuarter, EndBattle>;
+                 SetRepairs, ArmCrew, Surrender, QuellMutiny, SetQuarter, EndBattle,
+                 PullBack>;
 
 enum class CommandResult {
   kAccepted,

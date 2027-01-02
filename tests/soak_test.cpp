@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "sim/fleet/scenario_runner.hpp"
+#include "sim/survival/endless.hpp"
 
 namespace {
 
@@ -50,6 +51,11 @@ class Inspector {
   }
 
   std::string find_problem(const sim::Battle& battle) {
+    // Ships that were announced since the last tick. They bring their own fighters.
+    for (std::size_t i = statuses_.size(); i < battle.ships().size(); ++i) {
+      statuses_.push_back(ShipStatus::kNotArrived);
+      total_fighters_ += battle.ships()[i].fighters;
+    }
     double fighters = 0.0;
     for (std::size_t i = 0; i < battle.ships().size(); ++i) {
       const sim::Ship& ship = battle.ships()[i];
@@ -129,7 +135,7 @@ sim::Command random_command(sim::Random& random) {
   };
   // Rare, or there would soon be nobody left to give orders to.
   if (random.uniform(0.0, 1.0) < 0.0007) return sim::Surrender{ship};
-  switch (pick(16.0)) {
+  switch (pick(17.0)) {
     case 0:
       return sim::SetCourse{ship, {point(), point()}, random.uniform(-4.0, 4.0)};
     case 1:
@@ -158,6 +164,8 @@ sim::Command random_command(sim::Random& random) {
       return sim::QuellMutiny{ship};
     case 13:
       return sim::SetQuarter{ship, pick(2.0) == 0};
+    case 14:
+      return sim::PullBack{ship};
     default:
       return sim::HoldRange{ship, target, random.uniform(-5.0, 120.0)};
   }
@@ -180,6 +188,27 @@ TEST_CASE("automated battles never reach an impossible state") {
   }
 }
 
+TEST_CASE("endless visits never reach an impossible state") {
+  namespace survival = sim::survival;
+  const survival::Content content = survival::load_content(TPV_DATA_DIR);
+  for (std::uint64_t seed = 1; seed <= 9; ++seed) {
+    survival::Endless endless(content, content.places[seed % content.places.size()],
+                              sim::Random(seed));
+    sim::ScenarioRunner runner(endless.scenario(), sim::Random(seed));
+    Inspector inspector(runner.battle());
+    std::string problem;
+    while (!survival::has_fallen(runner.battle()) && runner.battle().seconds() < 3600.0 &&
+           problem.empty()) {
+      endless.update(runner);
+      runner.step();
+      problem = inspector.find_problem(runner.battle());
+    }
+    CAPTURE(seed, runner.battle().seconds(), endless.groups());
+    CHECK(problem == "");
+    CHECK(survival::has_fallen(runner.battle()));
+  }
+}
+
 TEST_CASE("random orders never reach an impossible state") {
   sim::Scenario scenario = sim::load_scenario(TPV_DATA_DIR, "supply_station");
   // Easy boarding, so that seizing ships is exercised too.
@@ -198,7 +227,13 @@ TEST_CASE("random orders never reach an impossible state") {
   int mutinies = 0;
   int quelled = 0;
   int scuttled = 0;
-  for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+  const auto has_seen_everything = [&] {
+    return seized > 0 && launched > 20 && surrendered > 0 && mutinies > 0 && quelled > 0 &&
+           scuttled > 0;
+  };
+  // Some of these are rare, and rounding differs between processors. So 20 battles are always
+  // checked, and more only until everything has happened at least once.
+  for (std::uint64_t seed = 1; seed <= 20 || (seed <= 80 && !has_seen_everything()); ++seed) {
     const double standing = std::array{0.0, 100.0, -100.0}[seed % 3];
     scenario.standing.opinion = standing;
     scenario.standing.reputation = standing;

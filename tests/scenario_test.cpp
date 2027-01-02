@@ -194,3 +194,58 @@ TEST_CASE("mistakes in difficulties are reported") {
   CHECK_THAT(message("\"withdraw_power\": 0.05", "\"withdraw_power\": 9"),
              ContainsSubstring("difficulties.json"));
 }
+
+namespace {
+
+std::string scenario_text(const std::string& name) {
+  std::ostringstream text;
+  text << std::ifstream(std::filesystem::path(TPV_DATA_DIR) / "scenarios" / (name + ".json"))
+              .rdbuf();
+  return text.str();
+}
+
+std::string with(std::string text, const std::string& from, const std::string& to) {
+  const auto at = text.find(from);
+  REQUIRE(at != std::string::npos);
+  return text.replace(at, from.size(), to);
+}
+
+}  // namespace
+
+TEST_CASE("every challenge is also a valid level") {
+  for (const std::string name : {"lunch_break", "supply_station", "demolition", "house_guests",
+                                 "scheduling_conflict", "stern_letter"}) {
+    INFO(name);
+    const sim::Scenario level = sim::read_level(TPV_DATA_DIR, scenario_text(name));
+    CHECK(run(level, 3) == run(sim::load_scenario(TPV_DATA_DIR, name), 3));
+  }
+}
+
+TEST_CASE("levels that nobody could play are refused with a reason") {
+  using Catch::Matchers::ContainsSubstring;
+  const std::string good = scenario_text("scheduling_conflict");
+  const auto refused = [](const std::string& text, const std::string& reason) {
+    CHECK_THROWS_WITH(sim::read_level(TPV_DATA_DIR, text), ContainsSubstring(reason));
+  };
+  refused("", "not a level");
+  refused("[1, 2]", "not a level");
+  refused(good.substr(0, good.size() / 2), "not a level");
+  refused("{}", "missing or damaged");
+  refused(with(good, "\"radius\": 12", "\"radius\": \"big\""), "missing or damaged");
+  refused(with(good, "\"objective\": { \"type\": \"defeat\" },", ""), "no objective");
+  refused(with(good, "[-190, -10]", "[-1900, -10]"), "Kind Regards may start outside");
+
+  std::string peaceful = good;
+  while (peaceful.find("\"enemy\"") != std::string::npos) {
+    peaceful = with(peaceful, "\"enemy\"", "\"player\"");
+  }
+  refused(peaceful, "no enemy");
+
+  std::string late = good;
+  std::size_t at = 0;
+  while ((at = late.find("\"side\": \"player\"", at)) != std::string::npos) {
+    late.insert(at, "\"arrives_at_seconds\": 60, ");
+    at += 60;
+  }
+  refused(late, "there from the start");
+}

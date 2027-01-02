@@ -35,13 +35,77 @@ The central question of every battle is: **"Which ship do I commit, and what do 
 ### Main menu [Decided]
 
 - **Tutorial:** teaches the player how to play.
-- **Campaign:** the story mode, added in a later milestone. Until then it is shown but cannot be chosen.
+- **Campaign:** the story mode.
+- **Survival:** visitors against one station, either wave after wave or in one wave that never ends. Added at the designer's request on 2026-12-30.
 - **Challenges:** separate battles with no story behind them, playable in any order. The list shows the goal of each and the best result so far. They come in three groups: basic training, which is easy on purpose, skirmishes and missions. **[Proposed]**
+  - The first one can be won by the obvious plan of sending everyone at the target, because that is what newcomers do. **[Decided]** on 2026-12-31. A careful player still does better: the obvious plan usually costs a ship, and good play costs none.
+- **Level creator:** players make battles of their own and play them. Added at the designer's request on 2026-12-30.
 - **Settings:** the same settings as during a battle.
 
 **[Proposed]** The tutorial is an ordinary battle against a weak practice station. Lessons watch what the player does and never act for them. They have no time limit, use the player's own controls, and can be skipped. They come in three parts: moving, fighting and boarding. Each marks the button or ship it is about. Fighters, repairs and other details are left to the help.
 
 **[Decided]** The tutorial opens with a short text that introduces the game.
+
+### Survival [Proposed]
+
+**[Decided]** The designer asked for two things on 2026-12-30:
+
+- A creative survival mode that comes in waves.
+- An endless survival wave. New ships appear one by one, then in larger and larger groups, with more and more powerful ships. The player should be hard pressed to defend against them.
+
+Everything below is a proposal that no person has played yet. That includes offering the two side by side, as "In waves" and "Endless".
+
+**The idea:** the player looks after a station, and visitors keep turning up uninvited. This time they claim to be the peaceful ones. It ends when the station falls, or when no ship is left to defend it.
+
+#### In waves
+
+The result is the number of waves survived, kept for each difficulty. Each wave is a battle of its own, with a lull before the next, so a run can be saved in between.
+
+- **Visiting hours:** a wave lasts 12 minutes at most, less than the 15 to 20 minutes of other battles, because a run has many of them. Whoever is left then goes home. If every visitor is out of action earlier, the player may end the wave, or use the time to board their ships.
+- **Damage stays.** Between waves, crews patch up only the worst of it. Ships that were put out of action are towed home, unless they were destroyed, seized or left without air or crew.
+- **Materiel** comes from each wave survived and from wrecks. It pays for repairs, light frigates and fittings.
+- **Fittings** improve one ship for the rest of the run, such as more power or longer barrels. Three random ones are for sale in each lull, and a ship has room for three.
+- **Seized ships** can join the fleet, up to six ships, or be sold. No one can hire a heavy cruiser, so seizing is the only way to get another.
+- **Two parties stand at the door, and the player lets in one.** The lull shows who they are, how strong, from which sides they come and whether they are after the station or the ships. Every fifth wave the landlord comes alone, about the rent.
+
+**Kinds of visitor** differ in how they fight, not only in strength: salesmen surround the player, bailiffs go for the station, relatives arrive one by one, lost tourists are worn and give up early, and creditors never surrender but pay well. The rest are in `data/survival.json`.
+
+**Difficulty** changes only the enemy commander, as elsewhere, and stays the same for a whole run. Each wave is worth 17% more points than the one before.
+
+**The run saves itself** in every lull. Leaving a wave halfway goes back to the lull before it, and the same choice brings the same battle.
+
+Automatic players survive about 9 waves if they spend well and 6 if they never spend anything. See `tools/run_survival.cpp`.
+
+#### Endless
+
+The result is the time held out, kept for each difficulty. It is one battle without lulls, trade or saving, and leaving early still counts.
+
+- **Groups grow in number, class and equipment.** The first three are a single light frigate each. Every group is worth 15% more points than the one before, and may have one more ship about every third group, up to eight. Points that ships do not use up buy fittings.
+- **Groups come faster and faster:** 75 seconds apart at first, and 40 at the least. If nobody is left, the next one is called at once, so playing well brings stronger visitors sooner.
+- **Each group is announced** 30 seconds ahead, with its side and size, and the map marks where every ship will appear. Being hard pressed should come from the visitors, not from surprise. Its ships arrive one by one.
+- **At most 14 visitors** are present or on their way at once. More would be hard to follow on the map.
+- **Visitors never pull back to rest.** With others always arriving, the enemy commander rested most of its ships, and fights dragged on without a result. Without rest, about twice as many visitors are beaten. The player's ships can still take turns.
+- **Lost tourists and creditors stay away,** because what they think of the player applies to a whole battle and not to one group.
+
+Groups are drawn by rules from the same kinds of visitor as the waves. A fixed list was the alternative: easier to tune, but it would end, and every visit would be the same.
+
+Automatic defenders last about 11 minutes on Normal, and are outnumbered for half of that. They beat about 4 visitors. Difficulty changes little: about 12 minutes on Easy and 10 on Almost impossible.
+
+### Level creator [Proposed]
+
+The designer asked for a level creator on 2026-12-30. That is **[Decided]**, and everything below is a proposal that no person has tried yet.
+
+**A level is a battle in the same file format as a challenge.** A format of its own was the alternative. Sharing one means that every challenge can be copied and changed, that a good level can become a challenge by moving its file to `data/scenarios/`, and that both follow the same rules.
+
+- **What can be made:** up to 7 ships for the player and 12 for the enemy, up to 6 planets and moons, late arrivals, any of the objective types in section 3, and the texts. The limits are in `data/level_creator.json`.
+- **A new level starts from something that works:** an even fight, or a copy of a challenge.
+- **The simulation judges whether a level can be played,** with the same checks as for every battle. The creator shows its answer all the time, such as a ship that starts outside the boundary.
+- **Gravity is taken care of.** Ships are put in orbit unless the player wants something else, and moving a planet corrects the orbits around it.
+- **Trial battles** let automatic commanders fight the level ten times and tell its maker who won how often.
+- **Every change is saved at once,** and undo takes changes back.
+- **Sharing** means sending the file. There is no online exchange.
+- **Levels end on the spot** once they are decided, like most battles, unless their maker asks for a withdrawal.
+- **No records are kept** for own levels, because their maker can change them at any time.
 
 ### Scope [Decided]
 
@@ -208,11 +272,21 @@ Use broad genre concepts only. Do not use names, factions, logos or distinctive 
 - **Range:** closer ships hit more often and harder. Powered guns reach farther than projectile guns.
 - **Stances:** cautious ships keep their distance and pull back when power runs low. Standard ships hold their orders. Aggressive ships close in and keep fighting. Stances apply whenever the player is not giving direct orders.
 
+**Pulling back** **[Decided]** on 2026-12-31
+
+- One order sends a ship out of reach of every enemy, where it rests. It ends once the ship has most of its power back, and the player is told.
+- A warning appears when one of the player's ships is under fire and its shields are down, its power is low or its crew is about to give up. It has a button that gives the order.
+- A ship never pulls back by itself, except by its stance. When to stop fighting is one of the main decisions of a battle, so the game only points out the moment.
+
+**[Proposed]** The warning comes at 20% power, and a rested ship has 80%. Both are in `data/rules.json`. In simulated battles, newcomers who heed the warnings lose about a third as many ships in the first challenge. An earlier warning made them waste time and win less often. It doesn't save a battle that is lost for other reasons: attacking a station and all its guards at once still fails.
+
 ### Ships
 
 Ships are expensive and can be acquired. Sinking them is common, but it is not the main goal. **[Decided]**
 
 A ship is usually disabled before it is destroyed. A disabled ship can be finished off, boarded or left behind. **[Proposed]**
+
+Attacking a disabled ship brings the attackers alongside instead, and the player is told. Destroying it is a separate order, "Finish off", and the game asks first if the battle is about taking that ship. Before, attacking a station once too often destroyed it and lost the battle. **[Decided]** on 2026-12-31.
 
 A disabled ship is out for the rest of the battle. It drifts and cannot be repaired until afterward. **[Decided]**
 
@@ -316,6 +390,7 @@ A disabled ship is out for the rest of the battle. It drifts and cannot be repai
 - A score of 0 is a stalemate.
 - A ship that has lost its air counts as destroyed, even if it gets home. It is not a survivor for an objective that needs one.
 - A ship that surrenders counts as disabled until someone secures it, and then as seized.
+- After the score, the player reads why the objective failed, how each ship was lost, and one thing to do better. It only says what the battle recorded, such as how long a ship fought on without shields. **[Decided]** on 2026-12-31.
 - If an objective that must be taken is held, but every ship is then lost, the result depends on how weakened the enemy is, because nobody is left to hold it.
 
 **[Proposed]** The target must have been held for its full time first, so that dying early never beats getting home. The objective then counts from -50 points against an unhurt enemy fleet to 50 points against one with nothing left working. In between, it follows the hull and value of the enemy ships that still work. Reinforcements count only once they have arrived.
@@ -669,6 +744,9 @@ Unit concepts are **[Decided]**. Roles are **[Proposed]**.
 - Heavier ships accelerate and turn more slowly.
 - Gravity affects ships, missiles, projectiles and debris.
 - A flight computer handles routine corrections. The player gives destinations and maneuvers, not individual thruster inputs.
+- **[Decided]** Gravity bends the way there, but a ship ends up where the player pointed, without needless loops. (2026-12-30)
+- To do that, ships follow the line of a course and slow down in time for its corners. A waypoint counts as passed once the ship is beyond it. Touching every point was the rule before. Heavy ships missed some, and flew loops to go back for them.
+- A drawn stroke that begins beside a ship means "from here on", so no ship flies back to where the stroke began.
 - Compress distances and time. True scale would make crossing a system take far too long.
 - Use a fixed timestep and semi-implicit Euler integration, which keeps orbits much more stable than explicit Euler at similar cost.
 
@@ -864,7 +942,9 @@ Implementation is **[Proposed]**:
 
 - It applies only to the story's campaign layer, between star systems. It never affects sensors, orders or communication during a battle.
 - Standalone battles and multiplayer do not use it.
-- Messages and orders are carried by ships and can be delayed. That they can also be intercepted or lost is *not built yet*.
+- Messages and orders are carried by ships and can be delayed.
+- **Caught couriers:** a fleet catches three in ten enemy couriers that pass the system it is in, and reads the order. The sender only notices when no answer comes. Orders name the known dangers on their way before they are sent.
+- Only orders can be caught. News travels with every ship, so nobody can stop it, and letters between rulers are left alone, because everyone wants their own to arrive.
 - Each faction stores its own last-known state of every system, with the date of that information.
 - The campaign map shows what the player **knows**, including its age.
 - The enemy campaign AI follows the same rule and never reads the true campaign state.
@@ -1118,6 +1198,7 @@ sim/         Simulation library with no engine dependencies
   fleet/
   boarding/
   campaign/
+  survival/
 client/      Rendering, input and interface
 data/        Tuning values and content definitions
 tests/       Unit and scenario tests
@@ -1162,7 +1243,7 @@ Build system, tests, fixed-step loop, command handling, seeded randomness and da
 ### Milestone 1: One fleet battle
 Two or three ships per side, two ship classes, momentum, facing, power, shields, fighter swarms, one planet with distant moons and orbital movement, and basic enemy AI. Include a clear objective and a way to leave. Boarding is a placeholder: send a party, wait, and get a result based on odds. Use placeholder art.
 
-**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Take the station, hold it, then leave with at least one ship. Four more battles cover the other objective types. Enemy reinforcements arrive after 15 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 5.
+**First scenario [Proposed]:** an enemy squadron guards a supply station in orbit. Take the station, hold it, then leave with at least one ship. Enemy reinforcements arrive after 15 minutes. Four more battles cover the other objective types, and an easier version of this one comes first in the list, with a single frigate on guard and a cruiser that returns after 12 minutes. Ships leave by crossing the boundary from section 6, shaped by the planet and its moons. Tolls and anomalous points wait for Milestone 5.
 
 **The battle ends** when every player ship has left, been disabled or been destroyed. The battle score decides the result, so leaving without meeting the objective is not automatically a defeat.
 
@@ -1176,6 +1257,8 @@ Two or three ships per side, two ship classes, momentum, facing, power, shields,
 
 ### Milestone 2: Campaign
 The star map, the first three factions and their opinions, independent worlds, prisoners, reclaimed ships, the economy, persistent losses, travel time, information delay and the enemy plan. Boarding stays a placeholder. Simulate five battles on paper or in a spreadsheet before writing code. **Status:** the paper test is done, in `CAMPAIGN_PAPER.md`.
+
+**Also added [Decided]:** survival and the level creator, both described in section 1.
 
 The whole story in section 7 is playable, with plain text and placeholder art. **So far:** the campaign can be played from the main menu, from the first battle to the peace. Automatic players have balanced it, with the results in `CAMPAIGN_PAPER.md`. No person has played a whole campaign yet, so all balance stays provisional.
 

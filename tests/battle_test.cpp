@@ -68,13 +68,15 @@ TEST_CASE("ships never crash or leave unless ordered to") {
             return sim::Vec2{orders.uniform(-kReach, kReach), orders.uniform(-kReach, kReach)};
           };
           battle.submit(sim::SetStance{ship, static_cast<sim::Stance>(orders.uniform(0.0, 3.0))});
-          const double kind = orders.uniform(0.0, 4.0);
+          const double kind = orders.uniform(0.0, 5.0);
           if (kind < 1.0) {
             battle.submit(sim::SetCourse{ship, {point(), point(), {0.0, 0.0}}, {}});
           } else if (kind < 2.0) {
             battle.submit(sim::HoldRange{ship, other, orders.uniform(1.0, 200.0)});
           } else if (kind < 3.0) {
             battle.submit(sim::HoldOrbit{ship, orders.uniform(1.0, 200.0)});
+          } else if (kind < 4.0) {
+            battle.submit(sim::PullBack{ship});
           } else {
             battle.submit(sim::ClearOrder{ship});
           }

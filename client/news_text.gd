@@ -62,6 +62,11 @@ static func sentence(campaign: CampaignView, event: Dictionary) -> String:
 					else "%s lost a whole fleet at %s" % [who, at]
 		"order_failed":
 			return "An order failed at %s: %s" % [at, detail]
+		"order_lost":
+			return "Your order for %s never arrived. Somebody must have caught the courier" % at
+		"courier_caught":
+			return "You caught a courier from %s at %s, with an order%s" % [other, at,
+					"" if detail == "" else " to send a fleet to %s" % detail]
 		"ship_repaired":
 			return "%s has left the dock at %s" % [detail, at]
 		"ship_built":

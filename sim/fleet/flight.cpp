@@ -67,6 +67,63 @@ Vec2 direction_around(Vec2 position, Vec2 goal, const Body& planet, double clear
   return inward * cosine + left_of(inward) * (side * sine);
 }
 
+// How far ahead along its course a flyer aims. The faster it is, the longer it takes to turn.
+double look_ahead(const Flyer& flyer, const FlightRules& rules) {
+  return std::max(rules.arrival_distance, length(flyer.motion.velocity) * rules.response_seconds);
+}
+
+// The point on the course to aim for: ahead of the flyer, and farther ahead if it has strayed, so
+// that it joins the course again at a gentle angle.
+Vec2 point_ahead(const Flyer& flyer, Vec2 from, std::span<const Vec2> waypoints,
+                 const FlightRules& rules) {
+  const Vec2 position = flyer.motion.position;
+  const Vec2 leg = direction(waypoints.front() - from, {});
+  const double left = std::clamp(dot(waypoints.front() - position, leg), 0.0,
+                                 length(waypoints.front() - from));
+  Vec2 at = waypoints.front() - leg * left;
+  double ahead = look_ahead(flyer, rules) + length(position - at);
+  for (const Vec2 waypoint : waypoints) {
+    const double distance = length(waypoint - at);
+    if (distance >= ahead) return at + direction(waypoint - at) * ahead;
+    ahead -= distance;
+    at = waypoint;
+  }
+  return at;
+}
+
+// The most speed with which a flyer can turn from one leg into the next.
+double corner_speed(const Flyer& flyer, Vec2 from, Vec2 corner, Vec2 after,
+                    const FlightRules& rules) {
+  const double thrust = rules.braking_share * flyer.max_acceleration;
+  const Vec2 before = corner - from;
+  const Vec2 behind = after - corner;
+  const double half_turn = 0.5 * std::acos(std::clamp(
+                                     dot(direction(before), direction(behind)), -1.0, 1.0));
+  // The widest circle that touches both legs, comes close enough to the corner, and leaves room for
+  // the corners on either side. The last part makes a curve of many small corners count as one.
+  const double by_room = rules.corner_room * std::cos(half_turn) / (1.0 - std::cos(half_turn));
+  const double by_length = 0.5 * std::min(length(before), length(behind)) / std::tan(half_turn);
+  // Even a hairpin is taken at a crawl and not at a standstill.
+  const double least = std::sqrt(2.0 * thrust * rules.arrival_distance);
+  return std::max(least, std::sqrt(thrust * std::min(by_room, by_length)));
+}
+
+// The most speed that still lets a flyer slow down in time for everything ahead on its course.
+double course_speed(const Flyer& flyer, Vec2 from, std::span<const Vec2> waypoints, bool stop,
+                    const FlightRules& rules) {
+  const double braking = rules.braking_share * flyer.max_acceleration;
+  double speed = flyer.cruise_speed;
+  double distance = length(waypoints.front() - flyer.motion.position);
+  for (std::size_t i = 0; i + 1 < waypoints.size(); ++i) {
+    const Vec2 before = i == 0 ? from : waypoints[i - 1];
+    const double corner = corner_speed(flyer, before, waypoints[i], waypoints[i + 1], rules);
+    speed = std::min(speed, std::sqrt(corner * corner + 2.0 * braking * distance));
+    distance += length(waypoints[i + 1] - waypoints[i]);
+  }
+  if (!stop) return speed;
+  return std::min({speed, std::sqrt(2.0 * braking * distance), distance / rules.response_seconds});
+}
+
 // How far an override replaces the wanted maneuver as speed nears the most that can be stopped.
 double override_strength(double speed, double max_speed) {
   const double danger = max_speed > 0.0 ? speed / max_speed : 1.0;
@@ -114,6 +171,30 @@ Vec2 fly_to(const Flyer& flyer, Vec2 goal, Vec2 goal_velocity, bool brake,
     gravity = gravity + gravity_acceleration(position - body.position, body.mu);
   }
   return correct_velocity(flyer, wanted_velocity, rules) - gravity * rules.gravity_compensation;
+}
+
+Vec2 fly_course(const Flyer& flyer, Vec2 from, std::span<const Vec2> waypoints, bool stop,
+                std::span<const Body> bodies, const FlightRules& rules) {
+  const Vec2 position = flyer.motion.position;
+  const double speed = course_speed(flyer, from, waypoints, stop, rules);
+  // Something is in the way, so the next waypoint matters and the line to it does not.
+  if (find_obstacle(position, waypoints.front(), bodies, rules) != nullptr) {
+    return fly_to(flyer, waypoints.front(), {}, false, bodies, rules, speed);
+  }
+  const Vec2 aim = point_ahead(flyer, from, waypoints, rules);
+  const bool clear = find_obstacle(position, aim, bodies, rules) == nullptr;
+  return fly_to(flyer, clear ? aim : waypoints.front(), {}, false, bodies, rules, speed);
+}
+
+bool has_passed(const Flyer& flyer, Vec2 from, Vec2 waypoint, Vec2 after,
+                const FlightRules& rules) {
+  const Vec2 beyond = flyer.motion.position - waypoint;
+  if (length(beyond) < rules.arrival_distance) return true;
+  const Vec2 before = direction(waypoint - from, {});
+  if (dot(beyond, before) > 0.0) return true;
+  // Close by, a ship that cuts the corner is done once it is past the line that halves the corner.
+  return length(beyond) < look_ahead(flyer, rules) &&
+         dot(beyond, before + direction(after - waypoint, {})) > 0.0;
 }
 
 Vec2 fly_orbit(const Flyer& flyer, const OrbitOrder& orbit, const Body& body,

@@ -12,7 +12,8 @@ const STANCE_HELP: Array[String] = [
 	"With no orders: close in on the nearest enemy and keep fighting.",
 ]
 const ORDER_NAMES: Dictionary = {none = "Waiting for orders", course = "Moving",
-		range = "Attacking", orbit = "Holding orbit", crash = "Crashing on purpose"}
+		range = "Attacking", orbit = "Holding orbit", crash = "Crashing on purpose",
+		retreat = "Pulling back to rest"}
 ## What can fail aboard besides the hull, as the simulation names it. Only machines can be repaired.
 const MACHINES: Array[String] = ["engines", "guns", "reactor", "air"]
 const PEOPLE: Array[String] = ["crew", "defenders", "morale"]
@@ -25,6 +26,12 @@ const CARD_WIDTH := 300.0
 ## How far one press of a Map button moves the view, in pixels, and how much it zooms.
 const PAN_STEP := 150.0
 const BUTTON_ZOOM := 1.4
+## How long a warning stays after its reason is gone, in battle time. Otherwise it would flicker while
+## a ship is close to the limit.
+const WARNING_SECONDS := 5.0
+## How long its place then stays empty, in real time. A click meant for one ship could otherwise land
+## on the button for the next.
+const EMPTY_MSEC := 1000
 const COMPASS: Array[String] = ["east", "northeast", "north", "northwest", "west", "southwest",
 		"south", "southeast"]
 
@@ -57,6 +64,11 @@ var _pause: Button
 var _speeds: Array[Button] = []
 var _fleet: VBoxContainer
 var _cards: Dictionary = {}
+## Warnings over the map, and what each is about: {ship, until, ended}, or empty if its place is free.
+## "ended" is when it went away, or -1 while it shows.
+var _warning_scroll: ScrollContainer
+var _warnings: VBoxContainer
+var _warned: Array[Dictionary] = []
 var _orders: PanelContainer
 var _orders_title: Label
 ## Buttons for orders that only ships with engines can follow.
@@ -82,6 +94,8 @@ var _target_info: Label
 var _range: HSlider
 var _range_label: Label
 var _board: Button
+var _engage: Button
+var _finish: Button
 ## Recent messages, with the newest in their own label so that only those are spoken.
 var _log_box: VBoxContainer
 var _log: Label
@@ -92,6 +106,7 @@ var _latest_frame := -1
 var _move: Button
 var _attack: Button
 var _board_order: Button
+var _pull_back: Button
 var _leave: Button
 var _all_ships: Button
 ## Buttons that wait for a click on the map, by click mode.
@@ -115,6 +130,7 @@ var window_content: VBoxContainer
 var _grids: Array[GridContainer] = []
 var _overlay_buttons: HFlowContainer
 var _crash_dialog: ConfirmationDialog
+var _finish_dialog: ConfirmationDialog
 var _surrender_dialog: ConfirmationDialog
 
 
@@ -134,8 +150,11 @@ func _ready() -> void:
 	_crash_dialog = _dialog("Crash on purpose?", "Crash", func() -> void:
 		battle.order(func(ship: int) -> String: return battle.sim.crash_into_planet(ship)))
 	_surrender_dialog = _dialog("Surrender?", "Surrender", battle.surrender)
+	_finish_dialog = _dialog("Destroy the objective?", "Destroy it", func() -> void:
+		battle.finish_off(battle.focus))
 	battle.settings.changed.connect(apply_settings)
 	battle.campaign.panels.build(self)
+	battle.creator.panels.build(self)
 	apply_settings()
 
 
@@ -153,6 +172,7 @@ func apply_settings() -> void:
 	if not battle.ships.is_empty():
 		_rebuild_fleet()
 	battle.campaign.panels.apply_settings()
+	battle.creator.panels.apply_settings()
 
 
 func scaled(size: float) -> int:
@@ -179,6 +199,7 @@ func _lay_out() -> void:
 	var room := view.y - _top.size.y - lesson - maxf(_orders_scroll.custom_minimum_size.y,
 			_log_box.get_combined_minimum_size().y) - 48.0
 	fit(_left_scroll, side, room)
+	fit(_warning_scroll, minf(460.0 * text, view.x - 2.0 * side - 48.0), room)
 	# The right column runs the full height if the orders leave room beside them, so that everything
 	# about a target shows at once. With large text it has to stay above them.
 	var beside := _log_box.custom_minimum_size.x + orders + side + 56.0 <= view.x
@@ -231,6 +252,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if battle.campaign.active:
 				battle.campaign.panels.focus_first()
+			elif battle.creator.active:
+				battle.creator.panels.focus_first()
 			else:
 				_pause.grab_focus()
 
@@ -256,10 +279,11 @@ func hide_panels() -> void:
 
 
 func toggle_panels() -> void:
-	_middle.visible = not _middle.visible
-	_bottom.visible = _middle.visible
-	_right_scroll.visible = _middle.visible
-	_hide.text = "Hide panels" if _middle.visible else "Show panels"
+	# Warnings stay, because a ship may not have time to wait for the panels.
+	_left_scroll.visible = not _left_scroll.visible
+	_bottom.visible = _left_scroll.visible
+	_right_scroll.visible = _left_scroll.visible
+	_hide.text = "Hide panels" if _left_scroll.visible else "Show panels"
 
 
 ## Shows a line and lets screen readers speak it.
@@ -295,7 +319,7 @@ func is_blocking() -> bool:
 
 ## Whether a question waits for an answer.
 func _is_asking() -> bool:
-	return _crash_dialog.visible or _surrender_dialog.visible
+	return _crash_dialog.visible or _surrender_dialog.visible or _finish_dialog.visible
 
 
 # --- Messages ---
@@ -303,6 +327,8 @@ func _is_asking() -> bool:
 ## The first screen.
 func show_menu() -> void:
 	battle.campaign.close()
+	battle.survival.close()
+	battle.creator.close()
 	battle.close_battle()
 	hide_panels()
 	if battle.difficulties.is_empty():
@@ -314,7 +340,9 @@ func show_menu() -> void:
 			["Tutorial", "Learn the controls and the basics of combat." if battle.settings.tutorial_done
 					else "New admirals start here. Takes about 10 minutes.", battle.start_tutorial],
 			["Campaign", "Lead a rebellion in a far corner of the galaxy.", battle.campaign.panels.show_menu],
+			["Survival", "Defend one station against endless visitors.", battle.survival.show_menu],
 			["Challenges", "Single battles, playable in any order.", show_battles],
+			["Level creator", "Make your own battles and play them.", battle.creator.show_menu],
 			["Settings", "Display, accessibility and controls.",
 				show_settings.bind(show_menu)]]:
 		_add_card(window_content, entry[0], [[entry[1], 14, &"dim"]], entry[2])
@@ -332,12 +360,17 @@ func show_menu() -> void:
 
 ## Asks first, because a battle cannot be continued later.
 func show_abandon() -> void:
-	if battle.campaign.active:
-		show_menu()  # It is saved on the way out.
+	if battle.campaign.active or battle.creator.active:
+		show_menu()  # Both are saved.
 		return
-	show_window("Quit to main menu?", "Your progress in this battle will be lost. The campaign resumes "
-			+ "just before it." if battle.campaign.fighting else "Your progress in this battle will be lost.",
-			[["Main menu", show_menu], ["Back", show_settings]])
+	var text := "Your progress in this battle will be lost."
+	if battle.campaign.fighting:
+		text += " The campaign resumes just before it."
+	elif battle.survival.endless:
+		text = "You cannot continue this battle later. The time you have held out counts."
+	elif battle.survival.fighting:
+		text = "Your progress in this wave will be lost. The run resumes from the lull before it."
+	show_window("Quit to main menu?", text, [["Main menu", show_menu], ["Back", show_settings]])
 
 
 func show_briefing() -> void:
@@ -346,6 +379,7 @@ func show_briefing() -> void:
 	_log_lines.clear()
 	_log.text = ""
 	_latest.text = ""
+	_warned.clear()
 	_rebuild_fleet()
 	var buttons: Array = [["Begin", func() -> void: battle.paused = false],
 			["Settings", show_settings.bind(show_briefing)],
@@ -358,9 +392,14 @@ func show_briefing() -> void:
 		text += "\n\nPress %s to pause. You can give orders while paused. Press %s for help." \
 				% [key.call("pause"), key.call("help")]
 		buttons.insert(1, ["How to play", show_help.bind(show_briefing)])
-		buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
-		if not battle.campaign.fighting:
+		if battle.survival.fighting and not battle.survival.endless:
+			buttons.insert(3, ["Back to the lull", battle.survival.resume])
+		else:
+			buttons.insert(2, ["Difficulty: %s" % battle.difficulty.name, show_difficulties])
+		if battle.is_separate():
 			buttons.insert(4, ["Challenges", show_battles])
+		elif battle.creator.playing:
+			buttons.insert(4, ["Edit the level", battle.creator.edit])
 	show_window(battle.setup.title, text, buttons)
 
 
@@ -394,8 +433,11 @@ func _topics() -> Array:
 			+ "crossfire, and its shields stop far less. Surround your target whenever you can."],
 		["Power, shields and rest", "Shields and railguns share one power supply. Shields hold until it "
 			+ "runs out, then collapse. Pull a worn ship back before that, and let another take the "
-			+ "fire: after %d seconds without being shot at, its power returns quickly."
-				% roundi(battle.setup.rest_delay_seconds)],
+			+ "fire: after %d seconds without being shot at, its power returns quickly.\n\n"
+				% roundi(battle.setup.rest_delay_seconds)
+			+ "A warning appears when a ship is in trouble, with a button that pulls it back. Pull back "
+			+ "below the map, or %s, does the same for the ships you have selected."
+				% key.call("pull_back")],
 		["Damage and repairs", "Whatever gets past the shields can also ruin a ship's engines, guns, "
 			+ "reactor or air. A ship without engines drifts, and may fall into a planet. One without "
 			+ "air has little time before only its vital crew is left, and then it is lost even if it "
@@ -418,7 +460,9 @@ func _topics() -> Array:
 				% key.call("quell_mutiny")],
 		["Boarding", "Boarding works on ships that are disabled, have surrendered or are almost out of "
 			+ "power. Choose the enemy, then Board: your ship comes alongside. Choose Board again to send "
-			+ "the party, and stay close until it reports back. The enemy's panel shows the odds."],
+			+ "the party, and stay close until it reports back. The enemy's panel shows the odds.\n\n"
+			+ "Attacking a disabled ship brings yours alongside instead. Only Finish off, in the enemy's "
+			+ "panel, destroys it."],
 		["Fighters", "%s sends fighters at the enemy you chose, and %s brings them back. Both are also "
 				% [key.call("launch"), key.call("recall")]
 			+ "under More orders. Fighters aboard protect their own ship from swarms and boarders, so "
@@ -574,8 +618,8 @@ func _capture(event: InputEvent) -> void:
 ## The whole situation in words, for anyone who cannot read it off the map.
 func show_report() -> void:
 	battle.paused = true
-	var lines: Array[String] = ["%s. %s. Score %+d." % [_time(battle.state.seconds),
-			_objective_text(), roundi(battle.state.score)]]
+	var lines: Array[String] = ["%s. %s.%s" % [_time(battle.state.seconds), _objective_text(),
+			"" if battle.survival.fighting else " Score %+d." % roundi(battle.state.score)]]
 	if _reinforcement_text() != "":
 		lines.append(_reinforcement_text() + ".")
 	if _standing_text() != "":
@@ -604,6 +648,7 @@ func describe_ship(index: int) -> String:
 			roundi(100.0 * ship.power), _where(ship.position),
 			(", shields down" if ship.shields_down else "")
 			+ (", in crossfire" if ship.in_crossfire else ", under fire" if ship.under_fire else "")
+			+ (", needs to pull back" if ship.needs_rest and not ship.enemy else "")
 			+ "".join(troubles(ship).map(func(trouble: String) -> String: return ", " + trouble))
 			+ (", repairing the %s" % ship.repairing if ship.repairing != "" else "")]
 
@@ -676,8 +721,11 @@ func _where(position: Vector2) -> String:
 	var offset := position - from
 	if offset.length() < 1.0:
 		return "selected"
-	var direction := COMPASS[posmod(roundi(offset.angle() / (TAU / 8.0)), 8)]
-	return "%d %s of %s" % [roundi(offset.length()), direction, origin]
+	return "%d %s of %s" % [roundi(offset.length()), compass(offset.angle()), origin]
+
+
+static func compass(angle: float) -> String:
+	return COMPASS[posmod(roundi(angle / (TAU / 8.0)), 8)]
 
 
 func show_difficulties() -> void:
@@ -776,6 +824,9 @@ func show_result() -> void:
 				% roundi(100.0 * battle.state.enemy_weakness)
 	var lines: Array[String] = ["Objective " + objective,
 			"Difficulty: %s" % battle.difficulty.name, ""]
+	var explanation := Aftermath.explain(battle)
+	if not explanation.is_empty():
+		lines.append("\n".join(explanation) + "\n")
 	for ship: Dictionary in battle.ships:
 		if ship.status != "not_arrived":
 			lines.append("%s%s: %s%s, %d of %d points left" % ["◆ " if ship.enemy else "", ship.name,
@@ -787,7 +838,8 @@ func show_result() -> void:
 		show_window("Orientation complete" if is_met else "Orientation failed",
 				"You are now qualified to visit strangers. Help covers fighters, repairs and other details. "
 				+ "For more practice, try the Basic training challenges." if is_met
-				else "The station is still open for business. Your ships have to capture it and hold it.", [
+				else "The station is still open for business. Your ships have to capture it and hold it."
+				+ "".join(explanation.map(func(line: String) -> String: return "\n\n" + line)), [
 			["Challenges", show_battles],
 			["Replay tutorial", battle.start_tutorial],
 			["Main menu", show_menu]])
@@ -800,7 +852,7 @@ func show_result() -> void:
 	show_window("%s: %+d" % [title, roundi(score)], "\n".join(lines), [
 		["Retry", func() -> void: battle.new_battle(int(Time.get_unix_time_from_system()))],
 		["Replay same battle", func() -> void: battle.replay()],
-		["Challenges", show_battles],
+		["Edit the level", battle.creator.edit] if battle.creator.playing else ["Challenges", show_battles],
 		["Main menu", show_menu],
 	])
 
@@ -914,6 +966,7 @@ func log_event(event: Dictionary) -> void:
 		"quarter_refused": text = "%s fires on %s, which has surrendered" % [ship, target]
 		"scuttled": text = "The crew of %s scuttled it rather than lose it to %s" % [target, ship]
 		"shields_down": text = "%s has lost its shields" % ship
+		"rested": text = "%s has rested and can fight again" % ship
 		"shields_restored": text = "%s has its shields back" % ship
 		"fighters_lost": text = "%s lost a fighter swarm" % ship
 		_: return
@@ -927,7 +980,11 @@ func _fights_on(ship: int) -> bool:
 
 ## Says that the objective has been met or lost, or is open again.
 func log_objective() -> void:
-	log_line("%s  %s" % [_time(battle.state.seconds), _objective_text()])
+	log_news(_objective_text())
+
+
+func log_news(text: String) -> void:
+	log_line("%s  %s" % [_time(battle.state.seconds), text])
 
 
 ## A ship's name with its number on the map, which also marks enemies.
@@ -951,14 +1008,15 @@ func refresh() -> void:
 	_pause.text = "Resume" if battle.paused else "Pause"
 	for i in _speeds.size():
 		_speeds[i].set_pressed_no_signal(battle.speed == BattleView.SPEEDS[i])
-	_objective.text = "Objective: " + _objective_text()
+	_objective.text = _objective_text() if battle.survival.fighting else "Objective: " + _objective_text()
 	# Until the goal is met it counts against the player, which would look like losing.
-	_score.visible = battle.state.objective_status != "pending"
+	_score.visible = battle.state.objective_status != "pending" and not battle.survival.fighting
 	_score.text = "Score: %+d" % roundi(battle.state.score)
 	_reinforcements.text = _reinforcement_text()
 	_reinforcements.visible = _reinforcements.text != ""
 	for i: int in _cards:
 		_refresh_card(i)
+	_refresh_warnings()
 	_refresh_orders()
 	_view_more.visible = battle.settings.more_view
 	_leave.text = "End battle" if battle.state.can_end else "Withdraw"
@@ -968,6 +1026,8 @@ func refresh() -> void:
 
 
 func _objective_text() -> String:
+	if battle.survival.fighting:
+		return battle.survival.wave_text()
 	var objective: Dictionary = battle.setup.objective
 	if objective.is_empty():
 		return "No objective"
@@ -981,7 +1041,8 @@ func _objective_text() -> String:
 	var target := _name_of(objective.target) if objective.target >= 0 else ""
 	match objective.type:
 		"destroy":
-			return "Destroy or seize %s" % target
+			# Attacking a disabled ship does not destroy it, so this names the order that does.
+			return "%s or seize %s" % ["Finish off" if battle.state.target_taken else "Destroy", target]
 		"protect":
 			return "Protect %s for %s" % [target,
 					_time(maxf(0.0, objective.until_seconds - battle.state.seconds))]
@@ -997,6 +1058,8 @@ func _objective_text() -> String:
 
 
 func _reinforcement_text() -> String:
+	if battle.survival.endless:
+		return battle.survival.coming_text()
 	var next: Dictionary = {}
 	for ship: Dictionary in battle.ships:
 		if ship.status == "not_arrived" and (next.is_empty() or ship.arrives_at < next.arrives_at):
@@ -1049,6 +1112,86 @@ func _refresh_card(index: int) -> void:
 			else "Nothing to repair here"]
 
 
+## Warns about the player's ships that should pull back. A warning keeps its place while it lasts.
+func _refresh_warnings() -> void:
+	var now: float = battle.state.seconds
+	for i in _warned.size():
+		if _warned[i].is_empty():
+			continue
+		var ship: Dictionary = battle.ships[_warned[i].ship]
+		if ship.needs_rest:
+			_warned[i].until = now + WARNING_SECONDS
+			_warned[i].ended = -1
+		elif _warned[i].ended >= 0:
+			if Time.get_ticks_msec() - _warned[i].ended > EMPTY_MSEC:
+				_warned[i] = {}
+		# Gone at once if someone acted on it, or if it is too late.
+		elif now > _warned[i].until or ship.status != "active" or ship.order == "retreat" \
+				or ship.leaving:
+			_warned[i].ended = Time.get_ticks_msec()
+	while not _warned.is_empty() and _warned.back().is_empty():
+		_warned.pop_back()
+	for i: int in _cards:
+		if not battle.ships[i].needs_rest or _warned.any(func(warning: Dictionary) -> bool:
+				return warning.get("ship", -1) == i):
+			continue
+		var place := _warned.find({})
+		if place < 0:
+			place = _warned.size()
+			_warned.append({})
+		_warned[place] = {ship = i, until = now + WARNING_SECONDS, ended = -1}
+	while _warnings.get_child_count() < _warned.size():
+		_add_warning(_warnings.get_child_count())
+	for i in _warnings.get_child_count():
+		var panel: Control = _warnings.get_child(i)
+		var is_used := _is_warning(i)
+		panel.visible = i < _warned.size()
+		panel.modulate.a = 1.0 if is_used else 0.0
+		var button: Button = panel.get_meta("button")
+		button.disabled = not is_used
+		var label: Label = panel.get_meta("label")
+		var text := warning_text(battle.ships[_warned[i].ship]) if is_used else ""
+		if label.text != text:  # Or screen readers would keep repeating it.
+			label.text = text
+			button.accessibility_name = "Pull back %s" % battle.ships[_warned[i].ship].name \
+					if is_used else ""
+
+
+func _is_warning(place: int) -> bool:
+	return place < _warned.size() and not _warned[place].is_empty() and _warned[place].ended < 0
+
+
+## Why a ship should pull back.
+func warning_text(ship: Dictionary) -> String:
+	var reason := "it is almost out of power"
+	if ship.unrest == "wavering":
+		reason = "its crew is about to %s" % ("mutiny" if battle.state.standing.own_crews_mutiny
+				else "surrender")
+	elif ship.shields_down:
+		reason = "its shields are down"
+	return "%s is under fire, and %s." % [ship.name, reason]
+
+
+func _add_warning(place: int) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var panel := make_panel(row, _warnings)
+	panel.theme_type_variation = &"WarningPanel"
+	var label := add_label(row, 16)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.set(&"accessibility_live", LIVE_POLITE)
+	var button := make_button("Pull back", func() -> void:
+		if _is_warning(place):
+			battle.pull_back_ship(_warned[place].ship),
+			"Send this ship out of reach of the enemy until it has its power back.")
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(button)
+	panel.set_meta("label", label)
+	panel.set_meta("button", button)
+
+
 ## The two most urgent problems. The tooltip has the rest.
 func _condition_text(wrong: Array[String]) -> String:
 	if wrong.is_empty():
@@ -1093,9 +1236,8 @@ func _refresh_orders() -> void:
 func _refresh_main_orders() -> void:
 	var focus := battle.focus
 	_attack.text = "Attack..."
-	if focus >= 0:
-		_attack.text = "%s %s" % ["Attack" if battle.ships[focus].status == "active" else "Finish off",
-				battle.tag(focus)]
+	if battle.can_attack_focus():
+		_attack.text = "Attack %s" % battle.tag(focus)
 	_board_order.disabled = focus < 0
 	var waypoints := battle.drawn_path.size()
 	_follow.visible = battle.click_mode == "waypoint"
@@ -1124,14 +1266,20 @@ func _refresh_fighters() -> void:
 
 func _refresh_lesson() -> void:
 	var tutorial := battle.tutorial
-	_lesson.visible = tutorial != null and not tutorial.is_over()
+	var cleared := battle.survival.is_cleared()
+	_lesson.visible = cleared or (tutorial != null and not tutorial.is_over())
 	if not _lesson.visible:
 		for frame in _spotlights:
 			frame.hide()
 		return
-	var title := tutorial.title()
-	var text := tutorial.text()
-	if tutorial.is_stuck():
+	var title := "The visitors have had enough"
+	var text := "Board their ships now if you want to keep any. Otherwise, show everyone out."
+	if not cleared:
+		title = tutorial.title()
+		text = tutorial.text()
+	if cleared:
+		_lesson_button.text = "End visiting hours"
+	elif tutorial.is_stuck():
 		title = "Station destroyed"
 		text = "You need the station intact, so this step cannot be completed. Fortunately, it was insured."
 		_lesson_button.text = "Restart"
@@ -1147,9 +1295,11 @@ func _refresh_lesson() -> void:
 ## Frames the buttons and cards that the current lesson mentions.
 func _refresh_spotlights(tutorial: Tutorial) -> void:
 	var wanted: Array[Control] = []
-	for name: String in tutorial.lessons[tutorial.index].get("show", []):
+	# A wave of survival has no lessons, but uses their panel.
+	for name: String in tutorial.lessons[tutorial.index].get("show", []) if tutorial != null else []:
 		var places: Dictionary = {pause = _pause, fast = _speeds[3], move = _move, attack = _attack,
-				board = _board_order, leave = _leave, all_ships = _all_ships, goal = _objective}
+				board = _board_order, leave = _leave, pull_back = _pull_back,
+				 all_ships = _all_ships, goal = _objective}
 		var place: Control = places.get(name)
 		for i: int in _cards:
 			if battle.ships[i].name == name:
@@ -1196,6 +1346,8 @@ func _refresh_target() -> void:
 		var reach := BattleView.reach(ship)
 		_range_label.text += ", %s its reach of %d" % [
 				"within" if battle.engage_range <= reach else "beyond", roundi(reach)]
+	_engage.disabled = ship.status == "disabled"
+	_finish.disabled = ship.status != "disabled"
 	var boarder := _best_boarder()
 	if boarder < 0:
 		_board.disabled = true
@@ -1219,7 +1371,7 @@ func _reveal_target() -> void:
 		await get_tree().process_frame
 	if _target.is_visible_in_tree():
 		_right_scroll.ensure_control_visible(_range_label)
-		_right_scroll.ensure_control_visible(_board)
+		_right_scroll.ensure_control_visible(_finish)
 
 
 ## The selected ship that can board now, or else any selected ship, to explain why not.
@@ -1238,6 +1390,10 @@ func _people(count: float) -> String:
 
 
 func _time(seconds: float) -> String:
+	return time_text(seconds)
+
+
+static func time_text(seconds: float) -> String:
 	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
 
 
@@ -1265,10 +1421,14 @@ func _build_layout() -> void:
 	main.add_child(_middle)
 	_left_scroll = make_scroll(_middle)
 	_left_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_middle.add_child(gap)
+	_warning_scroll = make_scroll(_middle)
+	# No larger than the warnings, so that clicks beside them reach the map.
+	_warning_scroll.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	_warning_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_warnings = VBoxContainer.new()
+	_warnings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_warnings.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warning_scroll.add_child(_warnings)
 	_right_scroll = make_scroll(_middle)
 	_right_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_bottom = HBoxContainer.new()
@@ -1326,7 +1486,9 @@ func _build_lesson() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.set(&"accessibility_live", LIVE_POLITE)
 	_lesson_button = make_button("Skip", func() -> void:
-		if battle.tutorial.is_stuck():
+		if battle.survival.fighting:
+			battle.end_visit()
+		elif battle.tutorial.is_stuck():
 			battle.start_tutorial()
 		else:
 			battle.tutorial.advance())
@@ -1357,10 +1519,8 @@ func _rebuild_fleet() -> void:
 	for child in _fleet.get_children():
 		child.queue_free()
 	_cards.clear()
-	for i: int in battle.ships.size():
+	for i: int in battle.own_ships():
 		var ship: Dictionary = battle.ships[i]
-		if ship.enemy:
-			continue
 		var box := VBoxContainer.new()
 		var title := "%d  %s" % [_cards.size() + 1, ship.name]
 		var button := make_button(title, func() -> void:
@@ -1513,11 +1673,15 @@ func _build_main_orders(parent: Control) -> void:
 	_board_order = make_button("Board", func() -> void: battle.board())
 	add_tip(_board_order, "close_in", "come alongside the enemy you chose, or send the party once there.")
 	row.add_child(_board_order)
+	_pull_back = make_button("Pull back", func() -> void: battle.pull_back())
+	add_tip(_pull_back, "pull_back",
+			"get out of reach of every enemy, and rest there until the power is back.")
+	row.add_child(_pull_back)
 	_leave = make_button("Withdraw", func() -> void: battle.leave())
 	add_tip(_leave, "leave", "fly out of the battle across the boundary. Once the objective is decided, "
 			+ "many battles end right here instead.")
 	row.add_child(_leave)
-	_moves.append_array([_move, _board_order, _leave])
+	_moves.append_array([_move, _board_order, _pull_back, _leave])
 	_follow = make_button("", func() -> void: battle.follow_waypoints(),
 			"Send the selected ships along the waypoints.")
 	row.add_child(_follow)
@@ -1580,15 +1744,16 @@ func _build_target() -> void:
 	_range = _slider(box, "Range to hold", 5.0, 110.0, 1.0)
 	_range.value = 50
 	_range.value_changed.connect(func(value: float) -> void: battle.engage_range = value)
-	var engage := make_button("Attack at this range", func() -> void: battle.engage(battle.focus))
-	add_tip(engage, "engage",
-			"hold this distance and fire on this ship. Also finishes off a disabled ship.")
+	_engage = make_button("Attack at this range", func() -> void: battle.engage(battle.focus))
+	add_tip(_engage, "engage", "hold this distance and fire on this ship until it is disabled.")
 	var close := make_button("Close in to board", func() -> void: battle.close_in())
 	add_tip(close, "close_in",
-			"come alongside and match speed, without finishing off a disabled ship.")
+			"come alongside and match speed, without firing on this ship.")
 	_board = make_button("", send_party)
 	add_tip(_board, "board", "send boarders to the ship shown here.")
-	for button: Button in [engage, close, _board]:
+	_finish = make_button("Finish off", ask_finish_off)
+	add_tip(_finish, "finish_off", "destroy a disabled ship. Nobody can take it after that.")
+	for button: Button in [_engage, close, _board, _finish]:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(button)
 	# Below the buttons, because this text grows and shrinks during a battle and would move them.
@@ -1636,7 +1801,8 @@ func _build_overlay() -> void:
 		# Tab must not wander behind an open window.
 		_panels.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _overlay.visible \
 				else Control.FOCUS_BEHAVIOR_INHERITED
-		battle.campaign.panels.set_blocked(_overlay.visible))
+		battle.campaign.panels.set_blocked(_overlay.visible)
+		battle.creator.panels.set_blocked(_overlay.visible))
 	_overlay.hide()
 
 
@@ -1661,11 +1827,28 @@ func show_window(title: String, text: String, buttons: Array) -> void:
 		_overlay_buttons.get_child(0).grab_focus()
 
 
+## The choices inside the window, without the buttons below.
+func window_buttons() -> Array:
+	return window_content.find_children("*", "Button", true, false)
+
+
 ## Lets the keyboard start at the first choice inside the window instead of at the buttons below.
 func focus_window() -> void:
-	for control in window_content.find_children("*", "Button", true, false):
-		control.grab_focus()
+	if not window_buttons().is_empty():
+		window_buttons()[0].grab_focus()
+
+
+func window_scroll() -> int:
+	return _overlay_scroll.scroll_vertical
+
+
+## Goes back to a place in a window that was built again, for the eyes and for the keyboard.
+func return_to(choice: int, scrolled: int) -> void:
+	await get_tree().process_frame  # Before that, nothing has a position to scroll to.
+	if not _overlay.visible or window_buttons().is_empty():
 		return
+	_overlay_scroll.scroll_vertical = scrolled
+	window_buttons()[mini(choice, window_buttons().size() - 1)].grab_focus()
 
 
 func close_window() -> void:
@@ -1689,7 +1872,7 @@ func replace_button(text: String, action: Callable) -> void:
 
 
 ## A line with a name and something to fill in, inside the window.
-func _add_field(title: String, field: Control) -> void:
+func add_field(title: String, field: Control) -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 12)
 	window_content.add_child(row)
@@ -1704,7 +1887,18 @@ func _add_field(title: String, field: Control) -> void:
 func add_input(title: String, text: String) -> LineEdit:
 	var field := LineEdit.new()
 	field.text = text
-	_add_field(title, field)
+	add_field(title, field)
+	return field
+
+
+## A field for a paragraph. Tab leaves it like any other field, so that the keyboard is not caught.
+func add_text(title: String, text: String) -> TextEdit:
+	var field := TextEdit.new()
+	field.text = text
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	field.tab_input_mode = false
+	add_field(title, field)
+	field.custom_minimum_size = Vector2(scaled(420), scaled(120))
 	return field
 
 
@@ -1712,7 +1906,7 @@ func add_options(title: String, options: Array) -> OptionButton:
 	var field := OptionButton.new()
 	for option: String in options:
 		field.add_item(option)
-	_add_field(title, field)
+	add_field(title, field)
 	return field
 
 
@@ -1720,6 +1914,20 @@ func _ask_crash() -> void:
 	battle.paused = true
 	_crash_dialog.dialog_text = "%s will be destroyed with everyone aboard." % _selected_names()
 	_crash_dialog.popup_centered()
+
+
+## Destroying a helpless ship has a button of its own, and a question if the battle is about taking it.
+func ask_finish_off() -> void:
+	var ship: Dictionary = battle.ships[battle.focus]
+	if ship.status != "disabled":
+		announce("%s cannot be finished off, because it is not disabled" % ship.name)
+	elif battle.is_needed_whole(battle.focus):
+		battle.paused = true
+		_finish_dialog.dialog_text = ("This battle is about taking %s.\n"
+				+ "If you destroy it, the objective is lost.") % ship.name
+		_finish_dialog.popup_centered()
+	else:
+		battle.finish_off(battle.focus)
 
 
 func ask_surrender() -> void:
@@ -1857,6 +2065,9 @@ func _make_theme() -> Theme:
 	# Windows hide what is behind them, because the map would show through their text.
 	result.set_type_variation("WindowPanel", "PanelContainer")
 	result.set_stylebox("panel", "WindowPanel", _box(settings.color(&"panel"), 10, edge))
+	result.set_type_variation("WarningPanel", "PanelContainer")
+	result.set_stylebox("panel", "WarningPanel",
+			_box(settings.color(&"panel"), 10, settings.color(&"warning"), 3))
 	result.set_color("font_color", "Label", text)
 	result.set_color("font_outline_color", "Label", settings.color(&"space"))
 	# A thick bright frame shows where the keyboard is, and a double edge what is switched on.
@@ -1878,11 +2089,12 @@ func _make_theme() -> Theme:
 		result.set_color(state, "PopupMenu", text)
 	result.set_color("font_disabled_color", "PopupMenu", dim)
 	result.set_stylebox("focus", "HSlider", focus)
-	result.set_stylebox("normal", "LineEdit", _box(settings.color(&"track"), 7, edge))
-	result.set_stylebox("focus", "LineEdit", focus)
-	result.set_color("font_color", "LineEdit", text)
-	result.set_color("caret_color", "LineEdit", text)
-	result.set_color("selection_color", "LineEdit", settings.color(&"pressed"))
+	for field: String in ["LineEdit", "TextEdit"]:
+		result.set_stylebox("normal", field, _box(settings.color(&"track"), 7, edge))
+		result.set_stylebox("focus", field, focus)
+		result.set_color("font_color", field, text)
+		result.set_color("caret_color", field, text)
+		result.set_color("selection_color", field, settings.color(&"pressed"))
 	result.set_stylebox("panel", "TooltipPanel", _box(settings.color(&"panel"), 8, edge))
 	result.set_color("font_color", "TooltipLabel", text)
 	return result

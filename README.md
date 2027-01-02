@@ -4,7 +4,7 @@
 
 A single-player-first sci-fi war game about fleet battles among the failed descendants of a better age. Boarding actions are a smaller game inside those battles.
 
-**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, can be played from start to end. Only automatic players have balanced it so far.
+**Status:** Milestone 1, one fleet battle, is playable with placeholder art. Milestone 2, the campaign, can be played from start to end. There is also a survival mode and a level creator. Only automatic players have balanced all this so far.
 
 ## Build and test
 
@@ -21,9 +21,11 @@ The last command runs the whole test suite. Add `-j8` to run it in parallel, or 
 | Tests | What they check |
 |---|---|
 | `core`, `orbit`, `boundary` | Random numbers, timing, gravity and the shape of the boundary |
-| `battle`, `condition`, `fighter`, `objective`, `people`, `scenario`, `surrender` | Each battle rule, and errors in data files |
+| `battle`, `condition`, `fighter`, `objective`, `people`, `retreat`, `scenario`, `surrender` | Each battle rule, and errors in data files |
 | `carry_over`, `campaign`, `joining`, `news`, `story` | Ships that go from battle to battle, and everything between battles |
+| `survival` | Waves of visitors, the lulls between them, saved runs, and the endless wave |
 | `regression` | Bugs that were fixed and must not return |
+| `newcomer` | Someone who has never played, sends every ship at the target, and may or may not heed warnings |
 | `soak` | Whole battles, checked on every tick for impossible states, plus rough balance and tactics |
 | `client_tests` | The real interface, played with simulated input and no window |
 
@@ -59,6 +61,7 @@ With the AI on both sides, the player's side won this many of 100 battles at eac
 
 | Battle | Easy | Relaxed | Normal | Hard | Almost impossible |
 |---|---|---|---|---|---|
+| `lunch_break` | 100 | 100 | 100 | 100 | 100 |
 | `supply_station` | 100 | 94 | 88 | 57 | 0 |
 | `demolition` | 97 | 83 | 31 | 27 | 0 |
 | `house_guests` | 93 | 90 | 94 | 56 | 12 |
@@ -72,17 +75,17 @@ The other challenges, as percentages from 50 battles at each level:
 | `opening_remarks` | 100 | 100 | 100 | 100 | 100 |
 | `parking_violation` | 100 | 100 | 100 | 100 | 100 |
 | `lost_property` | 100 | 100 | 100 | 100 | 100 |
-| `light_touch` | 100 | 100 | 88 | 76 | 14 |
-| `small_print` | 96 | 96 | 78 | 16 | 6 |
-| `double_booking` | 72 | 84 | 56 | 28 | 0 |
-| `grand_opening` | 94 | 94 | 56 | 10 | 0 |
-| `safe_conduct` | 100 | 98 | 94 | 84 | 10 |
-| `open_house` | 96 | 88 | 84 | 66 | 6 |
-| `hostile_takeover` | 96 | 74 | 50 | 28 | 6 |
+| `light_touch` | 100 | 100 | 88 | 76 | 12 |
+| `small_print` | 96 | 96 | 80 | 18 | 6 |
+| `double_booking` | 78 | 82 | 62 | 26 | 0 |
+| `grand_opening` | 94 | 94 | 60 | 10 | 0 |
+| `safe_conduct` | 100 | 98 | 96 | 84 | 10 |
+| `open_house` | 88 | 92 | 88 | 64 | 6 |
+| `hostile_takeover` | 96 | 72 | 52 | 24 | 8 |
 | `debt_collection` | 70 | 64 | 26 | 10 | 0 |
-| `parting_words` | 94 | 90 | 38 | 12 | 20 |
+| `parting_words` | 96 | 90 | 36 | 16 | 24 |
 
-These numbers only compare the levels with each other. People will do better or worse than the AI.
+`lunch_break` comes first and is easy on purpose. These numbers only compare the levels with each other. People will do better or worse than the AI.
 
 Play whole campaigns with an automatic admiral, by strategy, first seed, number of campaigns and years:
 
@@ -91,6 +94,16 @@ Play whole campaigns with an automatic admiral, by strategy, first seed, number 
 ```
 
 The strategies are `careful`, `bold`, `loner`, `reckless` and `all`. The summary shows how many reached the peace, where the others got stuck, and how long each key battle took. With a single campaign, it lists what happened instead. To compare tuning values, copy `data/`, change the copy and pass its path.
+
+Play whole runs of survival with an automatic host, by strategy, first seed, number of runs, difficulty and place:
+
+```sh
+./build/run_survival data all 1 12 normal open_house
+```
+
+The strategies are `careful`, `builder`, `mender`, `greedy`, `idle` and `all`. The summary shows the fewest, middle and most waves survived, and how dangerous each kind of visitor was. With a single run, it tells the story of that one.
+
+`endless` in place of a strategy plays the endless wave instead. The summary shows the fewest, lower quarter, middle, upper quarter and most minutes held out.
 
 ## Play
 
@@ -109,10 +122,16 @@ The game opens on a menu:
 
 - **Tutorial** introduces the game, then teaches moving, fighting and boarding in 14 short steps, in a real battle against a practice station. Lessons wait for the player and can be skipped.
 - **Campaign** is the story, played on a star map between battles. Give orders, then advance time until something needs your attention. It saves automatically, and relaxed mode also allows manual saves. If you can no longer win, the game tells you. You can then start over, go back to an earlier day, or fight to the bitter end for a better reputation next time. Nobody has played it to the end by hand yet.
-- **Challenges** are 17 separate battles with no story, at any of five difficulties. Start with Basic training.
+- **Survival** is one station against uninvited visitors, in one of two ways:
+  - **In waves,** you repair, trade and choose who comes in next between battles. It saves itself in every lull.
+  - **Endless** is a single battle that you can only lose. Visitors come one by one, then in larger and stronger groups, and your result is how long you hold out.
+- **Challenges** are 18 separate battles with no story, at any of five difficulties. Start with Basic training.
+- **Level creator** is for battles of your own. Start from an even fight or a copy of a challenge, place ships and planets on the map, choose the objective, and play it. Trial battles show whether it is fair. Every change is saved at once.
 - **Settings** covers text size, contrast, motion and controls.
 
-To add a challenge, add a file with an objective to `data/scenarios/`. Its `goal` is the line shown in the list, `group` the heading above it, and `menu_order` its place there. Add `"withdraw": true` to the objective if the fleet has to cross the boundary to finish. Otherwise the player can end the battle as soon as it is decided. An optional `standing` sets what the enemy and the other factions think of the player, which decides who surrenders, who shows mercy and whether crews mutiny. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
+Each level is a file, and **Open the folder** shows where they are. To share one, send the file. Levels and challenges have the same format.
+
+To add a challenge, add a file with an objective to `data/scenarios/`, for example one from the level creator. Its `goal` is the line shown in the list, `group` the heading above it, and `menu_order` its place there. Add `"withdraw": true` to the objective if the fleet has to cross the boundary to finish. Otherwise the player can end the battle as soon as it is decided. An optional `standing` sets what the enemy and the other factions think of the player, which decides who surrenders, who shows mercy and whether crews mutiny. The lessons are in `tutorial.json` there, and `client/tutorial.gd` lists what can complete one. Balance lives in `data/`, and changes there need no rebuild.
 
 ## Accessibility
 
@@ -137,10 +156,10 @@ The whole game can be played by keyboard alone, or with a single mouse button th
 | `docs/CAMPAIGN_PAPER.md` | The campaign's economy, tested on paper |
 | `docs/IDEAS.md` | Suggestions waiting for review |
 | `docs/concepts/` | Concept art for ships, colors and the boarding view |
-| `sim/` | Simulation libraries for battles and the campaign, with no graphics or engine code |
+| `sim/` | Simulation libraries for battles, the campaign and survival, with no graphics or engine code |
 | `data/` | Tuning values and scenarios |
 | `client/` | Godot project, and the C++ extension that connects it to the simulation |
-| `tools/` | Command-line programs: the scenario runner, and the campaign runner with its automatic admiral |
+| `tools/` | Command-line programs: the scenario runner, the campaign runner with its automatic admiral, and the survival runner with its automatic host |
 | `tests/` | Automated tests |
 | `CLAUDE.md` | Working rules for Claude Code |
 

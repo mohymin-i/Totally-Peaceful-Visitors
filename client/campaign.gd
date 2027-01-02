@@ -144,16 +144,9 @@ func autosave() -> void:
 	write_save(AUTOSAVE)
 
 
-## Replaces the file in one step, so that a crash cannot leave half of one. Returns whether it worked.
+## Returns whether it worked.
 func write_save(file: String) -> bool:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_dir))
-	var path := save_dir.path_join(file)
-	var written := FileAccess.open(path + ".new", FileAccess.WRITE)
-	var stored := written != null and written.store_string(sim.save())
-	if written != null:
-		written.close()
-	if not stored or DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".new"),
-			ProjectSettings.globalize_path(path)) != OK:
+	if not SafeFile.write(save_dir.path_join(file), sim.save()):
 		panels.announce("The campaign could not be saved. Is the disk full?")
 		return false
 	return true
@@ -421,9 +414,17 @@ func give(refusal: String, done: String, at := -1) -> void:
 	refresh()
 	_note_end()
 	var delay := sim.courier_days(at) if at >= 0 else 0
-	panels.announce(done + ("." if delay == 0 else ". The order needs %s to arrive." % NewsText.days(delay)))
+	panels.announce(done + ("." if delay == 0 else ". The order needs %s to arrive.%s" % [
+			NewsText.days(delay), courier_risk(at)]))
 	autosave()
 	_next_window()
+
+
+## A warning if an order for a system may be caught on the way, as far as the player knows.
+func courier_risk(at: int) -> String:
+	var places: Array = sim.courier_dangers(at).map(
+			func(stop: int) -> String: return systems[stop].name)
+	return "" if places.is_empty() else " Enemies at %s may catch the courier." % " and ".join(places)
 
 
 func _unhandled_input(event: InputEvent) -> void:

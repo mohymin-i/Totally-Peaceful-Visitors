@@ -9,6 +9,8 @@
 #include <optional>
 
 #include "client/extension/campaign_sim.hpp"
+#include "client/extension/survival_sim.hpp"
+#include "sim/survival/endless.hpp"
 #include "sim/core/fixed_step_clock.hpp"
 #include "sim/fleet/scenario_runner.hpp"
 
@@ -25,12 +27,27 @@ class BattleSim : public godot::RefCounted {
   godot::String start(const godot::String& data_dir, const godot::String& scenario, int64_t seed,
                       const godot::String& difficulty);
 
+  // The same for a level as text, in the format of the scenario files.
+  godot::String start_level(const godot::String& data_dir, const godot::String& level,
+                            int64_t seed, const godot::String& difficulty);
+
   // The same for the battle that a campaign is waiting for.
   godot::String start_campaign_battle(const godot::String& data_dir,
                                       const godot::Ref<CampaignSim>& campaign,
                                       const godot::String& difficulty);
   // Tells the campaign how that battle ended.
   void conclude(const godot::Ref<CampaignSim>& campaign) const;
+
+  // The same for the visitors that a run of survival is waiting for. Concluding returns what
+  // became of everyone, or nothing while the visitors are still at it.
+  godot::String start_survival_battle(const godot::String& data_dir,
+                                      const godot::Ref<SurvivalSim>& run,
+                                      const godot::String& difficulty);
+  godot::Dictionary conclude_survival(const godot::Ref<SurvivalSim>& run) const;
+
+  // The same for the wave that never ends, at a place from the survival data.
+  godot::String start_endless(const godot::String& data_dir, const godot::String& place,
+                              int64_t seed, const godot::String& difficulty);
 
   // Every difficulty from easiest to hardest, or nothing if the data could not be loaded, which
   // start() then explains.
@@ -57,6 +74,7 @@ class BattleSim : public godot::RefCounted {
   godot::String leave(int64_t ship);
   // Ends a decided battle that needs no withdrawal.
   godot::String end_battle();
+  godot::String pull_back(int64_t ship);
   godot::String clear_order(int64_t ship);
   godot::String crash_into_planet(int64_t ship);
   godot::String set_facing(int64_t ship, const godot::Variant& heading);
@@ -85,8 +103,16 @@ class BattleSim : public godot::RefCounted {
   godot::String begin(const godot::String& data_dir, std::uint64_t seed,
                       const godot::String& difficulty);
   godot::String submit(const sim::Command& command);
+  bool finished() const;
+  // Makes the next battle an ordinary one, unless told otherwise.
+  void forget_visitors();
+  godot::Dictionary describe_endless() const;
 
   std::optional<sim::Scenario> scenario_;
+  // How long visitors stay, during survival only.
+  std::optional<double> visiting_seconds_;
+  // Who comes next, during an endless visit only.
+  std::optional<sim::survival::Endless> endless_;
   std::optional<sim::ScenarioRunner> runner_;
   std::optional<sim::FixedStepClock> clock_;
 };

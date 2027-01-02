@@ -2,14 +2,10 @@ class_name BattleMap
 extends MapView
 ## Draws the battle from above with placeholder shapes.
 
-const METAL := Color("2b3033")
 const TRACER_SECONDS := 0.5
 ## Opacity of lines that carry information. The interface tests check their contrast.
 const ARC_EDGE := 0.45
 const STEADY_FIRE := 0.5
-## Pixels for each unit of ship length when the map shows more than that. One scale for every ship, so
-## that a cruiser always looks four times as long as a frigate.
-const MIN_SHIP_SCALE := 10.0
 
 var _tracers: Array[Dictionary] = []
 
@@ -67,7 +63,7 @@ func _draw() -> void:
 	_draw_stars()
 	if battle.setup.is_empty():
 		return
-	_draw_bodies()
+	_draw_space(battle.setup.outline, battle.setup.bodies)
 	# With several ships selected, their arcs would only hide each other.
 	if battle.selected.size() == 1:
 		_draw_gun_arcs(battle.ships[battle.selected[0]])
@@ -84,9 +80,13 @@ func _draw() -> void:
 		_draw_party(party)
 	var in_view := _ships_by_size()
 	for i: int in in_view:
-		_draw_hull(battle.ships[i])
+		_draw_ship(battle.ships[i])
 	for i: int in in_view:
 		_draw_marks(i)
+	if battle.survival.endless:
+		for ship: Dictionary in battle.ships:
+			if ship.status == "not_arrived":
+				_draw_arrival(ship)
 	for swarm: Dictionary in battle.state.swarms:
 		_draw_swarm(swarm)
 	# On the lower left, clear of where the fleet arrives. Last, so it makes way for the names
@@ -154,20 +154,14 @@ func _draw_paused() -> void:
 	_draw_labels()
 
 
-func _draw_bodies() -> void:
-	var outline: PackedVector2Array = battle.setup.outline
-	for i in range(0, outline.size(), 2):
-		draw_line(to_screen(outline[i]), to_screen(outline[(i + 1) % outline.size()]),
-				Color(_color(&"warning"), 0.55), 1.2, true)
-
-	for body: Dictionary in battle.setup.bodies:
-		var middle := to_screen(body.position)
-		var radius: float = float(body.radius) * _zoom
-		draw_circle(middle, radius, Color("3a4148"), true, -1.0, true)
-		draw_circle(middle + Vector2(-0.12, -0.12) * radius, radius * 0.85, Color("4a525a"),
-				true, -1.0, true)
-		draw_circle(middle, radius, _color(&"edge"), false, 1.5, true)
-		_dashed_circle(middle, float(body.safe_radius) * _zoom, Color(_color(&"dim"), 0.6), 36)
+## Where an announced visitor will appear, and when, so that somebody can be there to say hello.
+func _draw_arrival(ship: Dictionary) -> void:
+	var middle := to_screen(ship.position)
+	var color := _color(&"enemy")
+	draw_polyline(PackedVector2Array([middle + Vector2(0, -9), middle + Vector2(9, 0),
+			middle + Vector2(0, 9), middle + Vector2(-9, 0), middle + Vector2(0, -9)]), color, 1.5, true)
+	_label(middle + Vector2(0, 26), "◆ IN %s" % Hud.time_text(maxf(0.0, ship.arrives_at
+			- battle.state.seconds)), color, 12)
 
 
 func _draw_gun_arcs(ship: Dictionary) -> void:
@@ -281,21 +275,16 @@ func _draw_swarm(swarm: Dictionary) -> void:
 
 ## Length of a ship on screen, in pixels.
 func ship_size(ship: Dictionary) -> float:
-	return float(ship.length) * maxf(_zoom, MIN_SHIP_SCALE)
+	return _ship_pixels(ship.length)
 
 
 func _placement(ship: Dictionary) -> Transform2D:
-	var size := ship_size(ship)
-	return Transform2D(-ship.heading, to_screen(ship.position)).scaled_local(Vector2(size, size))
+	return _hull_placement(to_screen(ship.position), ship.heading, ship.length)
 
 
 ## How far a screen position is from the hull of a ship, in pixels.
 func distance_to_ship(screen: Vector2, ship: Dictionary) -> float:
-	var placement := _placement(ship)
-	var nearest := Geometry2D.get_closest_point_to_segment(screen, placement * Vector2(0.45, 0),
-			placement * Vector2(-0.45, 0)) if ship.can_maneuver else placement.origin
-	# The center breaks ties between ships that overlap.
-	return screen.distance_to(nearest) + 0.1 * screen.distance_to(placement.origin)
+	return _hull_distance(screen, _placement(ship), ship.can_maneuver)
 
 
 ## Ships in view from the longest to the shortest, so that small ones are never hidden.
@@ -308,43 +297,8 @@ func _ships_by_size() -> Array:
 	return order
 
 
-func _draw_hull(ship: Dictionary) -> void:
-	var size := ship_size(ship)
-	var working: bool = ship.status == "active"
-	var color := _ship_color(ship)
-	var design := ShipArt.design_of(ship)
-	var placement := _placement(ship)
-	for side: float in design.engines:
-		draw_colored_polygon(placement * PackedVector2Array([Vector2(-0.47, side - 0.012),
-				Vector2(-0.54, side - 0.016), Vector2(-0.54, side + 0.016), Vector2(-0.47, side + 0.012)]),
-				_color(&"warning") if working and ship.thrust > 0.1 else METAL.lightened(0.15))
-	var hull := placement * ShipArt.outline(design)
-	var edge := hull.duplicate()
-	edge.append(edge[0])
-	# A bright rim lifts the hull off the dark background.
-	draw_polyline(edge, color.lightened(0.45), clampf(size * 0.05, 1.5, 3.0), true)
-	draw_colored_polygon(hull, color)
-	# From far away these lines would cover the whole hull, and with it the color of its side.
-	if size < 60.0:
-		return
-	draw_polyline(edge, METAL.darkened(0.4), clampf(size * 0.012, 0.4, 1.5), true)
-	var stripe := ShipArt.stripe_of(ship)
-	var width := minf(ShipArt.half_width_at(design, stripe), ShipArt.half_width_at(design, stripe - 0.03))
-	_draw_block(placement, Rect2(stripe - 0.03, -width, 0.03, 2.0 * width), color.lightened(0.3))
-	for deck: Rect2 in design.decks:
-		_draw_block(placement, deck, color.lightened(0.14))
-		if deck.position.y > 0.0:
-			_draw_block(placement, Rect2(deck.position.x, -deck.end.y, deck.size.x, deck.size.y),
-					color.lightened(0.14))
-	for turret: Vector2 in design.turrets:
-		draw_line(placement * turret, placement * (turret + Vector2(0.055, 0)), METAL, size * 0.012, true)
-		_draw_block(placement, Rect2(turret - Vector2(0.016, 0.016), Vector2(0.032, 0.032)),
-				color.darkened(0.35))
-
-
-func _draw_block(placement: Transform2D, area: Rect2, color: Color) -> void:
-	draw_colored_polygon(placement * PackedVector2Array([area.position,
-			Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)]), color)
+func _draw_ship(ship: Dictionary) -> void:
+	_draw_hull(ship, _placement(ship), _ship_color(ship), ship.status == "active" and ship.thrust > 0.1)
 
 
 func _ship_color(ship: Dictionary) -> Color:
@@ -420,9 +374,3 @@ func _bar(middle: Vector2, share: float, color: Color) -> void:
 	draw_rect(Rect2(corner, Vector2(40, 3)).grow(1.0), _color(&"edge"))
 	draw_rect(Rect2(corner, Vector2(40, 3)), _color(&"track"))
 	draw_rect(Rect2(corner, Vector2(40.0 * clampf(share, 0.0, 1.0), 3)), color)
-
-
-func _dashed_circle(middle: Vector2, radius: float, color: Color, dashes: int) -> void:
-	for i in dashes:
-		var start := TAU * i / dashes
-		draw_arc(middle, radius, start, start + TAU / dashes * 0.55, 6, color, 1.2, true)

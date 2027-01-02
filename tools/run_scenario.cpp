@@ -51,7 +51,8 @@ void run_one(const sim::Scenario& scenario, std::uint64_t seed) {
                                   "puts down its mutiny",
                                   "is lost to its mutiny",
                                   "fires on the surrendered",
-                                  "loses its prize to scuttling,"};
+                                  "loses its prize to scuttling,",
+                                  "has rested"};
       if (event.kind == sim::EventKind::kSalvo) continue;
       std::cout << std::setw(6) << static_cast<int>(battle.seconds()) << "s  "
                 << battle.ship(event.ship).name << ' '

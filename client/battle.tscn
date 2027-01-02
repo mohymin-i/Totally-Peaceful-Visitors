@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://battle.gd" id="1"]
 [ext_resource type="Script" path="res://battle_map.gd" id="2"]
@@ -6,6 +6,10 @@
 [ext_resource type="Script" path="res://campaign.gd" id="4"]
 [ext_resource type="Script" path="res://star_map.gd" id="5"]
 [ext_resource type="Script" path="res://campaign_panels.gd" id="6"]
+[ext_resource type="Script" path="res://survival.gd" id="7"]
+[ext_resource type="Script" path="res://level_map.gd" id="8"]
+[ext_resource type="Script" path="res://creator.gd" id="9"]
+[ext_resource type="Script" path="res://creator_panels.gd" id="10"]
 
 [node name="Battle" type="Node"]
 script = ExtResource("1")
@@ -17,8 +21,18 @@ script = ExtResource("2")
 visible = false
 script = ExtResource("5")
 
+[node name="LevelMap" type="Node2D" parent="."]
+visible = false
+script = ExtResource("8")
+
 [node name="Campaign" type="Node" parent="."]
 script = ExtResource("4")
+
+[node name="Survival" type="Node" parent="."]
+script = ExtResource("7")
+
+[node name="Creator" type="Node" parent="."]
+script = ExtResource("9")
 
 [node name="Layer" type="CanvasLayer" parent="."]
 
@@ -30,6 +44,15 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("6")
+
+[node name="CreatorPanels" type="Control" parent="Layer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("10")
 
 [node name="Hud" type="Control" parent="Layer"]
 layout_mode = 3

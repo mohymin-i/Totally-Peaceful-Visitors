@@ -45,8 +45,9 @@ String event_name(campaign::EventKind kind) {
       "offer_refused",   "revolt_began",    "revolt_crushed",     "vote_lost",
       "raided",          "allied",          "favor_asked",        "favor_done",
       "band_destroyed",  "act_began",       "key_battle_near",    "key_battle_won",
-      "key_battle_lost", "peace_offered",   "peace_signed",       "hopeless"};
-  static_assert(kNames.size() == static_cast<std::size_t>(campaign::EventKind::kHopeless) + 1);
+      "key_battle_lost", "peace_offered",   "peace_signed",       "hopeless",
+      "order_lost",      "courier_caught"};
+  static_assert(kNames.size() == static_cast<std::size_t>(campaign::EventKind::kCourierCaught) + 1);
   return kNames[static_cast<std::size_t>(kind)];
 }
 
@@ -412,6 +413,15 @@ int64_t CampaignSim::courier_days(int64_t system) const {
          campaign_->content().courier_days(seat.at, to_system(system));
 }
 
+Array CampaignSim::courier_dangers(int64_t system) const {
+  Array dangers;
+  if (to_system(system).index >= campaign_->content().systems.size()) return dangers;
+  for (const SystemId stop : campaign_->courier_dangers(kPlayer, to_system(system))) {
+    dangers.push_back(number(stop));
+  }
+  return dangers;
+}
+
 int64_t CampaignSim::travel_days(int64_t from, int64_t to) const {
   const std::size_t systems = campaign_->content().systems.size();
   if (to_system(from).index >= systems || to_system(to).index >= systems) return 0;
@@ -592,6 +602,7 @@ void CampaignSim::_bind_methods() {
   ClassDB::bind_method(D_METHOD("get_news"), &CampaignSim::get_news);
   ClassDB::bind_method(D_METHOD("get_log"), &CampaignSim::get_log);
   ClassDB::bind_method(D_METHOD("courier_days", "system"), &CampaignSim::courier_days);
+  ClassDB::bind_method(D_METHOD("courier_dangers", "system"), &CampaignSim::courier_dangers);
   ClassDB::bind_method(D_METHOD("travel_days", "from", "to"), &CampaignSim::travel_days);
   ClassDB::bind_method(D_METHOD("find_route", "from", "to"), &CampaignSim::find_route);
   ClassDB::bind_method(D_METHOD("get_battle"), &CampaignSim::get_battle);

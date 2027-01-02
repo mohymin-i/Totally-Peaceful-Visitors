@@ -4,7 +4,7 @@ Read `docs/GAME_DESIGN.md` before planning a feature. It marks every rule as Dec
 
 ## Current milestone
 
-**Milestone 2: Campaign.** Milestone 1 is built, but its playtesting is postponed. Update this line when a milestone is finished. Build only what the current milestone needs.
+**Milestone 2: Campaign,** including survival and the level creator. Milestone 1 is built, but its playtesting is postponed. Update this line when a milestone is finished. Build only what the current milestone needs.
 
 ## Rules
 

@@ -68,9 +68,18 @@ add_library(campaign
   sim/campaign/story.cpp)
 target_link_libraries(campaign PUBLIC sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
 
+# Like the campaign, it only uses battles from the outside.
+add_library(survival
+  sim/survival/content.cpp
+  sim/survival/endless.cpp
+  sim/survival/save.cpp
+  sim/survival/survival.cpp
+  sim/survival/visitors.cpp)
+target_link_libraries(survival PUBLIC sim PRIVATE project_warnings nlohmann_json::nlohmann_json)
+
 option(TPV_BUILD_CLIENT "Build the Godot extension used by client/" OFF)
 if(TPV_BUILD_CLIENT)
-  set_target_properties(sim campaign PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(sim campaign survival PROPERTIES POSITION_INDEPENDENT_CODE ON)
   add_subdirectory(client/extension)
 endif()
 
@@ -80,6 +89,9 @@ target_link_libraries(run_scenario PRIVATE sim project_warnings)
 find_package(Threads REQUIRED)
 add_executable(run_campaign tools/run_campaign.cpp tools/automatic_admiral.cpp)
 target_link_libraries(run_campaign PRIVATE campaign sim project_warnings Threads::Threads)
+
+add_executable(run_survival tools/run_survival.cpp tools/automatic_host.cpp)
+target_link_libraries(run_survival PRIVATE survival sim project_warnings Threads::Threads)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -102,17 +114,22 @@ if(BUILD_TESTING)
     tests/core_test.cpp
     tests/fighter_test.cpp
     tests/joining_test.cpp
+    tests/newcomer_test.cpp
     tests/news_test.cpp
     tests/objective_test.cpp
     tests/orbit_test.cpp
     tests/people_test.cpp
     tests/regression_test.cpp
+    tests/retreat_test.cpp
     tests/scenario_test.cpp
     tests/soak_test.cpp
     tests/story_test.cpp
     tests/surrender_test.cpp
-    tools/automatic_admiral.cpp)
-  target_link_libraries(sim_tests PRIVATE campaign sim project_warnings Catch2::Catch2WithMain)
+    tests/survival_test.cpp
+    tests/endless_test.cpp
+    tools/automatic_admiral.cpp
+    tools/automatic_host.cpp)
+  target_link_libraries(sim_tests PRIVATE campaign survival sim project_warnings Catch2::Catch2WithMain)
   target_compile_definitions(sim_tests PRIVATE TPV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
   catch_discover_tests(sim_tests)
 

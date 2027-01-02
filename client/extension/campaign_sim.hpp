@@ -44,6 +44,8 @@ class CampaignSim : public godot::RefCounted {
   godot::Array get_log() const;
   // Days until an order can reach a system. Zero where the admiral is.
   int64_t courier_days(int64_t system) const;
+  // Systems on the way there where an enemy who may catch the courier was last seen.
+  godot::Array courier_dangers(int64_t system) const;
   // Days between two systems in good weather.
   int64_t travel_days(int64_t from, int64_t to) const;
 

@@ -331,7 +331,8 @@ Result Campaign::submit(PartyId from, const Command& command) {
     return done;
   }
   remember(noted);
-  state_.couriers.push_back({from, command, target, std::max(sent, ready_day)});
+  state_.couriers.push_back(
+      {from, command, target, std::max(sent, ready_day), here.at, here.day, false});
   return Result::kAccepted;
 }
 
@@ -565,6 +566,7 @@ bool Campaign::step() {
   called_at_.reset();
   ++state_.day;
   move_fleets();
+  watch_couriers();
   deliver_orders();
   run_story();
   run_powers();
@@ -614,6 +616,37 @@ void Campaign::move_fleets() {
   }
 }
 
+bool Campaign::stops_couriers(PartyId watcher, PartyId sender) const {
+  if (watcher == sender) return false;
+  if (content_.parties[watcher.index].kind == PartyKind::kBand) return is_prey(watcher, sender);
+  if (watcher == kPlayer) return state_.parties[sender.index].at_war;
+  return hostile(watcher, sender);
+}
+
+void Campaign::watch_couriers() {
+  for (Courier& courier : state_.couriers) {
+    if (courier.caught) continue;
+    for (const SystemId stop : content_.path(courier.sent_from, courier.to)) {
+      if (stop == courier.to) break;  // There it is among friends, or finds nobody anyway.
+      if (courier.sent_day + content_.courier_days(courier.sent_from, stop) != state_.day) continue;
+      const auto watcher = std::ranges::find_if(state_.fleets, [&](const Fleet& fleet) {
+        const Party& owner = content_.parties[fleet.owner.index];
+        const bool hiding = owner.kind == PartyKind::kBand && owner.capital == stop;
+        // The squadrons of the story only care about the player.
+        const bool cares = !is_story_force(fleet.id) || courier.from == kPlayer;
+        return fleet.in_port() && fleet.at == stop && !hiding && cares &&
+               stops_couriers(fleet.owner, courier.from) && !battle_fleet(fleet.id).empty();
+      });
+      if (watcher == state_.fleets.end() || draw(0.0, 1.0) >= content_.couriers_caught) continue;
+      courier.caught = true;
+      const auto* move = std::get_if<MoveFleet>(&courier.command);
+      report(EventKind::kCourierCaught, stop, watcher->owner, courier.from,
+             move == nullptr ? "" : content_.systems[move->to.index].name);
+      break;
+    }
+  }
+}
+
 void Campaign::deliver_orders() {
   // Taken out first, because carrying one out must not disturb the list.
   std::vector<Courier> due;
@@ -623,6 +656,10 @@ void Campaign::deliver_orders() {
     return true;
   });
   for (Courier& courier : due) {
+    if (courier.caught) {
+      report(EventKind::kOrderLost, courier.to, courier.from, courier.from);
+      continue;
+    }
     // Weather can delay a fleet that the courier meant to meet.
     const Fleet* fleet = recipient(courier.from, courier.command);
     if (fleet != nullptr && !fleet->in_port()) {
